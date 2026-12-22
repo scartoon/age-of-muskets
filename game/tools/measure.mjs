@@ -1,6 +1,6 @@
 // Fights hundreds of small battles, man by man, and writes down what comes out: the yardstick for a battle of whole battalions.
-//   node tools/measure.mjs <name> [fights] > file.json       names: fire, smoke, stand (one distance as a third word), charge, walk,
-//   flank, square, drill
+//   node tools/measure.mjs <name> [fights] > file.json       names: fire, smoke, stand (third word: metres/nerve, and /g for
+//   a general near), charge, walk, flank, square, drill
 import { FLEURUS } from '../js/content/scenarios/fleurus.js';
 import { setSeed } from '../js/core/random.js';
 import { order } from '../js/orders/index.js';
@@ -193,6 +193,7 @@ function clash(seed, french, allied, gap, chargers, prepare) {
     fight: contact ? T - contact : null,
     before: before || [lossesAt(A), lossesAt(B)],
     after: [lossesAt(A), lossesAt(B)],
+    routed: [A, B].map(L => 1 - up(L) / men(L)), // share of the living who have run
   };
 }
 function sumUp(R) {
@@ -211,6 +212,7 @@ function sumUp(R) {
     fightSeconds: spread(fought.map(r => r.fight)),
     lossOnTheWay: { attacker: dp(mean(R.map(r => r.before[0])), 3), defender: dp(mean(R.map(r => r.before[1])), 3) },
     lossAtEnd: { attacker: dp(mean(R.map(r => r.after[0])), 3), defender: dp(mean(R.map(r => r.after[1])), 3) },
+    running: { attacker: dp(mean(R.map(r => r.routed[0]))), defender: dp(mean(R.map(r => r.routed[1]))) },
   };
 }
 
@@ -238,7 +240,7 @@ const TESTS = {
   /** Hits by distance, way of firing and target: first minute and the mean of minutes 2 to 5. */
   fire() {
     const out = [];
-    for (const way of Object.keys(WAYS))
+    for (const way of Object.keys(WAYS).filter(w => !only || w === only))
       for (const target of ['foot, 5 deep', 'foot, 3 deep', 'horse']) {
         if (target !== 'foot, 5 deep' && way !== 'French volley' && way !== 'Dutch platoons') continue;
         for (const d of [20, 40, 60, 80, 100, 150]) {
@@ -266,33 +268,38 @@ const TESTS = {
       'towards the enemy, 1.5 m/s': { x: 0.3, z: 1.5 },
       'into the face, 1.5 m/s': { x: 0.3, z: -1.5 },
     };
-    return Object.entries(winds).flatMap(([wind, w]) =>
-      ['French by ranks', 'Dutch platoons'].map(way => {
-        const W = way.startsWith('Dutch') ? { x: w.x, z: -w.z } : w,
-          R = seeds(s => shoot(s, way, 'foot, 5 deep', 60, { wind: W, minutes: 10 }));
-        return { wind, way, metres: 60, hitsByMinute: byMinute(R, 'hits'), shotsByMinute: byMinute(R, 'shots') };
-      }),
-    );
+    return Object.entries(winds)
+      .filter(([w]) => !only || w === only)
+      .flatMap(([wind, w]) =>
+        ['French by ranks', 'Dutch platoons'].map(way => {
+          const W = way.startsWith('Dutch') ? { x: w.x, z: -w.z } : w,
+            R = seeds(s => shoot(s, way, 'foot, 5 deep', 60, { wind: W, minutes: 10 }));
+          return { wind, way, metres: 60, hitsByMinute: byMinute(R, 'hits'), shotsByMinute: byMinute(R, 'shots') };
+        }),
+      );
   },
   /** Two battalions of 600 stand and shoot at each other until one breaks. */
   stand() {
     const out = [];
-    for (const d of only ? [+only] : [40, 60, 90])
-      for (const steady of [60, 70, 80])
-        for (const general of [false, true]) {
+    const [far, nerve, chief] = (only ?? '').split('/');
+    for (const d of far ? [+far] : [40, 60, 90])
+      for (const steady of nerve ? [+nerve] : [60, 70, 80])
+        for (const general of only ? [!!chief] : [false, true]) {
           const R = seeds(s => {
             const sim = field(s, battalion(0, 600, 0, steady), battalion(1, 600, 0, steady), d, ACROSS),
               sides = [side(sim, 0), side(sim, 1)];
             if (general)
               sim.generals.forEach((g, k) => Object.assign(g, { x: 0, z: (k ? 1 : -1) * (d / 2 + 35), dest: null }));
             for (const L of sides) ready(sim, L, 'roll', d + 15);
-            const half = [];
+            const half = [],
+              by = []; // losses and nerve every five minutes
             run(sim, 1500, s => {
+              if (s.t >= (by.length + 1) * 300) by.push(sides.map(L => [1 - men(L) / 600, mean(L.map(u => u.morale))]));
               for (const k of [0, 1])
                 if (!half[k] && broken(sides[k])) half[k] = { t: s.t, loss: 1 - men(sides[k]) / 600 };
               return half[0] || half[1];
             });
-            return { t: sim.t, first: half[0] ? 0 : half[1] ? 1 : -1, loss: sides.map(L => 1 - men(L) / 600) };
+            return { by, t: sim.t, first: half[0] ? 0 : half[1] ? 1 : -1, loss: sides.map(L => 1 - men(L) / 600) };
           });
           out.push({
             metres: d,
@@ -302,6 +309,18 @@ const TESTS = {
             dutchBreakFirst: dp(R.filter(r => r.first === 1).length / N),
             neitherIn25Minutes: dp(R.filter(r => r.first < 0).length / N),
             minutesUntilOneBreaks: spread(R.filter(r => r.first >= 0).map(r => r.t / 60)),
+            // of the fights still going on at 5, 10, 15 and 20 minutes
+            every5Minutes: [0, 1, 2, 3].map(m => {
+              const L = R.filter(r => r.by[m]).map(r => r.by[m]),
+                of = (k, j) => dp(mean(L.map(b => b[k][j])), j ? 1 : 3);
+              return {
+                still: L.length,
+                frenchLoss: of(0, 0),
+                dutchLoss: of(1, 0),
+                frenchNerve: of(0, 1),
+                dutchNerve: of(1, 1),
+              };
+            }),
             lossOfTheBroken: spread(R.filter(r => r.first >= 0).map(r => r.loss[r.first])),
             lossOfTheOther: spread(R.filter(r => r.first >= 0).map(r => r.loss[1 - r.first])),
           });
@@ -342,12 +361,19 @@ const TESTS = {
         'squadron on squadron standing still': [sq(1), [horse(1, 140, 0, { steady: 82 })], 300, 0, null],
         'squadron on squadron already shaken (45)': [sq(1), [horse(1, 140, 0)], 300, 0, nerveOf(45)],
       };
-    return Object.entries(CASES).map(([what, c]) => ({ what, ...sumUp(seeds(s => clash(s, ...c))) }));
+    // where the balance tips
+    for (const v of [50, 55, 60, 65, 70]) {
+      CASES[`foot on foot, nerve ${v}`] = [foot(0), foot(1), 200, 0, nerveOf(v)];
+      CASES[`two squadrons on foot with pikes, nerve ${v}`] = [sq(2), foot(1), 250, 0, nerveOf(v)];
+    }
+    return Object.entries(CASES)
+      .filter(([what]) => !only || what.includes(only))
+      .map(([what, c]) => ({ what, ...sumUp(seeds(s => clash(s, ...c))) }));
   },
   /** The French way at Fleurus: in with the sword and bayonet, muskets on the shoulder, against platoon fire. */
   walk() {
     const out = [];
-    for (const q of [65, 75, 85])
+    for (const q of only ? [+only] : [65, 75, 85])
       for (const depth of [1, 2]) {
         const R = seeds(s => {
           const back = battalion(0, 600, 0, q).map(u => ({ ...u, back: 60 })),
