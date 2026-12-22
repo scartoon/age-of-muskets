@@ -26,7 +26,7 @@ men.done();
 shots.frame({ t });
 ```
 
-Draw a unit's block only if `!troops.has(unit)`. Batteries are never drawn as men.
+Draw a unit's block only if `!troops.has(unit)`. Batteries are drawn by `Guns`, below.
 Draw `shots.scene` with the same camera into the smoke buffer, after the haze sheet. Set `uDepth`, `uRes` (size of that buffer)
 and `uNF` (near, far) in `shots.mesh.material.uniforms`. Its colour is already multiplied by its opacity, as the haze's is.
 `time.value` (also exported) moves the flags and heads: add real seconds to it.
@@ -58,4 +58,5 @@ step with the rate of fire in battle.js), misfires, who carries bayonets, colour
 - Bodies: at most 12,000, oldest go first. Units that lose men out of view leave bodies too.
 - Our estimates: misfires (15%), the share of fusils (6 in a company of 50 is sourced, applied to all), files closing up at once.
   The three ranks firing with those in front kneeling: Chandler pp. 115-116. Most looks and flags are invented, see looks.js and flags.js.
-- Not here: cannon and gunners (/mnt/project-files/cannon/), drummers, squares, pikes, trodden corn, seeing your own men through smoke.
+- Batteries: `Guns` (guns.js), called after `troops.frame` with the same arguments. Which pieces stood at Fleurus, the crews' loading time and the recoil are guesses, see js/cannon/data.js.
+- Not here: drummers, squares, pikes, trodden corn, seeing your own men through smoke.

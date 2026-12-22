@@ -2,6 +2,7 @@
 // which one a man is doing (sim.clip[i]) and how far through it he is (sim.ct[i], seconds).
 // Each entry: name, seconds, loops. Add new ones at the end of a list, and a pose of the same name in poses.js.
 
+import { GUN_CLIPS } from '../cannon/clips.js';
 import { FOOT_CLIPS, HORSE_CLIPS } from '../impact/clips.js';
 
 // prettier-ignore
@@ -14,7 +15,7 @@ const foot = [
   ['pikeStand', 4, 1], ['pikeWalk', 1.1, 1], ['pikeLevel', 1.2, 0], ['pikeBrace', 1.2, 0], ['pikeRun', .7, 1], ['pikeThrust', 1.3, 0],
   ['clearMatch', 14, 0], ['clearFlint', 9, 0],
   ['dieKnees', 2, 0], ['dieDrop', 1, 0], ['lieHurt', 3.4, 1], ['stagger', 1.5, 0], ['limp', 1.5, 1], ['armHurt', 1.2, 1],
-  ...FOOT_CLIPS,
+  ...FOOT_CLIPS, ...GUN_CLIPS,
 ];
 // prettier-ignore
 const horse = [

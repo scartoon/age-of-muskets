@@ -112,6 +112,14 @@ export class Men {
     }
   }
 
+  /** A tool that a man on foot holds: geometry with aBone and aCol, as in js/cannon/shapes.js. most: how many can be seen at once. */
+  tool(geometry, most) {
+    const c = new Layer(geometry, this.clips.foot, this.dress, true, most, false);
+    this.scene.add(c.mesh);
+    this.layers.push(c);
+    return c;
+  }
+
   /**
    * Before the men of each picture. lod: distances at which the next level of detail is used, metres.
    * swell(d): how many times larger than life a man is drawn d metres from the eye, 1 or more. The larger they are, the fewer.
@@ -147,10 +155,15 @@ export class Men {
       w = floor(seed * 977) % K[0].length;
     let l = 0;
     while (l < K.length - 1 && (q > (lod[l] ?? 1e9) || K[l][w].n >= K[l][w].cap)) l++;
+    this.pose(K[l][w], figure, x, y, z, h, clip, t, pclip, pt, blend, flags, row, seed, dirt, size + side * 8);
+  }
+
+  /** Adds one man, or his tool, to a layer. Give a tool the same numbers as the man who holds it. */
+  pose(layer, figure, x, y, z, h, clip, t, pclip, pt, blend, flags, row, seed, dirt, size) {
     const list = CLIPS[figure === 'horse' ? 'horse' : 'foot'],
       L = list[clip],
       P = list[pclip];
-    K[l][w].put(
+    layer.put(
       x,
       y,
       z,
@@ -162,7 +175,7 @@ export class Men {
       row,
       seed,
       dirt,
-      size + side * 8,
+      size,
     );
   }
 

@@ -2,6 +2,7 @@
 // js/sound/drill.js times its sounds by the steps of load, clearMatch, clearFlint and fixBayonet, and js/sound/fight.js by thrust,
 // club and pikeThrust: change both together.
 import { sin, cos, PI } from '../core/maths.js';
+import { gunnerPoses } from '../cannon/clips.js';
 import { impactFootPoses } from '../impact/clips.js';
 import { REST, flat, track, lerp } from './pose.js';
 
@@ -560,3 +561,4 @@ export const FOOT_POSES = {
     [1, PLEVEL],
   ]),
 };
+Object.assign(FOOT_POSES, gunnerPoses({ track, gait, flat, REST }));

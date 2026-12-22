@@ -56,6 +56,8 @@ export const LOOKS = {
   german: { coat: '#8a2f26', facing: '#d3c9ae', breeches: '#8a2f26' },
   dhorse: { coat: '#6b5a45', facing: '#a34a2a', cloth: '#a34a2a' },
   staffF: { coat: '#28427f', facing: '#a32b22', lace: '#d8b65a', cloth: '#a32b22', hat: '#1d1a18' },
+  gunF: { coat: '#6f7f96', facing: '#8f2b22' },
+  gunD: { coat: '#5b5a52', facing: '#a34a2a' },
   staffA: { coat: '#8e2f25', facing: '#2d4a78', lace: '#d8b65a', cloth: '#2d4a78' },
 };
 export const LOOKROW = Object.fromEntries(Object.keys(LOOKS).map((k, i) => [k, i]));

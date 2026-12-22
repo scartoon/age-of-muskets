@@ -10,3 +10,4 @@ export { QUALITY } from '../draw/quality.js';
 export { LOOKS, LOOKROW } from '../draw/looks.js';
 export { C } from '../content/clips.js';
 export { SETTINGS, Troops } from './troops.js';
+export { Guns } from './guns.js';
