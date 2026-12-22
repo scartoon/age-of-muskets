@@ -3,16 +3,14 @@
 Cut, filtered and mixed by us from the Freesound previews of the recordings below. Actors and foley artists, nobody was hurt.
 
 ## Creative Commons Attribution (names must stay visible wherever the game is shared)
-- "Male gasp 2" by BrainClaim, CC BY 4.0, https://freesound.org/s/848007
+- "Man Screaming (extended)" by iainmccurdy, CC BY 4.0, https://freesound.org/s/644399
+- "Male Death Cry 1.wav" by F.M.Audio, CC BY 4.0, https://freesound.org/s/695384
 - "Pain_Grunt_9_VideoGameMaleVoice" by C.E.Bailey, CC BY 4.0, https://freesound.org/s/879735
 - "Male Attack Grunt 7.wav" by F.M.Audio, CC BY 4.0, https://freesound.org/s/695382
 - "Male Death Cry 6.wav" by F.M.Audio, CC BY 4.0, https://freesound.org/s/695389
 - "Male Death Cry 4.wav" by F.M.Audio, CC BY 4.0, https://freesound.org/s/695387
-- "Male Attack Cry 1.wav" by F.M.Audio, CC BY 4.0, https://freesound.org/s/695376
 - "Male Attack Grunt 8.wav" by F.M.Audio, CC BY 4.0, https://freesound.org/s/695383
 - "Male Attack Cry 2.wav" by F.M.Audio, CC BY 4.0, https://freesound.org/s/695377
-- "Male Death Cry 2.wav" by F.M.Audio, CC BY 4.0, https://freesound.org/s/695385
-- "Male Death Cry 5.wav" by F.M.Audio, CC BY 4.0, https://freesound.org/s/695388
 - "Male Attack Grunt 4.wav" by F.M.Audio, CC BY 4.0, https://freesound.org/s/695381
 - "Series of Grunts, Surprised Sounds, and Breaths - Male" by Iceofdoom, CC BY 4.0, https://freesound.org/s/575815
 - "Body fall in grass CLOSE.mp3" by J.Zazvurek, CC BY 4.0, https://freesound.org/s/73583
@@ -23,18 +21,22 @@ Cut, filtered and mixed by us from the Freesound previews of the recordings belo
 - "Ugh Ouch Pain Male Voice" by qubodup, CC BY 4.0, https://freesound.org/s/804621
 - "Young Man Hurt Voice" by qubodup, CC BY 4.0, https://freesound.org/s/804622
 - "Falling on ground 5.wav" by studiobonk, CC BY 4.0, https://freesound.org/s/648516
-- "Warrior Death Cry - British Male" by theuncertainman, CC BY 4.0, https://freesound.org/s/417539
 - "Fight - fighting men" by vedas, CC BY 3.0, https://freesound.org/s/178673
 
 ## Public domain (CC0)
-- "Male Scream" by aldenroth2, https://freesound.org/s/272023
+- "Yelps of Pain" by Natal420, https://freesound.org/s/688040
+- "Grunts_Various Male.mp3" by SnowFightStudios, https://freesound.org/s/643670
+- "WoundedMaleLong.wav" by AncientWarrior, https://freesound.org/s/567988
+- "Pain part 2: groan, torture, suffering, despair, man, male" by kentspublicdomain, https://freesound.org/s/344681
+- "Pain part 3: groan, torture, suffering, despair, man, male" by kentspublicdomain, https://freesound.org/s/344680
+- "Battlecry.wav" by spookymodem, https://freesound.org/s/249807
+- "man scream.ogg" by insanity54, https://freesound.org/s/203594
+- "Death sound (male)" by Replix, https://freesound.org/s/173126
+- "Male Death 4" by scorpion67890, https://freesound.org/s/396801
+- "Grunts of pain by military soldiers.flac" by qubodup, https://freesound.org/s/166944
+- "Cries of Pain sound effects (free to use)" by DontCallMeTwinky, https://freesound.org/s/877934
 - "R21-11-Man Screams.wav" by craigsmith, https://freesound.org/s/481751
-- "Male panicked screaming" by EskildNP, https://freesound.org/s/876656
-- "human male scream small crowd panic fear.mp3" by JohnsonBrandEditing, https://freesound.org/s/173945
 - "Medium Male Pain Grunts" by unfa, https://freesound.org/s/610998
-- "Man screaming.wav" by Archeos, https://freesound.org/s/325548
-- "Male_Death_04" by Artmasterrich, https://freesound.org/s/345456
-- "Grunting/Agony for use in a film" by beavis_and_butthead_fan_2001, https://freesound.org/s/564253
 - "Gasp Male" by bertiehs, https://freesound.org/s/271245
 - "Sword Clashes (Assorted).mp3" by courter, https://freesound.org/s/658736
 - "S01-06_Excited horse whinny; strange squealing; some distortion.wav" by craigsmith, https://freesound.org/s/675419
@@ -47,12 +49,8 @@ Cut, filtered and mixed by us from the Freesound previews of the recordings belo
 - "R07-46-Men with Gruff Voices Grunting.wav" by craigsmith, https://freesound.org/s/480787
 - "Wood crutch wood floor" by dilly_deelin, https://freesound.org/s/784300
 - "Male Grunting In Pain" by elynch0901, https://freesound.org/s/464486
-- "Man screaming being murdered.wav" by EricSueiro, https://freesound.org/s/220819
-- "Male increasing scream - horror yelling in pain.wav" by gtrempe, https://freesound.org/s/542128
 - "wood board hitting" by GustavoGE, https://freesound.org/s/708769
-- "Male Pain Hurt Yell Sound" by HeyHowAreYouMyFriend, https://freesound.org/s/885945
 - "Various male grunts.wav" by InfrawaveSound, https://freesound.org/s/524558
-- "Male Gasp 1.wav" by jawbutch, https://freesound.org/s/344407
 - "Male Gasp 2.wav" by jawbutch, https://freesound.org/s/344417
 - "Male Gasp 4.wav" by jawbutch, https://freesound.org/s/344415
 - "Male Gasp 3.wav" by jawbutch, https://freesound.org/s/344416
@@ -65,8 +63,6 @@ Cut, filtered and mixed by us from the Freesound previews of the recordings belo
 - "Foley Fight Moves Struggling" by leonelmail, https://freesound.org/s/427850
 - "BODY FALL - V HVY - DIRT" by leonelmail, https://freesound.org/s/504626
 - "Male Screams [1]" by marc3122, https://freesound.org/s/556976
-- "male scream pain torture.wav" by martian, https://freesound.org/s/530471
-- "Agony" by Mediapaja2009, https://freesound.org/s/162157
 - "Foley walk through grass" by outoftheboxcm, https://freesound.org/s/846017
 - "Moans and screams of agony of military soldiers.flac" by qubodup, https://freesound.org/s/166943
 - "Man Gasping" by ranman22, https://freesound.org/s/677888
@@ -78,8 +74,6 @@ Cut, filtered and mixed by us from the Freesound previews of the recordings belo
 - "Battle cry scream 01 - male screaming - before the battle, warcry" by Simonus18, https://freesound.org/s/866006
 - "Various Man Dying Grunts.mp3" by SnowFightStudios, https://freesound.org/s/643671
 - "Man sobbing, crying, or whimpering.mp3" by SnowFightStudios, https://freesound.org/s/643669
-- "Man Roar in anger or pain" by SPAudiobooks, https://freesound.org/s/843333
-- "Man dies" by starkvind, https://freesound.org/s/559975
 - "strenuous_grunts" by takareads, https://freesound.org/s/841313
 - "Man Dying" by Under7dude, https://freesound.org/s/163442
 - "Leather jacket - Dress undress" by Vrymaa, https://freesound.org/s/770050

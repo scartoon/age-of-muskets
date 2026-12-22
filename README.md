@@ -16,28 +16,23 @@ Then open http://localhost:8000. Opening `index.html` directly as a file does no
 
 | Where | What |
 |---|---|
-| `game/index.html`, `game/css/` | The page, menus and battle screen |
-| `game/js/data.js` | Every historical number, with its source and how far to trust it; weapons, units and words of command |
-| `game/js/sim.js`, `ai.js` | The battle itself: orders, firing, movement, melee, morale; and the enemy commander. Runs without a browser |
-| `game/js/field.js` | Ground, crops and buildings |
-| `game/js/render.js`, `models.js`, `anim.js`, `clips.js` | Drawing, soldier models, animations and their lengths |
-| `game/js/audio.js`, `ambience.js`, `carry.js`, `music.js`, `replies.js` | Gunfire and voices, marching and countryside, how sound travels, music, unit replies |
-| `game/js/main.js`, `tips.js` | Start-up, mouse and keys, interface, tooltips |
-| `game/models`, `music`, `sounds`, `voices` | Files made by `sources/` |
-| `game/lib/` | three.js |
-| `sources/` | Scripts and data that make the models, sounds, voices, music and ground. See [sources/README.md](sources/README.md) |
+| `game/` | The game. `js/` is the code, the other folders are pictures, models and sound |
+| [game/ARCHITECTURE.md](game/ARCHITECTURE.md) | How the code is put together, how to add an order, an arm, a battle or a sound, and how to test |
+| `sources/` | Scripts and data that make the models, sounds, voices, music and pictures. See [sources/README.md](sources/README.md) |
 | `CREDITS.md` | Everyone whose work is used, with licences |
 
 ## Publish
 
-The game is published as a private Claude artifact, "Fleurus 1690": https://claude.ai/artifact/SZWkRU7qfkQnXzUdqs9f4k. To update it, publish the contents of `game/` to that same artifact, with `index.html` at the top. Use only html, js, css, json and mp3 files: other types, such as `.bin`, do not reach people who open a shared link.
+The game is published as a private Claude artifact, "Fleurus 1690": https://claude.ai/artifact/SZWkRU7qfkQnXzUdqs9f4k. To update it, run `npm run packs` in `game/`, then publish `index.html`, `css`, `img`, `js`, `lib`, `models`, `music`, `voices` and `sounds` to that same artifact. The single files in `sounds/drill`, `impact`, `melee` and `replies` can stay behind, because the packs hold them. Use only html, js, css, json, mp3 and webp files: other types, such as `.bin`, do not reach people who open a shared link.
 
 Any other web host works too: upload the contents of `game/`.
 
 ## Rules
 
 - Work on a branch and open a pull request. `main` should always hold a version that plays.
-- A new historical number goes in `game/js/data.js` with its source and confidence.
+- A new historical number goes in `game/js/content/facts.js` with its source and confidence.
 - Never commit scanned books, long extracts from them, map scans or original recordings.
 - Anything borrowed gets a line in `CREDITS.md`. Names under CC BY and CC BY-SA must also stay visible in the game, under "Sources and controls".
+- Run `npm test` in `game/` before merging.
+- The game must stay free of charge: some of its battle music allows non-commercial use only.
 - No licence has been chosen for the game's own code.

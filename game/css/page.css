@@ -1,0 +1,315 @@
+/* The title, the menu, the notes and the end of a battle, and what every page shares. The battle's own screen is in battle.css. */
+:root {
+  --ink: #f2eee4;
+  --dim: #c0b9a9;
+  --line: rgba(242, 238, 228, 0.2);
+  --own: #b9d3ff;
+  --hot: #a8321f;
+  --paper: #e9e0c9;
+  --rule: #2a1f15;
+  --us: #2f5b94;
+  --them: #a8321f;
+  --fell: 'IM Fell DW Pica', Georgia, serif;
+  --gara: 'EB Garamond', Georgia, serif;
+}
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+[hidden] {
+  display: none !important;
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #1b1d19;
+  color: var(--ink);
+  font:
+    16px/1.4 'Alegreya Sans',
+    'Gill Sans',
+    sans-serif;
+}
+#view {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+}
+h1,
+h2 {
+  font-family: var(--fell);
+  font-weight: 400;
+  line-height: 1.05;
+  margin: 0;
+}
+button,
+select {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 2px solid #1f6fd0;
+  outline-offset: 2px;
+}
+.main {
+  background: var(--hot);
+  border-color: #c9553f;
+  color: #fff6e6;
+}
+
+#title:not([hidden]) + #menu {
+  visibility: hidden;
+}
+#title {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 22px;
+  background: rgba(18, 20, 16, 0.55);
+  text-align: center;
+}
+#title h1 {
+  font-size: clamp(72px, 18vh, 150px);
+}
+#title p {
+  margin: 0;
+  font-size: 20px;
+}
+#title button {
+  min-width: 220px;
+  min-height: 52px;
+  font-size: 20px;
+  border: 1px solid #c9553f;
+  border-radius: 3px;
+}
+
+#menu {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: stretch;
+  background: linear-gradient(90deg, rgba(18, 20, 16, 0.9), rgba(18, 20, 16, 0.72) 34%, rgba(18, 20, 16, 0) 66%);
+}
+#menu .sheet {
+  width: min(560px, 100%);
+  padding: 3vh 40px;
+  overflow: auto;
+  margin: auto 0;
+}
+#menu h1 {
+  font-size: clamp(56px, 13vh, 104px);
+}
+#menu :is(button, select) {
+  background: rgba(242, 238, 228, 0.09);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  padding: 7px 12px;
+  min-height: 44px;
+}
+#menu option {
+  color: #1b1d19;
+}
+#menu button:hover {
+  background: rgba(242, 238, 228, 0.2);
+}
+#menu button.main {
+  background: var(--hot);
+}
+#menu button.main:hover {
+  background: #c23f29;
+}
+.lead {
+  font-size: 20px;
+  line-height: 1.4;
+  max-width: 30em;
+  margin: 10px 0 16px;
+}
+fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0 0 12px;
+  display: grid;
+  gap: 6px;
+}
+legend {
+  font-weight: 700;
+  padding: 0 0 5px;
+}
+fieldset label {
+  display: block;
+  cursor: pointer;
+}
+fieldset input {
+  position: absolute;
+  opacity: 0;
+}
+fieldset span {
+  display: block;
+  padding: 6px 14px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: rgba(18, 20, 16, 0.5);
+  color: var(--dim);
+}
+fieldset b {
+  display: block;
+  color: var(--ink);
+  font-size: 18px;
+}
+fieldset input:checked + span {
+  border-color: var(--ink);
+  background: rgba(242, 238, 228, 0.16);
+  color: var(--ink);
+}
+fieldset input:focus-visible + span {
+  outline: 2px solid var(--own);
+}
+.go {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+.men {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* the notes and the end of a battle, on the same paper as the battle screen */
+#end,
+#notes {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  background: rgba(18, 20, 16, 0.55);
+  padding: 16px;
+}
+:is(#end, #notes) .sheet {
+  background: var(--paper) url(../img/paper.webp);
+  color: #221912;
+  font: 500 17px/1.4 var(--gara);
+  font-variant-numeric: lining-nums;
+  border-radius: 4px;
+  box-shadow: 0 2px 10px #0009;
+  padding: 26px 32px;
+  max-width: 920px;
+  width: 100%;
+  max-height: 100%;
+  overflow: auto;
+}
+#end .sheet {
+  max-width: 560px;
+}
+:is(#end, #notes) h2 {
+  font-size: 34px;
+  margin: 18px 0 8px;
+}
+#notes h2:first-of-type {
+  margin-top: 0;
+}
+:is(#end, #notes) :is(button, select) {
+  background: none;
+  border: 1.3px solid var(--rule);
+  border-radius: 3px;
+  padding: 5px 14px;
+  min-height: 36px;
+}
+:is(#end, #notes) button:hover {
+  background: #fffaf0;
+}
+:is(#end, #notes) button.main {
+  background: var(--hot);
+  color: #fff6e6;
+}
+:is(#end, #notes) button.main:hover {
+  background: #c23f29;
+}
+:is(#end, #notes) a {
+  color: #234a86;
+}
+#close {
+  float: right;
+}
+#notes label {
+  margin-right: 18px;
+}
+#notes input[type='range'],
+#notes input[type='checkbox'] {
+  accent-color: var(--hot);
+  vertical-align: middle;
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+}
+td,
+th {
+  text-align: left;
+  padding: 7px 12px 7px 0;
+  border-bottom: 1px solid #2a1f1544;
+  vertical-align: top;
+}
+td:nth-child(2) {
+  white-space: nowrap;
+  font-weight: 700;
+}
+#words td {
+  white-space: normal;
+  font-weight: 500;
+}
+#words td:first-child {
+  font: italic 18px var(--fell);
+}
+.c {
+  display: inline-block;
+  margin-right: 8px;
+  font-weight: 700;
+}
+.c.good {
+  color: #2f6420;
+}
+.c.fair {
+  color: #7a5200;
+}
+.c.guess {
+  color: #a02a18;
+}
+.scroll {
+  overflow-x: auto;
+}
+
+@media (max-height: 800px) {
+  #menu .sheet {
+    width: min(640px, 100%);
+    padding: 12px 40px;
+  }
+  #start fieldset {
+    grid-template-columns: 1fr 1fr;
+  }
+  #start fieldset label {
+    display: grid;
+  }
+  #menu h1 {
+    font-size: clamp(48px, 11vh, 84px);
+  }
+  .lead {
+    font-size: 18px;
+    margin: 6px 0 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
