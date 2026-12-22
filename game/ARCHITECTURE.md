@@ -28,6 +28,12 @@ content  figures, words, scenarios          core  maths, dice
 | `js/events.js` | The list of everything that can happen, and what each event carries |
 | `js/main.js` | Makes all of these and runs the loop |
 
+## Troops that act by themselves
+
+`js/sim/officers.js` leads units without the player: `new Officers(side)` in `sim.ai`, then `assign(sim, units, { kind: 'attack' | 'hold' | 'support' })`. They keep the line, choose how to fire, form square, lead shaken men off and bring them back, and the second line fills gaps. The enemy's `Commander` is built on it. The player's units still wait for orders.
+
+To run a battle without a browser: `const sim = new Sim({ scenario })`, then `sim.step(1 / 30)`, emptying `sim.events` after each step. See `tests/battles.mjs`.
+
 ## To add something
 
 | To add | Do this |

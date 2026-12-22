@@ -52,6 +52,8 @@ export function makeUnit(d, { s, side, index, id, from, scenario }) {
     target: null,
     tested: null,
     status: '',
+    task: null, // what its officers are to do by themselves, see officers.js
+    ease: 1, // below 1 it shortens its step to keep the line
     // fire: mode is hold, volley or roll
     mode: 'hold',
     range: 60,

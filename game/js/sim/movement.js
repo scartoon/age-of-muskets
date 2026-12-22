@@ -35,6 +35,7 @@ export const movement = {
       d = hypot(dx, dz),
       T = u.T;
     let sp = T[u.pace] * (1 - clamp(slope(u.x, u.z, atan2(dx, dz)) * 1.6, -0.08, 0.5)) * (1 - u.fatigue * 0.3);
+    if (u.act !== 'charge') sp *= u.ease;
     if (u.lag > (u.act === 'charge' && u.pace === 'run' ? 6 : 2.2)) sp *= 0.45; // men running in do not wait to dress their ranks
     const turnTo = (h, dt) => {
       const w = min(0.9, (sp * 1.25) / max(6, this.front(u) * 0.5)),
