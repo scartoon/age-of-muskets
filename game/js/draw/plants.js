@@ -128,7 +128,10 @@ export function treePaint(leaf, light = 1) {
           light.toFixed(2),
         ),
       )
-      .replace('faceDirection = gl_FrontFacing ? 1.0 : - 1.0', 'faceDirection = 1.0');
+      .replace(
+        '#include <normal_fragment_begin>',
+        '#include <normal_fragment_begin>\nnormal=normalize(vNormal); // a spray is lit as part of the round crown, whichever side of it is seen',
+      );
   };
   return mat;
 }
