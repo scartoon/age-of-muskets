@@ -1,11 +1,10 @@
 // The colours: one white and the rest in the regiment's own, carried in the middle of the unit. The designs are our estimates.
 import * as THREE from 'three';
-import { height } from '../content/ground.js';
 import { atan2, cos, sin } from '../core/maths.js';
 import { time, wind } from './light.js';
 
 // By the name the scenario gives ('colours'). count: flags carried. paint(R, x, white): R fills a rectangle on a canvas of 256 x 256.
-const FLAGS = {
+export const FLAGS = {
   navarre: {
     count: 3,
     paint(R, x, white) {
@@ -48,6 +47,7 @@ const FLAGS = {
 };
 
 export class Flags {
+  /** view: { scene, height(x, z) } */
   constructor(view) {
     this.view = view;
     this.list = [];
@@ -58,7 +58,8 @@ export class Flags {
     for (const f of this.list) this.view.scene.remove(f.group);
     this.list = [];
     for (const u of sim.units)
-      if (u.colours) for (let k = 0; k < FLAGS[u.colours].count; k++) this.list.push(this.make(u, k));
+      if (u.colours)
+        for (let k = 0; k < FLAGS[u.colours].count; k++) this.list.push({ ...this.make(u.colours, k), u, k });
   }
 
   frame() {
@@ -67,15 +68,17 @@ export class Flags {
         on = u.count > 0 && u.act !== 'gone' && u.act !== 'rout';
       f.group.visible = on;
       if (!on) continue;
-      const l = (f.k - (FLAGS[u.colours].count - 1) / 2) * 2.6,
-        s = sin(u.h),
-        k = cos(u.h),
-        b = u.sq ? u.sq.half : u.T.rankD * 0.5,
-        x = u.x - k * l - s * b,
-        z = u.z + s * l - k * b;
-      f.group.position.set(x, height(x, z), z);
-      f.cloth.rotation.y = atan2(-wind.value.y, wind.value.x);
+      this.stand(f, f.k - (FLAGS[u.colours].count - 1) / 2, u.x, u.z, u.h, u.sq ? u.sq.half : u.T.rankD * 0.5);
     }
+  }
+
+  /** Puts a flag b metres behind the middle x, z of a front that faces h, and k places to its right. */
+  stand(f, k, x0, z0, h, b) {
+    const l = k * 2.6,
+      x = x0 - cos(h) * l - sin(h) * b,
+      z = z0 + sin(h) * l - cos(h) * b;
+    f.group.position.set(x, this.view.height(x, z), z);
+    f.cloth.rotation.y = atan2(-wind.value.y, wind.value.x);
   }
 
   cloth(colours, white) {
@@ -95,8 +98,9 @@ export class Flags {
     })());
   }
 
-  make(u, k) {
-    const cloth = this.cloth(u.colours, k === 0);
+  /** One flag on its pole. colours: a name in FLAGS. k: 0 for the white one. */
+  make(colours, k) {
+    const cloth = this.cloth(colours, k === 0);
     const g = new THREE.Group(),
       pole = new THREE.Mesh(
         new THREE.CylinderGeometry(0.018, 0.02, 3.1, 5),
@@ -121,6 +125,6 @@ export class Flags {
     g.add(pole, cl);
     g.rotation.order = 'YXZ';
     this.view.scene.add(g);
-    return { group: g, cloth: cl, u, k };
+    return { group: g, cloth: cl };
   }
 }

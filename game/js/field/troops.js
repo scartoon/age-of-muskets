@@ -1,0 +1,383 @@
+// Turns whole units into men, for the closer view of the command map. The map's battle knows a battalion or squadron as one
+// piece with a place, a front, a number of men and a state; this gives each of its men a place in the ranks and something to do.
+// It decides nothing: no man here can win or lose anything, and units far from the camera cost next to nothing.
+import { C, CLIPS } from '../content/clips.js';
+import { F } from '../content/facts.js';
+import { GUNS } from '../content/weapons.js';
+import { ceil, cos, floor, hypot, max, min, sin, sqrt, wrap } from '../core/maths.js';
+import { FLAGS } from '../draw/flags.js';
+import { firer, flashPan, MUZZLE } from '../draw/shot.js';
+import { LOOKROW } from '../draw/looks.js';
+
+const { random } = Math; // looks only
+const BODIES = 12000; // most dead and wounded kept on the field; the oldest go first
+const FOOT_FALLS = [C.dieBack, C.dieFront, C.dieSide, C.dieKnees, C.dieDrop];
+const GAITS = [
+  [0.3, C.hStand, 1],
+  [2, C.hWalk, 1],
+  [4.6, C.hTrot, 3.8],
+  [7, C.hGallop, 6.8],
+  [1e9, C.hCharge, 7.5],
+]; // up to this speed, movement, the speed it is drawn for (metres a second)
+const PRESENT = CLIPS.foot[C.present].dur,
+  FIRE = CLIPS.foot[C.fire].dur;
+
+export const SETTINGS = {
+  reach: 460, // metres from the camera within which units are drawn as men
+  // the order of battle, as in army-command/js/army.js: metres between files and ranks
+  foot: { ranks: 5, file: 0.95, rank: 1.3 },
+  horse: { ranks: 3, file: 1.25, rank: 3.6 },
+  firing: 3, // ranks that fire, one after the other
+  cycle: 86, // seconds from a man's shot to his next. Set it to 60 / shots a minute of a man in the firing ranks
+  misfire: 0.15, // share of pulls that only flash in the pan. Our estimate for a dry day
+  bayonets: u => !!u.b?.steel,
+  flags: null, // Flags, if battalions should carry their colours
+  colours: u => (u.side ? 'dutch' : 'navarre'), // which of FLAGS a battalion carries
+  onShot: null, // (x, y, z, unit) for each musket fired, for sound
+};
+
+export class Troops {
+  /**
+   * men: Men, smoke: Smoke, height(x, z): the ground. set: anything in SETTINGS.
+   * A unit needs: id, x, z, h, w, men, men0, type 'foot' or 'horse', side, look, state, speed, seed (0 to 1).
+   */
+  constructor(men, smoke, height, set = {}) {
+    Object.assign(this, { men, smoke, height, set: { ...SETTINGS, ...set } });
+    this.near = new Map(); // units drawn as men at the moment
+    this.strength = new Map(); // men each unit had when last looked at
+    this.bodies = { n: 0, at: 0, list: [] };
+  }
+
+  /** Is this unit being drawn as men? If not, the map draws its block. */
+  has(u) {
+    return this.near.has(u);
+  }
+
+  /** Before the picture. t, dt: seconds of battle, dt 0 when paused. seen(u): may the player see it? Call men.start() first. */
+  frame(units, t, dt, eye, seen = () => true) {
+    this.t = t;
+    for (const u of units) {
+      if (u.type === 'gun') continue;
+      const lost = max(0, floor((this.strength.get(u) ?? u.men) - u.men));
+      this.strength.set(u, u.men);
+      const on =
+        u.state !== 'gone' &&
+        u.men > 0 &&
+        seen(u) &&
+        hypot(u.x - eye.x, u.z - eye.z, this.height(u.x, u.z) - eye.y) - u.w / 2 < this.set.reach;
+      let s = this.near.get(u);
+      if (!on) {
+        if (s) this.leave(s);
+        if (u.state !== 'gone') for (let k = 0; k < lost; k++) this.fallUnseen(u);
+        continue;
+      }
+      if (s) for (let k = 0; k < lost; k++) this.fall(s);
+      else this.near.set(u, (s = this.muster(u)));
+      this.glide(s, dt);
+      this.drill(s, units, dt);
+      this.carry(s);
+    }
+    this.drawBodies(eye, dt);
+  }
+
+  /** Forget everything: a new battle. */
+  clear() {
+    for (const s of this.near.values()) this.leave(s);
+    this.strength.clear();
+    this.bodies = { n: 0, at: 0, list: [] };
+  }
+
+  // ---------- the unit ----------
+  muster(u) {
+    const foot = u.type === 'foot',
+      form = this.set[u.type],
+      n = u.men,
+      files = ceil(u.men0 / form.ranks),
+      s = {
+        u,
+        foot,
+        form,
+        files,
+        x: u.x,
+        z: u.z,
+        h: u.h,
+        from: [u.x, u.z, u.h],
+        to: [u.x, u.z, u.h],
+        gone: 1,
+        took: 1,
+        since: 0,
+        fire: u.state === 'firing' ? (1 + random()) * this.set.cycle : -1,
+        grid: new Int32Array(files * form.ranks).fill(-1), // who stands in each place, by ranks from the front
+        px: new Float32Array(n),
+        pz: new Float32Array(n),
+        ph: new Float32Array(n),
+        v: new Float32Array(n),
+        seed: Float32Array.from({ length: n }, (_, i) => (((i + 1) * 0.618034 + u.seed * 7.13) % 1) * 0.998 + 0.001),
+        clip: new Uint8Array(n),
+        ct: new Float32Array(n),
+        pc: new Uint8Array(n),
+        pt: new Float32Array(n),
+        bl: new Float32Array(n),
+        shot: new Int32Array(n).fill(-1), // the last round he has pulled his trigger for
+        fired: new Uint8Array(n),
+        colours: [],
+      };
+    const { flags, colours } = this.set;
+    if (flags && foot) s.colours = Array.from({ length: FLAGS[colours(u)].count }, (_, k) => flags.make(colours(u), k));
+    for (let i = 0; i < n; i++) {
+      s.grid[i] = i;
+      const [x, z] = this.place(s, i);
+      s.px[i] = x;
+      s.pz[i] = z;
+      s.ph[i] = u.h;
+      s.ct[i] = random() * 4;
+    }
+    return s;
+  }
+
+  leave(s) {
+    this.near.delete(s.u);
+    for (const f of s.colours) this.men.scene.remove(f.group);
+  }
+
+  /** The colours stand in the middle of the battalion, behind the first ranks. A broken one has lost sight of them. */
+  carry(s) {
+    s.colours.forEach((f, k) => {
+      f.group.visible = s.u.state !== 'broken';
+      this.set.flags.stand(f, k - (s.colours.length - 1) / 2, s.x, s.z, s.h, 0);
+    });
+  }
+
+  /** The map's battle moves in steps; between two of them the unit glides. */
+  glide(s, dt) {
+    const { u } = s;
+    s.since += dt;
+    if (u.x !== s.to[0] || u.z !== s.to[1] || u.h !== s.to[2]) {
+      s.from = [s.x, s.z, s.h];
+      s.to = [u.x, u.z, u.h];
+      s.took = min(1.5, max(0.02, s.since));
+      s.since = 0;
+      s.gone = 0;
+    }
+    s.gone = min(1, s.gone + dt / s.took);
+    s.x = s.from[0] + (s.to[0] - s.from[0]) * s.gone;
+    s.z = s.from[1] + (s.to[1] - s.from[1]) * s.gone;
+    s.h = s.from[2] + wrap(s.to[2] - s.from[2]) * s.gone;
+  }
+
+  /** Where the man of place q in the grid belongs. on: metres forward of his place. */
+  place(s, q, seed = s.seed[s.grid[q]] ?? 0.5, on = 0) {
+    const { form, files } = s,
+      own = (seed * 917) % 1,
+      loose = s.u.state === 'broken',
+      l = ((q % files) - (files - 1) / 2) * form.file + (seed - 0.5) * (loose ? 14 : 0.22),
+      b = (floor(q / files) - (form.ranks - 1) / 2) * form.rank + (own - 0.5) * (loose ? 34 : 0.24) - on,
+      k = cos(s.h),
+      n = sin(s.h);
+    return [s.x - k * l - n * b, s.z + n * l - k * b];
+  }
+
+  // ---------- losses ----------
+  /** One man of a unit in view falls, most often in front; those behind him in his file step up. */
+  fall(s) {
+    const { grid, files, form } = s;
+    for (let tries = 0; tries < 20; tries++) {
+      const r = min(form.ranks - 1, floor(-Math.log(1 - random()) * 0.9)),
+        q = r * files + floor(random() * files),
+        i = grid[q];
+      if (i < 0) continue;
+      this.body(s.u, s.px[i], s.pz[i], s.ph[i], s.seed[i], 0);
+      for (let p = q; p < grid.length; p += files) grid[p] = grid[p + files] ?? -1;
+      return;
+    }
+  }
+
+  fallUnseen(u) {
+    const l = (random() - 0.5) * u.w,
+      b = (random() - 0.5) * 6;
+    this.body(u, u.x - cos(u.h) * l - sin(u.h) * b, u.z + sin(u.h) * l - cos(u.h) * b, u.h, random(), 9);
+  }
+
+  body(u, x, z, h, seed, t) {
+    const horse = u.type === 'horse';
+    this.bodies.list[this.bodies.at++ % BODIES] = {
+      figure: horse ? 'horse' : 'musket',
+      x,
+      z,
+      h: h + (random() - 0.5) * 0.8,
+      clip: horse ? C.hDie : FOOT_FALLS[floor(random() * FOOT_FALLS.length)],
+      t,
+      row: LOOKROW[u.look] ?? 0,
+      seed,
+    };
+  }
+
+  drawBodies(eye, dt) {
+    const R = this.set.reach ** 2;
+    for (const b of this.bodies.list) {
+      if ((b.x - eye.x) ** 2 + (b.z - eye.z) ** 2 > R) continue;
+      b.t += dt;
+      this.men.put(b.figure, b.x, b.z, b.h, b.clip, b.t, b.clip, b.t, 0, 2, b.row, b.seed, 0.5);
+    }
+  }
+
+  // ---------- the men ----------
+  drill(s, units, dt) {
+    const { u, foot, grid, files } = s,
+      { cycle, firing } = this.set,
+      steel = foot && this.set.bayonets(u),
+      row = LOOKROW[u.look] ?? 0,
+      broken = u.state === 'broken',
+      melee = u.state === 'melee',
+      on = melee ? this.contact(u, units) : 0,
+      // men keep up with the unit, and hurry a little when out of place
+      top = max(u.speed * 1.35, foot ? (broken ? 3.4 : melee ? 3 : 1.6) : melee ? 5 : 2.6),
+      pull = min(1, dt / 0.45);
+    if (foot && u.state === 'firing') s.fire = s.fire < 0 ? cycle : s.fire + dt;
+    else s.fire = -1;
+    for (let q = 0; q < grid.length; q++) {
+      const i = grid[q];
+      if (i < 0) continue;
+      const seed = s.seed[i],
+        [x, z] = this.place(s, q, seed, on),
+        dx = x - s.px[i],
+        dz = z - s.pz[i],
+        d = hypot(dx, dz);
+      if (dt > 0) {
+        if (d > 60) {
+          s.px[i] = x; // the battle has jumped, or runs too fast to follow
+          s.pz[i] = z;
+          s.v[i] = 0;
+        } else {
+          const go = min(d * pull, top * dt),
+            k = d > 0.01 ? go / d : 0;
+          s.px[i] += dx * k;
+          s.pz[i] += dz * k;
+          s.v[i] += (go / dt - s.v[i]) * min(1, dt * 6);
+        }
+        const face = broken ? s.h + (seed - 0.5) * 1.2 : s.h;
+        s.ph[i] += wrap(face - s.ph[i]) * min(1, dt * 3);
+      }
+      const r = floor(q / files),
+        moving = s.v[i] > (foot ? 0.25 : 0.3);
+      if (!foot) this.ride(s, i, dt, melee, moving);
+      else if (broken) this.play(s, i, C.flee, dt, max(0.5, s.v[i] / 2.6), true);
+      else if (moving) {
+        const run = s.v[i] > 2.1;
+        this.play(s, i, run ? (steel ? C.chargeRun : C.run) : C.walk, dt, run ? s.v[i] / 3 : s.v[i] / 1.35, true);
+      } else if (melee) this.fight(s, i, r, steel, dt);
+      else if (s.fire >= 0 && r < firing) this.fireDrill(s, i, r, dt);
+      else this.play(s, i, u.state === 'firing' ? C.ready : steel ? C.guard : C.stand, dt, 0.9 + seed * 0.2, true);
+      if (s.bl[i] > 0) s.bl[i] = max(0, s.bl[i] - dt * 4.5);
+      this.men.put(
+        foot ? 'musket' : 'horse',
+        s.px[i],
+        s.pz[i],
+        s.ph[i],
+        s.clip[i],
+        s.ct[i],
+        s.pc[i],
+        s.pt[i],
+        s.bl[i],
+        steel ? 1 : 0,
+        row,
+        seed,
+        min(1, s.fired[i] / 9),
+      );
+    }
+  }
+
+  /** Moves a man on in a movement, from the start if it is a new one. at: seconds into it, when the drill sets that. */
+  play(s, i, clip, dt, rate, loop, at) {
+    if (s.clip[i] !== clip) {
+      s.pc[i] = s.clip[i];
+      s.pt[i] = s.ct[i];
+      s.bl[i] = 1;
+      s.clip[i] = clip;
+      s.ct[i] = loop ? s.seed[i] * 4 : 0;
+    }
+    const { dur } = CLIPS[s.foot ? 'foot' : 'horse'][clip];
+    s.ct[i] = at ?? s.ct[i] + dt * rate;
+    if (loop) s.ct[i] %= dur;
+    return s.ct[i] >= dur;
+  }
+
+  /** Each rank in turn presents and fires while those in front of it kneel, then loads until its turn comes again. */
+  fireDrill(s, i, r, dt) {
+    const { cycle, firing, misfire } = this.set,
+      seed = s.seed[i],
+      own = (seed * 331) % 1,
+      turn = k => s.fire - (k * cycle) / firing, // since the first cue of rank k
+      since = turn(r) - own * 0.5,
+      round = floor(since / cycle),
+      g = since - round * cycle;
+    if (round >= 1 && g < PRESENT + FIRE) {
+      if (g < PRESENT) return void this.play(s, i, C.present, dt, 1, false, g);
+      if (s.shot[i] !== round && g < PRESENT + 0.5) {
+        s.shot[i] = round;
+        this.shoot(s, i, random() < misfire);
+      }
+      return void this.play(s, i, C.fire, dt, 1, false, g - PRESENT);
+    }
+    for (let k = r + 1; k < firing; k++) {
+      const c = turn(k) + 1.3;
+      if (c >= cycle && c % cycle < PRESENT + FIRE + 1.6)
+        return void this.play(s, i, C.kneel, dt, 1, false, min(0.7, (c % cycle) * 0.8));
+    }
+    const slow = (seed * 57) % 1,
+      flint = slow < 0.12, // six fusils to a company of fifty
+      clip = flint ? C.reloadFlint : C.reloadMatch,
+      { dur } = CLIPS.foot[clip],
+      takes = min(dur * (0.88 + 0.24 * own), cycle - 6);
+    const l = g - PRESENT - FIRE;
+    if (round >= 1 && l < takes) this.play(s, i, clip, dt, 1, false, (l / takes) * dur);
+    else this.play(s, i, C.ready, dt, 0.9 + seed * 0.2, true);
+  }
+
+  shoot(s, i, fails) {
+    const { smoke, t } = this,
+      gun = GUNS[s.u.side ? 'allied' : 'french'][0],
+      x = s.px[i],
+      z = s.pz[i],
+      m = firer(s.seed[i], x, z, s.ph[i], this.height(x, z), false);
+    flashPan(smoke, m, t, gun.pan);
+    if (fails) return;
+    s.fired[i] = min(200, s.fired[i] + 1);
+    const p = m.at(...MUZZLE);
+    smoke.shot(...p, m.h, t + F.lockDelay * 1.2 * (0.5 + random()), gun.muzzle, gun.jet);
+    this.set.onShot?.(...p, s.u);
+  }
+
+  /** Hand to hand: the first two ranks strike and guard, the rest press up behind. */
+  fight(s, i, r, steel, dt) {
+    const strike = steel ? C.thrust : C.club,
+      idle = steel ? C.guard : C.ready;
+    if (r > 1) this.play(s, i, idle, dt, 1, true);
+    else if (s.clip[i] === strike) {
+      if (this.play(s, i, strike, dt, 1, false)) this.play(s, i, idle, dt, 1, true);
+    } else this.play(s, i, random() < dt * 0.7 ? strike : idle, dt, 1, true);
+    if (s.clip[i] === strike && s.pc[i] !== strike && s.bl[i] === 1) s.ct[i] = 0;
+  }
+
+  ride(s, i, dt, melee, moving) {
+    const v = s.v[i];
+    if (melee && !moving) return void this.play(s, i, C.hMelee, dt, 0.8 + s.seed[i] * 0.4, true);
+    const [, clip, drawn] = GAITS.find(g => v < g[0]);
+    this.play(s, i, clip, dt, clip === C.hStand ? 1 : v / drawn, true);
+  }
+
+  /** In the map's battle two units fight hand to hand with some ground still between them. How far must these men go to meet? */
+  contact(u, units) {
+    let gap = 80;
+    for (const o of units)
+      if (o.side !== u.side && o.state !== 'gone' && o.state !== 'broken') {
+        const dx = o.x - u.x,
+          dz = o.z - u.z,
+          ahead = dx * sin(u.h) + dz * cos(u.h),
+          aside = sqrt(max(0, dx * dx + dz * dz - ahead * ahead));
+        if (ahead > 0 && aside < (o.w + u.w) / 2)
+          gap = min(gap, ahead - (o.type === 'horse' ? 4 : 3) - (u.type === 'horse' ? 4 : 3));
+      }
+    return gap < 80 ? max(0, gap / 2 - 0.5) : 0;
+  }
+}

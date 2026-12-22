@@ -1,0 +1,60 @@
+# Soldiers, shots and flags for the closer view
+
+Made from the 3D game (`game/js/field/` in the repository) with `node tools/field.mjs <folder>`. Change it there, not here.
+Needs three.js as `three` in the page's import map. `models/men.json` is 1 file, loaded once.
+
+```js
+import { Flags, loadMen, Men, Smoke, Troops, wind } from './field/js/field/index.js';
+await loadMen('field/models/');
+
+const men = new Men(scene, height); // height(x, z) in metres
+men.begin(figure => (figure === 'horse' ? 4000 : figure === 'pike' ? 1 : 12000)); // room for this many in view
+const land = { uniforms: { uH, uSize, uCells }, glsl: 'uniform ...; float groundY(vec2 p){ ... }' }; // the same ground, for the graphics card
+const shots = new Smoke({ cam, scale: 1, alpha: 1, land });
+shots.begin();
+const troops = new Troops(men, shots, height, { flags: new Flags({ scene, height }) });
+```
+
+Every picture, after the camera's matrixWorld is set and with t, dt in seconds of battle (dt 0 when paused):
+
+```js
+wind.value.set(windX, windZ);
+men.start(cam, [18, 70, 190]); // smaller distances are faster
+troops.frame(units, t, dt, eye, seen); // eye: { x, y, z }
+men.done();
+shots.frame({ t });
+```
+
+Draw a unit's block only if `!troops.has(unit)`. Batteries are never drawn as men.
+Draw `shots.scene` with the same camera into the smoke buffer, after the haze sheet. Set `uDepth`, `uRes` (size of that buffer)
+and `uNF` (near, far) in `shots.mesh.material.uniforms`. Its colour is already multiplied by its opacity, as the haze's is.
+`time.value` (also exported) moves the flags and heads: add real seconds to it.
+
+`example-view.js` is army-command/with-plan-and-zoom/js/view.js with all this done. It also shows that the shot smoke sits
+on top of the haze sheet: thin the haze (`uFade`) near the camera, or the same smoke is seen twice.
+
+## What a unit needs
+
+`id, x, z, h, w, men, men0, type 'foot' | 'horse' | 'gun', side, look, state, speed, seed`, as in battle.js. Units are only read, never changed.
+
+| state                 | what the men do                                                                                                               |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| steady, moving        | stand, or walk, trot or gallop at the speed they really move                                                                  |
+| firing                | three ranks fire in turn, those in front kneeling, then load for a minute (matchlock) or 40 seconds (one man in eight, fusil) |
+| charging              | gallop                                                                                                                        |
+| melee                 | both sides close the last metres and strike                                                                                   |
+| broken                | run, scattered; the colours vanish                                                                                            |
+| any, when `men` drops | that many fall, mostly in front, and stay where they fell; the men behind step up                                             |
+
+Settings (`SETTINGS` in troops.js, or the last argument): reach, ranks and spacing, `cycle` (seconds between a man's shots: keep it in
+step with the rate of fire in battle.js), misfires, who carries bayonets, colours, and `onShot(x, y, z, unit)` for sound.
+
+## Good to know
+
+- Looks only. Which man falls, or misfires, has no effect on the battle, and hit numbers must come from battle.js or the battle tables.
+- Tested in that view with 64,000 men: up to 25 units and 10,000 men near the camera take 1 to 4 ms of processor time a picture, on a
+  machine with no graphics card. Not yet tried on a real one.
+- Bodies: at most 12,000, oldest go first. Units that lose men out of view leave bodies too.
+- Our estimates: misfires (15%), the share of fusils (6 in a company of 50 is sourced, applied to all), files closing up at once.
+  The three ranks firing with those in front kneeling: Chandler pp. 115-116. Most looks and flags are invented, see looks.js and flags.js.
+- Not here: cannon and gunners (/mnt/project-files/cannon/), drummers, squares, pikes, trodden corn, seeing your own men through smoke.

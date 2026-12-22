@@ -1,6 +1,6 @@
 // The picture: camera and light, and the order in which everything is drawn. Each part of the scene has its own file.
 import * as THREE from 'three';
-import { FIELD, height } from '../content/ground.js';
+import { FIELD, height, HEIGHT_GLSL } from '../content/ground.js';
 import { abs, clamp, cos, exp, max, min, round, sin } from '../core/maths.js';
 import { Crowd } from './crowd.js';
 import { Flags } from './flags.js';
@@ -34,6 +34,8 @@ export class View {
     this.cam = new THREE.PerspectiveCamera(42, 1, 0.3, 4000);
     this.eye = { x: 0, z: -175, yaw: 0, dist: 105, tilt: 0 }; // where the camera looks, and from how far
     this.goal = { ...this.eye }; // where it is gliding to
+    this.height = height;
+    this.land = { glsl: HEIGHT_GLSL, uniforms: {} }; // the ground's height, for shaders
     this.lights();
 
     // the scene, in the order in which it is made ready for each frame

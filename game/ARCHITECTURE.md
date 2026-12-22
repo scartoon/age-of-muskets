@@ -22,7 +22,8 @@ content  figures, words, scenarios          core  maths, dice
 | `js/orders` | One entry per order. Buttons, keys, tooltips, answers, couriers and the enemy commander all read this list |
 | `js/sim` | The battle. `sim.js` holds the men in flat arrays and steps them 30 times a second; each other file is one subject (fire, movement, melee, morale, space between units, smoke...) |
 | `js/impact` | The shock of a charge: its simulation, movements, picture and figures together |
-| `js/draw` | The picture. `view.js` runs it, `quality.js` holds the graphics levels, `crowd.js` draws the soldiers |
+| `js/draw` | The picture. `view.js` runs it, `quality.js` holds the graphics levels, `men.js` draws soldiers (`crowd.js` feeds it from the battle) |
+| `js/field` | Soldiers, shots and flags for other scenes: the closer view of the command map. `tools/field.mjs` copies it out |
 | `js/sound` | Guns, voices, marching, how sound carries, music |
 | `js/ui` | The screen. `desk.js` holds what is selected and sends orders; the rest shows things or reads the mouse and keys |
 | `js/events.js` | The list of everything that can happen, and what each event carries |

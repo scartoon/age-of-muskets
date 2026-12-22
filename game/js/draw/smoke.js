@@ -3,7 +3,6 @@
 // first out furthest ahead; their share of the smoke then passes to one long-lived cloud in the same place. A jet's reach grows
 // with the fourth root of time, because the push of the shot is shared with ever more air. It is a quarter as wide as it is long.
 import * as THREE from 'three';
-import { HEIGHT_GLSL } from '../content/ground.js';
 import { cos, floor, hypot, min, sin } from '../core/maths.js';
 import { HAZE, SUN, wind } from './light.js';
 
@@ -20,6 +19,7 @@ const JET = [
 ]; // place along the jet, share of the smoke
 
 export class Smoke {
+  /** view: { cam, scale, alpha, land }. land: the ground's height for shaders, { glsl: 'float groundY(vec2 p){...}', uniforms }. */
   constructor(view) {
     this.view = view;
     const N = (this.SN = 20000),
@@ -87,6 +87,7 @@ export class Smoke {
       blendSrc: THREE.OneFactor,
       blendDst: THREE.OneMinusSrcAlphaFactor,
       uniforms: {
+        ...view.land.uniforms,
         uNow: { value: 0 },
         uWind: wind,
         uTex: { value: t },
@@ -96,7 +97,7 @@ export class Smoke {
         uSun: { value: SUN },
         uHaze: { value: HAZE },
       },
-      vertexShader: `attribute vec4 aO,aD; attribute vec2 aJ; uniform float uNow; uniform vec2 uWind; uniform vec3 uSun; varying vec2 vP; varying vec4 vI; varying float vZ,vR,vG,vHot; varying vec3 vL; ${HEIGHT_GLSL}
+      vertexShader: `attribute vec4 aO,aD; attribute vec2 aJ; uniform float uNow; uniform vec2 uWind; uniform vec3 uSun; varying vec2 vP; varying vec4 vI; varying float vZ,vR,vG,vHot; varying vec3 vL; ${view.land.glsl}
         // kind 0 cloud from the muzzle, 1 muzzle flame, 2 smoke of the pan, 3 pan flame, 4 parcel of the jet. aJ: place along the jet, reach after one second
         void main(){ float age=uNow-aO.w, seed=aD.z, kind=floor(aD.w), dark=fract(aD.w)*100.; vP=position.xy; bool flash=kind==1.||kind==3., pan=kind==2.||kind==3., jet=kind==4.; float life=kind==1.?.07:kind==3.?.2:jet?5.5:130.; if(age<0.||age>life){ gl_Position=vec4(2.,2.,2.,1.); return; }
           float slow=4.*(1.-exp(-age/4.)), reach=min(420.*age,aJ.y*pow(slow,.25)), hand=smoothstep(1.,5.3,age), r, along, len=0.; vHot=0.;
@@ -155,8 +156,8 @@ export class Smoke {
 
   // The whole of a musket shot, from the muzzle at x, y, z. The jet is only drawn where it can be made out.
   shot(x, y, z, h, t, area, reach) {
-    const c = this.view.cam.position,
-      near = hypot(x - c.x, y - c.y, z - c.z) < 420 * this.view.scale;
+    const c = this.view.cam.matrixWorld.elements,
+      near = hypot(x - c[12], y - c[13], z - c[14]) < 420 * this.view.scale;
     this.puff(x, y, z, h, t, 0, area, near ? 1 : 0, reach);
     this.puff(x, y, z, h, t, 1, 0, 0, reach);
     if (near) for (const [s, w] of JET) this.puff(x, y, z, h, t, 4, area * w, s, reach);
