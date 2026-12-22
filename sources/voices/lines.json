@@ -1,0 +1,48 @@
+{
+ "fr": {
+  "voice": "fr_FR-upmc-medium",
+  "speaker": 1,
+  "lines": {
+   "ready": "[[muskətˈɛʁ, apʁɛtˈe vˈuː!]]",
+   "aim": "[[ɑ̃ː ʒˈuː!]]",
+   "fire": "[[tiʁˈeː!]]",
+   "bayonet": "[[mɛtˈe la bajɔnˈɛt o kanˈɔ̃!]]",
+   "pike_up": "[[ˈo la pˈikə!]]",
+   "pike_cavalry": "Présentez la pique à la cavalerie !"
+  },
+  "len": 1.45
+ },
+ "nl": {
+  "voice": "nl_NL-ronnie-medium",
+  "speaker": null,
+  "lines": {
+   "ready": "Musketiers, maakt u gereed!",
+   "aim": "[[lˈɛxt ˈaːn!]]",
+   "fire": "Geeft vuur!",
+   "bayonet": "De bajonet in de loop!",
+   "pike_up": "Hoog de piek!",
+   "pike_cavalry": "[[vˈɛlt də pˈik tˈeːɣən də rˌœytərˈɛɪ!]]"
+  },
+  "len": 0.95
+ },
+ "nl2": {
+  "voice": "nl_NL-pim-medium",
+  "speaker": null,
+  "lines": {
+   "aim": "Legt aan!",
+   "fire": "Geeft vuur!"
+  }
+ },
+ "de": {
+  "voice": "de_DE-thorsten_emotional-medium",
+  "speaker": 1,
+  "lines": {
+   "ready": "[[mʊskətˈiːrɜ, mˈaxət ɔøç fˈɛɾtɪç!]]",
+   "aim": "Schlaget an!",
+   "fire": "[[ɡˈeːbət fˈɔøɜ!]]",
+   "bayonet": "[[das bajoːnˈɛt ɪn deːn lˈaʊf!]]",
+   "pike_up": "[[hˈoːx diː pˈiːkə!]]",
+   "pike_cavalry": "[[fˈɛlət diː pˈiːkə aʊf diː rˌaɪtəɾˈaɪ!]]"
+  }
+ }
+}

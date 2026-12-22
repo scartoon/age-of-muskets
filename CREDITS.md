@@ -1,0 +1,33 @@
+# Credits
+
+CC BY and CC BY-SA names must stay visible in the game as well ("Sources and controls").
+
+## Code, models and lettering
+- three.js, MIT: `game/lib/three-LICENSE.txt`
+- Soldiers' heads: MakeHuman base mesh and shape targets, CC0. Clothes, kit, horses and weapons were made for this game.
+- IM Fell DW Pica and Alegreya Sans, SIL Open Font License, loaded from Google Fonts
+
+## Sounds
+- Muskets: [game/sounds/CREDITS.md](game/sounds/CREDITS.md)
+- Marching, horses, melee and countryside: [game/sounds/ambient/CREDITS.md](game/sounds/ambient/CREDITS.md)
+
+## Voices
+Computer-made with Piper, then reshaped by `sources/voices/shout.py`.
+- French: voice trained on the UPMC Pierre recordings, CC BY-SA 4.0
+- Dutch and German: voices from public domain (CC0) recordings
+
+## Music
+- Marin Marais, Prélude, Allemande and Sarabande from *Pièces à une viole, Premier livre* (1686): New Comma Baroque (Matthew C. Cataldi, Baroque violin; Phillip W. Serna, viola da gamba; Emily J. Morlan, historical keyboards), 2012. CC BY-SA 3.0. https://commons.wikimedia.org/wiki/File:Marin_Marais_-_Pi%C3%A8ces_a_Une_Viole_du_Premier_Livre_(1686).ogg
+- Marin Marais, Chaconne no. 82 (1689): New Comma Baroque (Cataldi; Leighann Daihl, Baroque flute; Serna; Morlan) with Melanie Bookout, viola da gamba, and Russell Bookout, viola da gamba and lute, 2012. CC BY-SA 3.0. https://commons.wikimedia.org/wiki/File:Marin_Marais_(1656-1728)_-_Chaconne,_No._82_from_Premier_livre_de_pi%C3%A8ces_%C3%A0_une_et_%C3%A0_deux_violes_(1689).ogg
+- Marin Marais, Tombeau de Mr. Meliton (1689): Viols of Fort Wayne (Melanie Bookout, Anne Martin, viola da gamba; Russell Bookout, viola da gamba and lute) with Phillip W. Serna, 2012. CC BY-SA 3.0. https://commons.wikimedia.org/wiki/File:Marin_Marais_(1656-1728)_-_Tombeau_de_Mr._Meliton,_No._83_from_Premier_livre_de_pi%C3%A8ces_%C3%A0_une_et_%C3%A0_deux_violes_(1689).ogg
+- Louis Couperin, Chaconne in D: Richard Siegel, 2019. CC BY-SA 4.0. https://commons.wikimedia.org/wiki/File:Louis_Couperin_Chaconne_en_r%C3%A9.ogg
+- Changes made to all of the above: trimmed, faded, volume set, converted to MP3. The MP3s stay under the same CC BY-SA licence as their originals.
+- Drum marches: built by us from strokes by The US Army Old Guard Fife and Drum Corps, *Celebrating 50 Years* (public domain). La Marche françoise and Marche des Mousquetaires follow Ryoichi Kazumi's editions (IMSLP, CC BY 4.0, changed: played as drum sound). Marche hollandaise read from Source gallica.bnf.fr / Bibliothèque nationale de France.
+- The two source recordings in `sources/music/` (06.mp3, 16.mp3) are tracks 6 and 16 of *Celebrating 50 Years*, public domain: https://archive.org/details/Celebrating_50_Years-9015
+
+## Ground (in `sources/ground/`, not yet in the game)
+- Heights: produced using Copernicus data and information funded by the European Union; Mapzen terrain tiles
+- Positions of villages, roads, woods and streams read from the Ferraris map (1770s); battle lines from the 1692 plan published by De Fer (Source gallica.bnf.fr / Bibliothèque nationale de France)
+
+## Books consulted for facts
+Chandler, *The Art of Warfare in the Age of Marlborough*; Lynn, *Giant of the Grand Siècle*; Giffart, *L'Art Militaire François* (1697). Page references are in `game/js/data.js`.

@@ -1,0 +1,336 @@
+{
+ "source": "Plan de la Bataille de Fleurus, surveyed by the chevalier de Grandmont Vedeau, De Fer, Paris, 1692. Gallica btv1b84067522",
+ "confidence": "Schematic. Order and shape from the plan; ground position is our fit through nine villages, so expect errors of several hundred metres to over a kilometre.",
+ "lines": [
+  {
+   "name": "Allied first line",
+   "side": "allied",
+   "key": "T",
+   "pts": [
+    [
+     -2692,
+     2288
+    ],
+    [
+     -2566,
+     2132
+    ],
+    [
+     -2319,
+     1815
+    ],
+    [
+     -1957,
+     1319
+    ],
+    [
+     -1430,
+     657
+    ],
+    [
+     -847,
+     -20
+    ],
+    [
+     -203,
+     -706
+    ],
+    [
+     423,
+     -1190
+    ],
+    [
+     1035,
+     -1577
+    ],
+    [
+     1493,
+     -1833
+    ],
+    [
+     1844,
+     -2028
+    ]
+   ]
+  },
+  {
+   "name": "Allied second line",
+   "side": "allied",
+   "key": "V",
+   "pts": [
+    [
+     -2852,
+     1658
+    ],
+    [
+     -2689,
+     1253
+    ],
+    [
+     -2439,
+     818
+    ],
+    [
+     -2057,
+     206
+    ],
+    [
+     -1579,
+     -297
+    ],
+    [
+     -1045,
+     -942
+    ],
+    [
+     -510,
+     -1456
+    ],
+    [
+     34,
+     -2008
+    ],
+    [
+     612,
+     -2363
+    ]
+   ]
+  },
+  {
+   "name": "Allied line after being outflanked",
+   "side": "allied late",
+   "key": "X",
+   "pts": [
+    [
+     -3068,
+     1243
+    ],
+    [
+     -2997,
+     597
+    ],
+    [
+     -2720,
+     -150
+    ],
+    [
+     -2397,
+     -1055
+    ],
+    [
+     -2015,
+     -1953
+    ],
+    [
+     -1605,
+     -2842
+    ],
+    [
+     -1213,
+     -3607
+    ],
+    [
+     -885,
+     -4227
+    ]
+   ]
+  },
+  {
+   "name": "Allied second line after being outflanked",
+   "side": "allied late",
+   "key": "Y",
+   "pts": [
+    [
+     -3314,
+     896
+    ],
+    [
+     -3271,
+     210
+    ],
+    [
+     -3058,
+     -465
+    ],
+    [
+     -2755,
+     -1283
+    ],
+    [
+     -2386,
+     -2175
+    ],
+    [
+     -1911,
+     -3199
+    ],
+    [
+     -1588,
+     -3952
+    ],
+    [
+     -1355,
+     -4553
+    ]
+   ]
+  },
+  {
+   "name": "French left under Gournay",
+   "side": "french",
+   "key": "1 2 I L",
+   "pts": [
+    [
+     -2513,
+     2609
+    ],
+    [
+     -2165,
+     2804
+    ],
+    [
+     -1723,
+     2957
+    ],
+    [
+     -1199,
+     2976
+    ],
+    [
+     -701,
+     2908
+    ],
+    [
+     -23,
+     2703
+    ]
+   ]
+  },
+  {
+   "name": "French right after the march, first line",
+   "side": "french",
+   "key": "R",
+   "pts": [
+    [
+     281,
+     -4704
+    ],
+    [
+     808,
+     -4216
+    ],
+    [
+     1263,
+     -3755
+    ],
+    [
+     1572,
+     -3296
+    ],
+    [
+     1796,
+     -2791
+    ],
+    [
+     2007,
+     -2208
+    ]
+   ]
+  },
+  {
+   "name": "French right after the march, second line",
+   "side": "french",
+   "key": "S",
+   "pts": [
+    [
+     621,
+     -5071
+    ],
+    [
+     1060,
+     -4617
+    ],
+    [
+     1429,
+     -4154
+    ],
+    [
+     1821,
+     -3418
+    ],
+    [
+     2070,
+     -2733
+    ],
+    [
+     2228,
+     -2285
+    ]
+   ]
+  },
+  {
+   "name": "Luxembourg's march with the right wing",
+   "side": "march",
+   "key": "N O H P Q",
+   "pts": [
+    [
+     3957,
+     1116
+    ],
+    [
+     3253,
+     688
+    ],
+    [
+     2650,
+     408
+    ],
+    [
+     2324,
+     83
+    ],
+    [
+     2100,
+     -245
+    ],
+    [
+     1978,
+     -587
+    ],
+    [
+     2246,
+     -1058
+    ],
+    [
+     2495,
+     -1605
+    ],
+    [
+     2540,
+     -2363
+    ],
+    [
+     2443,
+     -3146
+    ],
+    [
+     2275,
+     -3977
+    ],
+    [
+     2056,
+     -4599
+    ]
+   ]
+  }
+ ],
+ "points": [
+  {
+   "name": "Enemy battery",
+   "side": "allied",
+   "at": [
+    292,
+    739
+   ]
+  }
+ ]
+}
