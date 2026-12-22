@@ -38,6 +38,7 @@ content  figures, words, scenarios          core  maths, dice
 | A battle | A file in `js/content/scenarios/`, passed to `game.start` in `js/main.js` |
 | A weapon | `js/content/weapons.js`: loading, misfires, spread, smoke |
 | A movement | A line at the end of the list in `content/clips.js`, and a pose of the same name in `draw/foot-poses.js` or `horse-poses.js` |
+| A rule that can be switched off | `js/content/rules.js`. Couriers are there, off for now: orders take effect at once |
 | Something in the battle | A part in `js/sim/parts.js`: `begin(sim)`, `step(sim, dt)` |
 | Something to see | A part in `js/draw/parts.js` |
 | Something to hear | A part in `js/sound/parts.js` |

@@ -50,7 +50,12 @@ export class Answers {
   sent(list, o) {
     const { sim, desk } = this.game,
       g = desk.general;
-    if (sim.instant || !sim.units.some(u => sim.pending(u).some(p => p.order.id === o.id && list.includes(u)))) return;
+    if (sim.instant) {
+      this.quiet = 0; // the answer to the newest order cuts in on whatever is being said
+      this.waiting = [];
+      return;
+    }
+    if (!sim.units.some(u => sim.pending(u).some(p => p.order.id === o.id && list.includes(u)))) return;
     const language = desk.mine()[0].language;
     this.speak(g, this.pickFor(language, 'sent', g));
   }

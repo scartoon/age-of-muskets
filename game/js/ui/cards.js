@@ -1,4 +1,5 @@
 // The cards along the bottom: a plate of the drill book for the general and for each unit.
+import { COURIERS } from '../content/rules.js';
 import { el, $ } from './dom.js';
 import { courier } from './courier-sign.js';
 import { Paper } from './paper.js';
@@ -60,8 +61,8 @@ export class Cards {
       const on = desk.sel.has(u);
       c.setAttribute('aria-pressed', on);
       if (u.T.person) {
-        s.textContent = u.dest ? 'Riding' : `${u.spare} of ${u.T.couriers} couriers`;
-        if (v.dataset.n !== String(u.spare)) {
+        s.textContent = u.dest ? 'Riding' : COURIERS ? `${u.spare} of ${u.T.couriers} couriers` : 'Halted';
+        if (COURIERS && v.dataset.n !== String(u.spare)) {
           v.dataset.n = u.spare;
           v.innerHTML = Array.from({ length: u.T.couriers }, (_, k) => courier(k < u.spare ? 'ready' : 'way', 16)).join(
             '',

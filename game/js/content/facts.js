@@ -123,6 +123,13 @@ export const FACTS = {
     src: `${Ly}, p. 486, on Dutch platoon fire in three ranks. The Dutch probably marched deeper and closed up to fire.`,
     confidence: 'fair',
   },
+  stepOut: {
+    v: 2,
+    unit: 'm',
+    label: 'French fire by ranks: how far the front rank marches out',
+    src: `${Ch}, p. 111: three paces forward, halt, fire, turn about and to the rear through the files to load. Page 115 calls it the older form, still in use beside one in which the ranks ahead kneel. The pace is taken as the French one of about 65 cm.`,
+    confidence: 'good',
+  },
   volleyRanks: {
     v: 3,
     unit: 'ranks',

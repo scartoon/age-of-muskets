@@ -6,6 +6,7 @@ import { C, CLIPS } from '../content/clips.js';
 import { F } from '../content/facts.js';
 import { ST } from './states.js';
 import { DRILLS } from './drills.js';
+import { goesBack, onWay } from './filing.js';
 
 export const men = {
   play(i, clip, dt, speed = 1) {
@@ -97,9 +98,11 @@ export const men = {
       const d = this.walkTo(i, o.x, o.z, cap, dt),
         v = this.v[i],
         moving = v > 0.3;
-      lag += d;
+      if (!u.filing) lag += d;
+      else if (this.way[i]) onWay(this, u, i, d);
       let dir = H;
-      if (moving && d > (u.sq ? 0.6 : 1.6) && (d > 3 || u.speed > 0.1 || u.sq))
+      if (u.filing && goesBack(this, i)) dir = atan2(o.x - this.x[i], o.z - this.z[i]);
+      else if (moving && d > (u.sq ? 0.6 : 1.6) && (d > 3 || u.speed > 0.1 || u.sq))
         dir = atan2(o.x - this.x[i], o.z - this.z[i]);
       this.face(i, dir, horse ? 2.6 : 4.5, dt);
       now.moving = moving;

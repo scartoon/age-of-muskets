@@ -1,5 +1,6 @@
 // Ties it together: makes the picture, the sound and the screen, and runs the loop.
 import './sound/packs.js';
+import { COURIERS } from './content/rules.js';
 import { FLEURUS } from './content/scenarios/fleurus.js';
 import { PI, hypot, max, min, sin } from './core/maths.js';
 import { Firing } from './draw/firing.js';
@@ -38,7 +39,7 @@ const game = {
   view: null,
   sound: new Sound(),
   side: 0, // the player's: 0 or 1, as in the scenario
-  instant: false, // orders without couriers
+  instant: !COURIERS, // units obey at once
   playing: false,
   speed: 1,
   lastSpeed: 1,
@@ -103,7 +104,9 @@ const game = {
     const { view, sound } = this,
       t0 = performance.now();
     if (this.playing && this.speed) this.advance(real);
-    else if (!this.playing) view.goal.yaw = 2.35 + 0.12 * sin((view.clock = (view.clock || 0) + real * 0.05));
+    else if (this.playing)
+      this.events(); // orders given while paused are answered at once
+    else view.goal.yaw = 2.35 + 0.12 * sin((view.clock = (view.clock || 0) + real * 0.05));
     const t1 = performance.now();
     if (this.playing) this.time('screen', () => this.before(real));
     view.frame(this.sim, dt, min(real, 0.1));

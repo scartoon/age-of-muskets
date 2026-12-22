@@ -1,5 +1,6 @@
 // Plays with mouse and keys as a player would, and checks what follows.   npm run test:screen
 import assert from 'node:assert/strict';
+import { COURIERS } from '../js/content/rules.js';
 import { openGame } from './browser.mjs';
 
 const { page, errors, tick, look, close } = await openGame();
@@ -39,25 +40,38 @@ await tick();
 assert.ok(await look(() => game.desk.sel.size > 1 && !game.desk.sel.has(game.desk.general)));
 done('a box picks the troops and not the general');
 
-// orders by courier: the aide answers, a rider leaves, the unit answers when he arrives
-await page.keyboard.press('3');
-await page.keyboard.press('v');
-await tick();
-assert.ok(await look(() => document.querySelector('.tag.person em.on')));
-await look(() => game.setSpeed(4));
-await tick(0.1, 12);
-assert.ok((await look(() => document.querySelector('.tag.ride b').textContent)).startsWith('fire by volley'));
-await page.click('.tag.own .chip:not([hidden])');
-assert.ok(await look(() => game.camera.on === game.sim.couriers[0]));
-done('a courier shows his order, and a click follows him');
-await look(() => { const s = game.sim; while (s.couriers.some(c => c.out)) s.step(1 / 30); game.setSpeed(1); }); // prettier-ignore
-await tick(0.1, 3);
-assert.equal((await ours(2)).mode, 'volley');
-assert.ok((await words()).length >= 1);
-done('the unit obeys and answers when he arrives');
+if (COURIERS) {
+  // orders by courier: the aide answers, a rider leaves, the unit answers when he arrives
+  await page.keyboard.press('3');
+  await page.keyboard.press('v');
+  await tick();
+  assert.ok(await look(() => document.querySelector('.tag.person em.on')));
+  await look(() => game.setSpeed(4));
+  await tick(0.1, 12);
+  assert.ok((await look(() => document.querySelector('.tag.ride b').textContent)).startsWith('fire by volley'));
+  await page.click('.tag.own .chip:not([hidden])');
+  assert.ok(await look(() => game.camera.on === game.sim.couriers[0]));
+  done('a courier shows his order, and a click follows him');
+  await look(() => { const s = game.sim; while (s.couriers.some(c => c.out)) s.step(1 / 30); game.setSpeed(1); }); // prettier-ignore
+  await tick(0.1, 3);
+  assert.equal((await ours(2)).mode, 'volley');
+  assert.ok((await words()).length >= 1);
+  done('the unit obeys and answers when he arrives');
+
+  await page.click('#mode');
+} else {
+  await page.keyboard.press('3');
+  await tick();
+  await page.keyboard.press('v');
+  await tick(0.1, 2);
+  assert.equal((await ours(2)).mode, 'volley');
+  assert.ok((await words()).length >= 1);
+  assert.ok(await look(() => !game.sim.couriers.length && !document.querySelector('.tag.ride')));
+  assert.ok(await look(() => !/courier/i.test(document.querySelector('#hud').innerText)));
+  done('a unit obeys and answers at once, and no courier shows');
+}
 
 // instant orders, and the mouse on the enemy
-await page.click('#mode');
 await look(() => Object.assign(game.view.goal, { x: 0, z: 0, yaw: 0, dist: 300, tilt: 0.1 }) && Object.assign(game.view.eye, game.view.goal)); // prettier-ignore
 await tick();
 const enemy = await on('.tag.foe', 1),

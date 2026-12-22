@@ -8,6 +8,7 @@ import { makeUnit, makeGeneral, spread } from './unit.js';
 import { FLEURUS } from '../content/scenarios/fleurus.js';
 import { Impact } from '../impact/index.js';
 import { Space } from './space.js';
+import { COURIERS } from '../content/rules.js';
 import { SIM_PARTS } from './parts.js';
 import { formation } from './formation.js';
 import { square } from './square.js';
@@ -22,7 +23,7 @@ import { men } from './men.js';
 
 export class Sim {
   /** copies: each side's units that many times over, for the scale test. */
-  constructor({ scenario = FLEURUS, copies = 1, instant = false } = {}) {
+  constructor({ scenario = FLEURUS, copies = 1, instant = !COURIERS } = {}) {
     this.scenario = scenario;
     this.instant = instant;
     this.t = 0;
@@ -105,6 +106,7 @@ export class Sim {
     // wounds, and being knocked down by a horse
     this.hurt = small();
     this.flinch = real();
+    this.way = small(); // on his round when firing by ranks, see filing.js
     this.down = real();
     this.kx = real();
     this.kz = real();
@@ -236,7 +238,8 @@ export class Sim {
       u.act !== 'melee' &&
       u.act !== 'rout' &&
       !u.phase &&
-      !u.sq
+      !u.sq &&
+      (!u.filing || u.filing.stage === 'wait')
     )
       this.dress(u);
     this.stepMen(u, dt);
