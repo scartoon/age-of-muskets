@@ -9,16 +9,17 @@ const { max, min, exp, random, hypot, sin, cos, sqrt, abs, PI } = Math;
 export const AMBIENT = {
   base: 'sounds/ambient/',
   feet: 1.25, wheat: .8, hooves: 1.3, melee: 2.8, steps: .2, snort: .5,       // loudness of each kind, for one man (or horse) at one metre
-  wind: .3, hoppers: .16, lark: 3.2, bird: 2.6, country: 1.6,                  // country turns wind, insects and birds up or down together
+  wind: .3, hoppers: .16, lark: 1.8, bird: 1.5, country: 1.6,                  // country turns wind, insects and birds up or down together
   voices: 16,                                                                // bodies of men heard separately; the rest are folded into the nearest of these
   din: .08, clear: 2.5,                                                      // loudness that drowns half the countryside, and seconds for the ear to clear (estimates)
 };
 // All travel goes through carry.js (delay, air, wind, crops, hills). It leaves out plain distance, which is added here: gain is for one man at one metre.
-export function path(x, y, z, ear, wind) { const c = carry({ x, y, z }, ear, { wind: wind || undefined, height }); c.gain /= max(1.5, c.d); return c; }
+// Past 12 m it fades a little slower than in life, by the same easing as the musketry (audio.js), so that the kinds of sound keep their proportion at any distance.
+export function path(x, y, z, ear, wind) { const c = carry({ x, y, z }, ear, { wind: wind || undefined, height }); c.gain *= max(1, c.d / 12) ** .25 / max(1.5, c.d); return c; }
 
 const LOOPS = { walk: 3, run: 2, wheat: 2, hwalk: 1, trot: 1, gallop: 1, melee: 1, wind: 1, hoppers: 1 }, EDGE = .25;   // each file repeats its first and last quarter second
 const TAKES = { steps: 1, snort: 4, lark: 3, bunting: 3, hammer: 3, quail: 2 };
-const GONE = 6, DEAD = 5, MELEE = 3, LOOK = 14, BEAT = .12;                   // men looked at in each unit; seconds between looks
+const GONE = 6, DEAD = 5, MELEE = 3, LOOK = 14, BEAT = .12, WIDE = .12;                   // men looked at in each unit; seconds between looks; spread (side to side) from which a unit is heard as a line and not a point
 
 export class Ambience {
   constructor(sound, opts = {}) { this.s = sound; this.path = opts.path || path; this.base = opts.base || AMBIENT.base; this.ready = false; this.b = {}; this.drill = new Drill(this); this.bodies = new Map(); this.next = 0; this.din = 0; this.birds = []; this.loading = this.load(); this.fight = new FightSounds(this); this.cries = new Cries(this); }
@@ -37,22 +38,23 @@ export class Ambience {
   // ---------- bodies of men ----------
   // Look at a few men in each unit: where they are, how fast they go, what they walk through.
   hear(sim, u, ear, yaw, look) {
-    const horse = u.type === 'horse', n = u.n0, hop = max(1, n / look), P = { pow: 0, side: 0, cut: 0, shelf: 0, late: 0, near: 1e9, a: {} }, add = (k, v) => { P.a[k] = (P.a[k] || 0) + v; }; let seen = 0;
+    const horse = u.type === 'horse', n = u.n0, hop = max(1, n / look), P = { pow: 0, side: 0, wide: 0, cut: 0, shelf: 0, late: 0, near: 1e9, a: {} }, add = (k, v) => { P.a[k] = (P.a[k] || 0) + v; }; let seen = 0;
     for (let q = random() * hop; q < n; q += hop) {
       const i = u.from + (q | 0), st = sim.st[i]; if (st === GONE || st === DEAD) continue; const v = sim.v[i]; const arms = horse || st === MELEE ? '' : this.drill.bed(sim, i); if (v <= .3 && st !== MELEE && !arms) continue; seen++;           // a man standing idle makes no sound worth sending
-      const x = sim.x[i], z = sim.z[i], c = this.path(x, height(x, z) + 1, z, ear, sim.wind), p = c.gain * c.gain; P.pow += p; P.cut += p * c.cutoff; P.shelf += p * c.shelf; P.late += p * c.delay; P.near = min(P.near, c.d); P.side += p * this.side(x, z, ear, yaw);
+      const x = sim.x[i], z = sim.z[i], c = this.path(x, height(x, z) + 1, z, ear, sim.wind), p = c.gain * c.gain; P.pow += p; P.cut += p * c.cutoff; P.shelf += p * c.shelf; P.late += p * c.delay; P.near = min(P.near, c.d); { const s = this.side(x, z, ear, yaw); P.side += p * s; P.wide += p * s * s; }
       if (arms) add(arms, p);
-      if (st === MELEE) { if (this.fight.ready) this.fight.layers(u, p, add); else add('melee', p); if (horse) add('hwalk', p * .5); } else if (horse) { if (v > .3) add(v > 6 ? 'gallop' : v > 2.6 ? 'trot' : 'hwalk', p); } else if (v > .3) add(v > 1.9 ? 'run' : 'walk', p);
+      if (st === MELEE) { if (this.fight.ready) this.fight.layers(u, p, add);  if (horse) add('hwalk', p * .5); } else if (horse) { if (v > .3) add(v > 6 ? 'gallop' : v > 2.6 ? 'trot' : 'hwalk', p); } else if (v > .3) add(v > 1.9 ? 'run' : 'walk', p);
       if (v > .3) { const k = cropAt(x, z)[0]; if (k === 1) add('wheat', p * (horse ? 2 : 1)); else if (k === 3) add('wheat', p * .2); }
     }
     if (!seen || !P.pow) return null; const each = hop; for (const k in P.a) P.a[k] *= each;
-    return { u, a: P.a, near: P.near, pan: P.side / P.pow, cut: P.cut / P.pow, shelf: P.shelf / P.pow, late: P.late / P.pow, far: sqrt(P.pow / seen) };
+    return { u, a: P.a, near: P.near, pan: P.side / P.pow, wide: sqrt(max(0, P.wide / P.pow - (P.side / P.pow) ** 2)), cut: P.cut / P.pow, shelf: P.shelf / P.pow, late: P.late / P.pow, far: sqrt(P.pow / seen) };
   }
   side(x, z, ear, yaw) { const dx = x - ear.x, dz = z - ear.z, d = hypot(dx, dz, ear.y * .5); return max(-.9, min(.9, -(dx * cos(yaw) - dz * sin(yaw)) / (d + 12))); }
   shelf(v = 0) { const h = this.s.ac.createBiquadFilter(); h.type = 'highshelf'; h.frequency.value = SHELF; h.gain.value = v; return h; }
   body(u) {
-    let e = this.bodies.get(u); if (e) return e; const ac = this.s.ac, f = ac.createBiquadFilter(), g = ac.createGain(), p = ac.createStereoPanner(), w = ac.createGain(), h = this.shelf(); f.type = 'lowpass'; f.Q.value = -3; g.gain.value = 1; w.gain.value = 0;
-    f.connect(h).connect(g).connect(p); p.connect(this.out); p.connect(w).connect(this.s.rev); e = { f, h, g, p, w, L: {}, fresh: true, rate: .95 + random() * .1 }; this.bodies.set(u, e); return e;
+    let e = this.bodies.get(u); if (e) return e; const ac = this.s.ac, f = ac.createBiquadFilter(), g = ac.createGain(), p = ac.createStereoPanner(), q = ac.createStereoPanner(), w = ac.createGain(), h = this.shelf(); f.type = 'lowpass'; f.Q.value = -3; g.gain.value = 1; w.gain.value = 0;
+    // A line of men is not a point: close to, its two halves (p and q) are separate recordings, one towards each end.
+    p.connect(f); q.connect(f); f.connect(h).connect(g); g.connect(this.out); g.connect(w).connect(this.s.rev); e = { f, h, g, p, q, w, L: {}, fresh: true, rate: .95 + random() * .1 }; this.bodies.set(u, e); return e;
   }
   march(sim, view, speed, ear, yaw, now) {
     const H = [], U = sim.units, turns = Math.ceil(U.length / 40), look = U.length > 30 ? 6 : LOOK; this.turn = (this.turn || 0) + 1; if (this.sim !== sim) { this.sim = sim; this.heard = []; }
@@ -62,13 +64,13 @@ export class Ambience {
     const live = new Set(own.map(h => h.u));
     for (const h of own) {
       // The way the sound reaches the ear follows the camera at once; what the men do is heard only after the sound has crossed the field.
-      const e = this.body(h.u), set = (q, v, t = .15) => e.fresh ? q.setValueAtTime(v, now) : q.setTargetAtTime(v, now, t); set(e.f.frequency, h.cut); set(e.h.gain, h.shelf); set(e.p.pan, h.pan); set(e.g.gain, h.far); set(e.w.gain, .5 * min(1, h.late * 343 / 90 + .1)); e.fresh = false; const at = now + h.late / speed;
-      for (const k of new Set([...Object.keys(e.L), ...Object.keys(h.a)])) {
-        const kind = k === 'walk' || k === 'run' ? 'feet' : k === 'wheat' || k === 'melee' ? k : 'hooves', v = min(40, sqrt(h.a[k] || 0) / h.far) * (FIGHT.beds[k] ? FIGHT.beds[k] : k[1] === '_' ? DRILL.bed : AMBIENT[kind]); let l = e.L[k]; if (!l) { if (!v) continue; l = e.L[k] = this.loop(k, e.f, e.rate * (k === 'melee' ? 1 : .97 + random() * .06)); }
-        if (abs(v - l.was) > .04 * max(v, l.was)) { l.g.setTargetAtTime(v, at, .3 / speed); l.was = v; } l.quiet = v ? 0 : l.quiet + BEAT; if (l.quiet > 6) { l.s.stop(); l.node.disconnect(); delete e.L[k]; }
+      const e = this.body(h.u), set = (q, v, t = .15) => e.fresh ? q.setValueAtTime(v, now) : q.setTargetAtTime(v, now, t); set(e.f.frequency, h.cut); set(e.h.gain, h.shelf); const two = h.wide > WIDE; set(e.p.pan, max(-1, h.pan - (two ? h.wide : 0))); set(e.q.pan, min(1, h.pan + h.wide)); set(e.g.gain, h.far); set(e.w.gain, .5 * min(1, h.late * 343 / 90 + .1)); e.fresh = false; const at = now + h.late / speed;
+      for (const key of new Set([...Object.keys(e.L), ...Object.keys(h.a), ...(two ? Object.keys(h.a).map(k => k + '~') : [])])) {
+        const half = key.endsWith('~'), k = half ? key.slice(0, -1) : key, kind = k === 'walk' || k === 'run' ? 'feet' : k === 'wheat' || k === 'melee' ? k : 'hooves', v = (half && !two ? 0 : two ? .707 : 1) * min(40, sqrt(h.a[k] || 0) / h.far) * (FIGHT.beds[k] ? FIGHT.beds[k] : k[1] === '_' ? DRILL.bed : AMBIENT[kind]); let l = e.L[key]; if (!l) { if (!v) continue; l = e.L[key] = this.loop(k, half ? e.q : e.p, e.rate * (k === 'melee' ? 1 : .97 + random() * .06)); }
+        if (abs(v - l.was) > .04 * max(v, l.was)) { l.g.setTargetAtTime(v, at, .3 / speed); l.was = v; } l.quiet = v ? 0 : l.quiet + BEAT; if (l.quiet > 6) { l.s.stop(); l.node.disconnect(); delete e.L[key]; }
       }
     }
-    for (const [u, e] of this.bodies) if (!live.has(u)) { for (const k in e.L) { const l = e.L[k]; if (l.was) { l.g.setTargetAtTime(0, now + (speed ? .3 : 0), speed ? .4 : .05); l.was = 0; } l.quiet += BEAT; if (l.quiet > 6) { l.s.stop(); l.node.disconnect(); delete e.L[k]; } } if (!Object.keys(e.L).length) { e.f.disconnect(); e.h.disconnect(); e.g.disconnect(); e.p.disconnect(); e.w.disconnect(); this.bodies.delete(u); } }
+    for (const [u, e] of this.bodies) if (!live.has(u)) { for (const k in e.L) { const l = e.L[k]; if (l.was) { l.g.setTargetAtTime(0, now + (speed ? .3 : 0), speed ? .4 : .05); l.was = 0; } l.quiet += BEAT; if (l.quiet > 6) { l.s.stop(); l.node.disconnect(); delete e.L[k]; } } if (!Object.keys(e.L).length) { e.f.disconnect(); e.h.disconnect(); e.g.disconnect(); e.p.disconnect(); e.q.disconnect(); e.w.disconnect(); this.bodies.delete(u); } }
     this.fight.update(sim, view, speed, BEAT); this.cries.update(sim, view, speed, BEAT); if (speed) for (const h of own) if (h.near < 28) this.close(sim, h.u, ear, view, speed);
   }
   // Right beside a file you hear single men set their feet down, each where he stands.

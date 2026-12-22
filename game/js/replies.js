@@ -93,24 +93,8 @@ export const REPLIES = {
    }
   ],
   "horse": [
-   {
-    "say": "Prêts à marcher.",
-    "means": "Ready to march.",
-    "audio": "sounds/replies/fr_horse_1.mp3",
-    "mood": "calm"
-   },
-   {
-    "say": "Les chevaux fatiguent !",
-    "means": "The horses are tiring!",
-    "audio": "sounds/replies/fr_horse_3.mp3",
-    "mood": "tense"
-   },
-   {
-    "say": "Nos chevaux n'en peuvent plus !",
-    "means": "Our horses are spent!",
-    "audio": "sounds/replies/fr_horse_4.mp3",
-    "mood": "desperate"
-   }
+   
+   
   ]
  },
  "nl": {
@@ -147,54 +131,24 @@ export const REPLIES = {
     "audio": "sounds/replies/nl_pike_1.mp3",
     "mood": "calm"
    },
-   {
-    "say": "Tot uw orders.",
-    "means": "At your orders.",
-    "audio": "sounds/replies/nl_pike_2.mp3",
-    "mood": "calm"
-   },
-   {
-    "say": "De pieken houden stand!",
-    "means": "The pikes are standing firm!",
-    "audio": "sounds/replies/nl_pike_3.mp3",
-    "mood": "tense"
-   },
-   {
-    "say": "Wij moeten wijken!",
-    "means": "We must give way!",
-    "audio": "sounds/replies/nl_pike_4.mp3",
-    "mood": "desperate"
-   }
+   
+   
+   
   ],
   "horse": [
-   {
-    "say": "De paarden worden moe!",
-    "means": "The horses are tiring!",
-    "audio": "sounds/replies/nl_horse_3.mp3",
-    "mood": "tense"
-   }
+   
   ]
  },
  "de": {
   "musket": [
-   {
-    "say": "Wir stehen bereit.",
-    "means": "We stand ready.",
-    "audio": "sounds/replies/de_musket_2.mp3",
-    "mood": "calm"
-   },
+   
    {
     "say": "Wir halten stand!",
     "means": "We are standing firm!",
     "audio": "sounds/replies/de_musket_4.mp3",
     "mood": "tense"
    },
-   {
-    "say": "Sprecht, mein Herr!",
-    "means": "Speak, sir!",
-    "audio": "sounds/replies/de_musket_5.mp3",
-    "mood": "tense"
-   },
+   
    {
     "say": "Wir müssen weichen!",
     "means": "We must give way!",

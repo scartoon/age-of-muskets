@@ -12,15 +12,19 @@
 //   only a burning feeling, and some men marched on without knowing; bone gave numbness first and severe pain soon after.
 // - Beecher, 1946, on 215 badly wounded men of the Second World War: about three-quarters reported no great pain.
 // Neither counts cries, so the shares below are our estimates, set to agree with them.
+// VOICES.outcry in fight.js raises them: the game now has more screaming than the evidence supports, by Simon's choice.
 import { height } from './field.js';
-import { loadTakes, takeName } from './fight.js';
+import { VOICES, loadTakes, takeName } from './fight.js';
 
 const { max, min, random, hypot } = Math;
-const TAKES = { gasp: 12, hit: 18, scream: 12, cry: 8, moan: 10, fall: 6, squeal: 5 };
+const TAKES = { gasp: 12, hit: 18, scream: 18, cry: 8, moan: 10, fall: 6, squeal: 5 };
+
+const HIGH = { hit: [4, 11, 13, 5, 17], scream: [14, 6, 2], cry: [3] }; // too high for a man's voice: left out
 
 export const CRIES = {
   base: 'sounds/melee/',
-  voice: 1.5, // loudness of a cry
+  voice: 2.4, // loudness of a cry
+  carry: 0.5, // cries fade more slowly with distance than in life, so that they are heard from the usual camera behind the line; 0 is the true rate
   fall: 1.0, // loudness of a body coming down
   horse: 2.0,
   wounded: 1, // the wounded lying on the field; 0 is off
@@ -40,10 +44,10 @@ export const CRIES = {
   later: 0.3, // share of badly wounded men who cry out once the numbness has gone
   numb: [2, 9], // seconds before they do
 
-  reach: 110, // metres within which a cry is heard
-  moans: 70,
+  reach: 260, // metres within which a cry is heard
+  moans: 90,
   fallReach: 45,
-  most: 6, // voices heard at once; the ear cannot tell more apart
+  most: 6, // voices heard at once when outcry is 1; louder settings allow a few more
   fresh: 90, // seconds in which a wounded man grows quieter
 };
 
@@ -70,9 +74,12 @@ export class Cries {
   // What this man does, or null if he makes no sound.
   reaction({ part, hurt, how }) {
     const share = CRIES.shares[part === 'horse' ? 'horse' : part + hurt] || CRIES.shares.body1;
-    const quiet = 1 - share.gasp - share.hit - share.scream;
-    let roll = random() * (how && how !== 'shot' ? 1 - quiet * (1 - CRIES.steel) : 1);
-    for (const kind of ['gasp', 'hit', 'scream']) if ((roll -= share[kind]) < 0) return kind;
+    const loud = VOICES.outcry;
+    const odds = { scream: share.scream * loud, hit: share.hit * Math.sqrt(loud), gasp: share.gasp };
+    const total = odds.scream + odds.hit + odds.gasp;
+    const quiet = max(0.05, 1 - total) * (how && how !== 'shot' ? CRIES.steel : 1);
+    let roll = random() * (total + quiet);
+    for (const kind in odds) if ((roll -= odds[kind]) < 0) return kind;
     return null;
   }
 
@@ -104,7 +111,7 @@ export class Cries {
     }
     const kind = this.reaction(e);
     if (kind) this.speak(kind, e.i, e.x, e.z, 1.5, kind === 'gasp' ? 0.5 : kind === 'hit' ? 0.8 : 1, sim, view, speed, 0.08 + random() ** 2 * 0.7);
-    if (e.hurt === 1 && random() < CRIES.later) {
+    if (e.hurt === 1 && random() < min(0.7, CRIES.later * Math.sqrt(VOICES.outcry))) {
       const [from, to] = CRIES.numb;
       this.waiting.push({ i: e.i, x: e.x, z: e.z, at: sim.t + from + random() * (to - from) });
     }
@@ -128,16 +135,18 @@ export class Cries {
   }
 
   speak(kind, i, x, z, up, gain, sim, view, speed, wait) {
-    if (this.voices.length >= CRIES.most || gain <= 0) return;
+    if (this.voices.length >= CRIES.most * Math.sqrt(VOICES.outcry) || gain <= 0) return;
     this.voices.push(this.ambience.s.ac.currentTime + wait / speed + LENGTH[kind]);
     const seed = sim.seed[i];
     const take = (own(seed, kind.length) * TAKES[kind]) | 0;
-    this.play(kind, x, z, up, CRIES.voice * gain * (0.75 + random() * 0.4), 0.88 + 0.22 * own(seed, 1), view, speed, wait, take);
+    this.play(kind, x, z, up, CRIES.voice * gain * (0.75 + random() * 0.4), 0.82 + 0.13 * own(seed, 1), view, speed, wait, take);
   }
 
   play(kind, x, z, up, gain, rate, view, speed, wait, take = (random() * TAKES[kind]) | 0) {
-    if (take === this.last[kind]) take = (take + 1) % TAKES[kind]; // two men hit together never sound alike
+    while (take === this.last[kind] || HIGH[kind]?.includes(take)) take = (take + 1) % TAKES[kind]; // two men hit together never sound alike
     this.last[kind] = take;
+    const ear = view.cam.position;
+    if (kind !== 'fall') gain *= max(1, hypot(x - ear.x, z - ear.z) / 12) ** CRIES.carry;
     const node = this.ambience.one(takeName(kind, take), x, z, view, gain, speed, 0, 9, height(x, z) + up, wait / speed);
     node.s.playbackRate.value = rate * (0.98 + random() * 0.04);
   }

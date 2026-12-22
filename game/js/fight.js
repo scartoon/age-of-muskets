@@ -12,11 +12,17 @@ const { max, min, random, hypot, sqrt } = Math;
 const clamp01 = v => max(0, min(1, v));
 const MELEE = 3; // the soldier state for "at blows" in sim.js
 
+// How much men cry out, in the fight and when hit.
+//   1    what the sources suggest (see cries.js)
+//   2.5  Simon's choice, 22 December 2026: "more screaming"
+// This one number turns all of it back.
+export const VOICES = { outcry: 2.5 };
+
 export const FIGHT = {
   base: 'sounds/melee/',
 
   // Loudness of each bed, for one man at one metre.
-  beds: { m_scuffle: 0.6, m_roar: 1.05, m_panic: 1.05, m_wood: 0.4, m_steel: 0.32 },
+  beds: { m_scuffle: 0.6, m_roar: 1.05, m_panic: 1.05, m_scream: 0.75, m_wood: 0.4, m_steel: 0.32 },
 
   // Loudness of single sounds.
   blow: 0.9,
@@ -63,6 +69,7 @@ export function mixture(men, morale, type) {
     m_scuffle: 1 - 0.35 * press,
     m_roar: press * sqrt(1 - fear),
     m_panic: max(press, fear * 0.25) * sqrt(fear),
+    m_scream: press * clamp01((VOICES.outcry - 1) / 1.5) * (0.6 + 0.4 * fear), // single men screaming above the roar
     m_wood: type === 'pike' ? 1 : type === 'horse' ? 0.15 : 0.5,
     m_steel: type === 'horse' ? 1 : 0.12,
   };
@@ -140,7 +147,7 @@ export class FightSounds {
       break;
     }
     if (random() < 0.3) {
-      const kind = random() < 0.2 + 0.4 * fear ? 'yell' : 'effort';
+      const kind = random() < (0.2 + 0.4 * fear) * sqrt(VOICES.outcry) ? 'yell' : 'effort';
       this.play(kind, x, z, 1.6, FIGHT.effort * (0.6 + random() * 0.5), view, speed, max(0, left - 0.12));
     }
   }
@@ -149,6 +156,8 @@ export class FightSounds {
     let k = (random() * TAKES[kind]) | 0;
     if (k === this.last[kind]) k = (k + 1) % TAKES[kind]; // never the same recording twice running
     this.last[kind] = k;
-    this.ambience.one(takeName(kind, k), x, z, view, gain, speed, 0, 9, height(x, z) + up, wait / speed);
+    if (kind === 'yell' && k === 0) k = 1; // recording 0 is too high for a man's voice
+    const node = this.ambience.one(takeName(kind, k), x, z, view, gain, speed, 0, 9, height(x, z) + up, wait / speed);
+    if (kind === 'yell' || kind === 'effort') node.s.playbackRate.value = 0.82 + random() * 0.12;
   }
 }
