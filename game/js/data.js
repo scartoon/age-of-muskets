@@ -32,9 +32,10 @@ export const FACTS = {
   trample: { v: .06, unit: '', label: 'Men badly hurt when a horse knocks them down', src: 'No source found. Most get up again after a few seconds.', confidence: 'guess' },
   square: { v: true, unit: '', label: 'Squares against horse', src: `${Ch}, pp. 122 to 123: a complex evolution by the whole battalion, each face firing in turn, with the grenadiers often sheltered inside. The Dutch foot left the field at Fleurus in one great square of 16 battalions. The sizes and how far it steadies the men are ours.`, confidence: 'fair' },
   march: { v: .85, unit: 'm/s', label: 'Infantry line advancing', src: `${Ly}, p. 479, says battalions advanced at the "petit pas"; ${Ch}, p. 110, that few armies marched in step. The only pace figure found, 75 a minute, is Prussian and from the 1740s. This speed is ours.`, confidence: 'guess' },
-  charge: { v: 2.6, unit: 'm/s', label: 'Infantry in the last rush', src: 'No source found.', confidence: 'guess' },
+  charge: { v: 3.8, unit: 'm/s', label: 'Infantry running in to a charge', src: 'No source found. A loaded man can hold this pace for a few hundred metres, but it tires him and loosens the ranks.', confidence: 'guess' },
+  chargeFrom: { v: 60, unit: 'm', label: 'Distance at which charging infantry start to run', src: `No source gives a distance. ${Ly} only has the French going on slowly to half musket range, so running from this far may be generous.`, confidence: 'guess' },
   trot: { v: 3.6, unit: 'm/s', label: 'Horse at the trot', src: `${Ly}, p. 498: French horse advanced at the trot. The speed is a modern figure for a horse's trot.`, confidence: 'fair' },
-  gallop: { v: 6.8, unit: 'm/s', label: 'Horse at the gallop', src: 'Modern figure for a slow gallop in a loaded, formed squadron.', confidence: 'guess' },
+  gallop: { v: 8.5, unit: 'm/s', label: 'Horse at the gallop', src: 'Modern figure for a gallop with a loaded rider, held back a little to keep the squadron together.', confidence: 'guess' },
   gallopFrom: { v: 46, unit: 'm', label: 'Distance at which horse break into a gallop', src: `${Ly}, p. 498: no more than the last fifty yards.`, confidence: 'good' },
   courier: { v: 6.5, unit: 'm/s', label: 'A courier riding', src: 'Modern figure for a hand gallop over open ground.', confidence: 'guess' },
   ballFrench: { v: 23, unit: 'g', label: 'French musket ball', src: `${Ch}, p. 137: 20 to 22 balls to the pound.`, confidence: 'good' },
@@ -64,7 +65,7 @@ export const GUNS = {
 
 export const TYPES = {
   musket: { fileW: 1.12, rankD: 1.5, walk: F.march, quick: 1.45, run: F.charge, label: 'Musketeers' },
-  pike:   { fileW: .95, rankD: 1.3, walk: F.march, quick: 1.4, run: 2.2, label: 'Pikemen' },
+  pike:   { fileW: .95, rankD: 1.3, walk: F.march, quick: 1.4, run: 3.2, label: 'Pikemen' },
   horse:  { fileW: 1.25, rankD: 3.6, walk: 1.7, quick: F.trot, run: F.gallop, label: 'Horse' },
 };
 // drill: how the unit keeps up a continuous fire. The French by ranks from the rear, the Dutch by platoons.

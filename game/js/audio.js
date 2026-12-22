@@ -4,6 +4,7 @@ import { WORDS, tongue } from './data.js';
 import { Ambience } from './ambience.js';
 import { height } from './field.js';
 import { carry, SHELF, SPEED } from './carry.js';
+import { playShout } from './shout.js';
 // How many takes of each kind are in sounds/. Far enough apart in distance, the next set takes over.
 export const GUNFIRE = { base: 'sounds/', near: 8, mid: 8, far: 8, lock: 5, pan: 3, midFrom: 95, farFrom: 380, voices: 340 };
 const { max, min, exp, random, hypot, sin, cos, PI } = Math;
@@ -76,10 +77,10 @@ export class Sound {
     try {
       const b = this.clips[file] ??= await fetch(file).then(r => { if (!r.ok) throw Error(r.status); return r.arrayBuffer(); }).then(a => ac.decodeAudioData(a)); if (my !== this.replyN) return;      // a later click has taken over
       this.replying?.gain.gain.setTargetAtTime(0, ac.currentTime, .03); this.replying?.src.stop(ac.currentTime + .15);
-      const c = view.cam.position, dx = u.x - c.x, dz = u.z - c.z, d = hypot(dx, dz), yaw = view.eye.yaw, src = ac.createBufferSource(), gain = ac.createGain(), p = ac.createStereoPanner(); src.buffer = b; gain.gain.value = .35 + .55 * exp(-d / 60);
+      const c = view.cam.position, dx = u.x - c.x, dz = u.z - c.z, d = hypot(dx, dz), yaw = view.eye.yaw, src = ac.createBufferSource(), gain = ac.createGain(), p = ac.createStereoPanner(); src.buffer = b; src.playbackRate.value = .8 + (u.id * 37 % 100) / 100 * .1; gain.gain.value = .6 + .6 * exp(-d / 60);
       p.pan.value = max(-.6, min(.6, -(dx * cos(yaw) - dz * sin(yaw)) / (d + 20))); src.connect(gain).connect(p).connect(this.out); src.start(); this.replying = { src, gain }; src.onended = () => { if (this.replying?.src === src) this.replying = null; };
     } catch { /* the words still show */ }
   }
-  async voice(u, cmd, view, stress = 0) { const w = WORDS[tongue(u)][cmd]; if (!this.on || !w?.audio) return; try { const f = this.take(w, stress), b = this.clips[f] ??= await fetch(f).then(r => r.arrayBuffer()).then(a => this.ac.decodeAudioData(a)); this.at(b, u.x, u.z, view, { gain: 1.6, wet: .04, rate: .9 + (u.id * 37 % 100) / 100 * .2 + (random() - .5) * .03 }); } catch { /* the caption still shows */ } }
+  async voice(u, cmd, view, stress = 0) { const w = WORDS[tongue(u)][cmd]; if (!this.on || !w?.audio) return; try { const f = this.take(w, stress), b = this.clips[f] ??= await fetch(f).then(r => r.arrayBuffer()).then(a => this.ac.decodeAudioData(a)); playShout(this, b, { x: u.x, z: u.z, view, gain: 2.8, rate: .8 + (u.id * 37 % 100) / 100 * .14 + (random() - .5) * .03 }); } catch { /* the caption still shows */ } }
   frame(sim, view, speed) { this.wind = sim.wind; if (!this.on || this.amb.frame(sim, view, speed)) return; const c = view.cam.position; let h = 0, r = 0; if (speed) for (const u of sim.units) { if (!u.count) continue; const d = hypot(u.x - c.x, u.z - c.z, c.y * .5); if (u.type === 'horse' && u.speed > 2.5) h += 14 / (14 + d); if (u.act === 'melee') r += 16 / (16 + d); } const t = this.ac.currentTime; this.vHoof.gain.setTargetAtTime(min(.7, h * .6), t, .3); this.vRoar.gain.setTargetAtTime(min(.4, r * .32), t, .4); }
 }

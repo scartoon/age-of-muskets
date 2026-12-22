@@ -230,7 +230,7 @@ export class Sim {
     u.near = near;
     u.morale = clamp(u.morale + clamp(cap - u.morale, -3, near ? 1.1 : .6) * dt, 0, 100);
     const moving = u.speed > u.T.walk * 1.25;
-    u.fatigue = clamp(u.fatigue + (u.act === 'melee' ? .008 : moving ? .0055 : u.speed > .2 ? .0004 : -.0018) * dt, 0, 1);
+    u.fatigue = clamp(u.fatigue + (u.act === 'melee' ? .008 : moving ? (u.pace === 'run' ? .013 : .0055) : u.speed > .2 ? .0004 : -.0018) * dt, 0, 1);
     if (u.act === 'rout') {
       u.routT += dt;
       if (u.routT > 14 && u.rallied < 1 && u.count > u.n0 * .35) {
@@ -270,7 +270,7 @@ export class Sim {
     if (u.phase || (u.bay !== u.bayWant)) return;                        // stand still to fire or to fix bayonets
     const dx = D.x - u.x, dz = D.z - u.z, d = hypot(dx, dz), T = u.T;
     let sp = T[u.pace] * (1 - clamp(slope(u.x, u.z, atan2(dx, dz)) * 1.6, -.08, .5)) * (1 - u.fatigue * .3);
-    if (u.lag > 2.2) sp *= .45;
+    if (u.lag > (u.act === 'charge' && u.pace === 'run' ? 6 : 2.2)) sp *= .45;                    // men running in do not wait to dress their ranks
     const turnTo = (h, dt) => { const w = min(.9, sp * 1.25 / max(6, this.front(u) * .5)), a = wrap(h - u.h); u.h = wrap(u.h + clamp(a, -w * dt, w * dt)); return abs(a); };
     if (d > .6) {
       const dir = atan2(dx, dz), off = abs(wrap(dir - u.h));
@@ -289,7 +289,7 @@ export class Sim {
   stepCharge(u, p, h, dt) {
     const e = u.target, horse = u.type === 'horse'; u.chT += dt;
     if (u.type === 'musket' && u.bay < 1) return false;
-    const gap = this.gap(u, e), near = horse ? F.gallopFrom : 24;
+    const gap = this.gap(u, e), near = horse ? F.gallopFrom : F.chargeFrom;
     u.pace = gap < near ? 'run' : 'quick';
     u.dest = { x: p.x + sin(h) * 6, z: p.z + cos(h) * 6, h };
     if (gap < 260) e.shaken = max(e.shaken, 0);
@@ -502,7 +502,7 @@ export class Sim {
   face(i, h, rate, dt) { this.h[i] = wrap(this.h[i] + clamp(wrap(h - this.h[i]), -rate * dt, rate * dt)); }
   stepMen(u, dt) {
     const horse = u.type === 'horse', pike = u.type === 'pike', T = u.T, o = {}, charging = u.act === 'charge' && (u.pace === 'run');
-    const topV = horse ? 7.6 : 3, cap = u.sq ? 2.1 : u.act === 'charge' ? topV : max(u.speed * 1.55, horse ? 3.2 : 1.7); let lag = 0, m = 0;
+    const topV = horse ? F.gallop * 1.1 : u.T.run * 1.15, cap = u.sq ? 2.1 : u.act === 'charge' ? topV : max(u.speed * 1.55, horse ? 3.2 : 1.7); let lag = 0, m = 0;
     let threat = false; if (pike) { const e = this.pick(u, 45, 1.3); threat = e && this.up(e) && (e.act === 'charge' || e.type === 'horse' || this.gap(u, e) < 22) ? e : false; if (threat && !u.levelled) this.word(u, threat.type === 'horse' ? 'pikesHorse' : 'pikes'); u.levelled = !!threat; }
     if (u.sq && pike) { threat = false; for (const e of this.foes(u)) if (e.type === 'horse' && this.up(e) && hypot(e.cx - u.sq.x, e.cz - u.sq.z) < u.sq.half + 60 && (!threat || hypot(e.cx - u.sq.x, e.cz - u.sq.z) < hypot(threat.cx - u.sq.x, threat.cz - u.sq.z))) threat = e; u.levelled = !!threat; }
     for (let i = u.from, e = u.from + u.n0; i < e; i++) {

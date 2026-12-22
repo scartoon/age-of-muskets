@@ -3,7 +3,7 @@
 import { C, FOOT } from './clips.js';
 import { height } from './field.js';
 const { hypot, min, random } = Math;
-export const DRILL = { base: 'sounds/drill/', single: .8, bed: .45, reach: 45, most: 7 };        // loudness of one man's sounds and of a unit's; metres; most single sounds at one look
+export const DRILL = { base: 'sounds/drill/', single: .3, bed: .12, reach: 45, most: 7 };        // loudness of one man's sounds and of a unit's; metres; most single sounds at one look
 
 // When each sound falls, as a share of the clip. These follow the steps in anim.js (load, clearMatch, clearFlint, fixBayonet): change both together.
 // 1690 loading (Chandler, p. 76; Giffart, figs 22-52): loose powder from a flask or charger, a ball, a wad from the hat, a wooden ramrod. No paper cartridges.
