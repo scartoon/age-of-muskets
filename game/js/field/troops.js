@@ -209,6 +209,7 @@ export class Troops {
       t,
       row: LOOKROW[u.look] ?? 0,
       seed,
+      side: u.side,
     };
   }
 
@@ -217,7 +218,7 @@ export class Troops {
     for (const b of this.bodies.list) {
       if ((b.x - eye.x) ** 2 + (b.z - eye.z) ** 2 > R) continue;
       b.t += dt;
-      this.men.put(b.figure, b.x, b.z, b.h, b.clip, b.t, b.clip, b.t, 0, 2, b.row, b.seed, 0.5);
+      this.men.put(b.figure, b.x, b.z, b.h, b.clip, b.t, b.clip, b.t, 0, 2, b.row, b.seed, 0.5, b.side);
     }
   }
 
@@ -283,6 +284,7 @@ export class Troops {
         row,
         seed,
         min(1, s.fired[i] / 9),
+        u.side,
       );
     }
   }
