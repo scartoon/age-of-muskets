@@ -6,6 +6,7 @@ import { groundBlocks } from '../content/ground.js';
 import { F } from '../content/facts.js';
 import { ST } from './states.js';
 import { DRILLS } from './drills.js';
+import { stopFiling } from './filing.js';
 
 export const fire = {
   stepBayonet(u, dt) {
@@ -51,6 +52,8 @@ export const fire = {
         if (u.masked) u.aim = null;
       }
     }
+    const busy = (u.act === 'move' && u.dest) || u.act === 'charge';
+    if (u.filing && (busy || u.mode !== 'roll' || u.bayWant || u.morale < 45 || u.ammo <= 0)) stopFiling(this, u);
     if (u.bay || u.bayWant || u.ammo <= 0) return;
     if (u.phase === 1) {
       u.pt -= dt;
@@ -67,7 +70,8 @@ export const fire = {
       if (u.pt <= 0) u.phase = 0;
       return;
     }
-    if (!u.aim || (u.act === 'move' && u.dest) || u.act === 'charge') {
+    if (u.filing && !u.aim && (u.filing.idle += dt) > 4) stopFiling(this, u); // nobody left to fire at
+    if (!u.aim || busy) {
       u.wait = 0;
       return;
     }
@@ -98,7 +102,8 @@ export const fire = {
           this.st[i] = ST.PRESENT;
           this.t0[i] = -rnd(1, 2.2);
         }
-    } else if ((u.cyc -= dt) < 0) {
+    } else if (DRILLS[u.drill].step) DRILLS[u.drill].step(this, u, dt);
+    else if ((u.cyc -= dt) < 0) {
       const drill = DRILLS[u.drill],
         G = drill.turns(u),
         turn = u.grp % G,

@@ -2,6 +2,7 @@
 // These are methods of Sim (sim.js), kept in their own file.
 import { sin, cos, abs, min, max, hypot, atan2, PI, floor, ceil, round, clamp, wrap } from '../core/maths.js';
 import { ST } from './states.js';
+import { wayOf } from './filing.js';
 
 export const formation = {
   slot(u, i, o = {}) {
@@ -10,8 +11,9 @@ export const formation = {
       o.z = this.sqz[i];
       return o;
     }
-    const lat = (this.file[i] - (u.files - 1) / 2) * u.T.fileW + this.ox[i],
+    let lat = (this.file[i] - (u.files - 1) / 2) * u.T.fileW + this.ox[i],
       back = this.rank[i] * u.T.rankD + this.oz[i];
+    if (u.filing && this.way[i]) [lat, back] = wayOf(this, u, i, lat, back);
     const s = sin(u.h),
       c = cos(u.h);
     o.x = u.x - c * lat - s * back;

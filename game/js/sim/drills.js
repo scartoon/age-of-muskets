@@ -4,14 +4,18 @@
 //   takesPart(sim,u,i,g)   whether man i belongs to group g
 //   kneelBefore            the ranks in front of the firing one kneel to let it fire over them
 //   standing               every man fires upright. Otherwise the front rank kneels and the second stoops
+//   step(sim, u, dt)       instead of all the above: the drill moves the men itself
 //   allRanks               men behind the third rank fire too, so they count as ready
 import { F } from '../content/facts.js';
 import { floor } from '../core/maths.js';
+import { stepFiling } from './filing.js';
 
 const PLATOONS = [0, 3, 1, 4, 2, 5]; // spread along the line, so that neighbours never fire together
 
 export const DRILLS = {
-  // French: the rear rank fires first over the kneeling ranks ahead, then the next, up to the front.
+  // French, the older form: rank after rank marches out, fires and files off to the rear.
+  file: { step: stepFiling, standing: true, allRanks: true },
+  // French, the form in Le Major Parfait (1686; Chandler, p. 116): nobody moves. The rear rank fires first over the kneeling ranks ahead, then the next, up to the front.
   ranks: {
     kneelBefore: true,
     standing: true,

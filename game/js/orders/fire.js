@@ -59,7 +59,7 @@ export const roll = {
   tip: side =>
     side
       ? 'Six platoons along the line fire in turn, so there are always some men loaded and the enemy gets no rest. Each burst is smaller than a volley. This was the Dutch way.'
-      : 'One rank fires at a time. The ranks in front kneel, the rear rank fires over them and reloads, then the next one stands and fires. Nobody changes places, and there are always some men loaded and the enemy gets no rest. Each burst is smaller than a volley. This was the French way.',
+      : 'The front rank marches out three paces, fires, and files back between the others to load behind them. Then the next rank steps up. There are always some men loaded, but each burst is smaller than a volley. This was the older French way.',
   takes: muskets,
   only,
   active: u => u.mode === 'roll',

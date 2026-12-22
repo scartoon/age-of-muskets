@@ -10,7 +10,7 @@ export const ARMIES = {
     rounds: F.roundsFrench,
     reload: [F.reloadMatch, F.reloadFlintFrench],
     ball: F.frenchBall,
-    drill: 'ranks', // see js/sim/drills.js
+    drill: 'file', // see js/sim/drills.js
   },
   allied: {
     name: 'Allied',

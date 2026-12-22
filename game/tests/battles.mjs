@@ -66,12 +66,13 @@ function everyOrder(sim, t) {
 }
 
 const instant = { instant: true },
+  riders = { instant: false },
   BATTLES = {
-    'two commanders, 1': { seed: 1, seconds: 420, start: commanders(16, 12) },
-    'two commanders, 2': { seed: 2, seconds: 420, start: commanders(16, 12) },
+    'two commanders, 1': { seed: 1, seconds: 420, options: riders, start: commanders(16, 12) },
+    'two commanders, 2': { seed: 2, seconds: 420, options: riders, start: commanders(16, 12) },
     'two commanders, instant orders': { seed: 11, seconds: 300, options: instant, start: commanders(5, 5) },
-    '6,000 men': { seed: 21, seconds: 60, options: { copies: 3 }, start: commanders(5, 5) },
-    'every order by courier': { seed: 31, seconds: 330, start: commanders(30), tick: everyOrder },
+    '6,000 men': { seed: 21, seconds: 60, options: { copies: 3, ...riders }, start: commanders(5, 5) },
+    'every order by courier': { seed: 31, seconds: 330, options: riders, start: commanders(30), tick: everyOrder },
     'every order, instant': { seed: 33, seconds: 330, options: instant, start: commanders(30), tick: everyOrder },
   };
 

@@ -1,10 +1,11 @@
 // The title, the menu, the notes with sources and settings, and the end of the battle.
+import { COURIERS } from '../content/rules.js';
 import { FACTS } from '../content/facts.js';
 import { IMPACT_FACTS } from '../impact/index.js';
 import { WORDS } from '../content/words.js';
 import { floor, round } from '../core/maths.js';
 import { ScreenMusic } from '../sound/music.js';
-import { $, el, store } from './dom.js';
+import { $, $$, el, store } from './dom.js';
 
 const TRUST = { good: 'Stated for about 1690', fair: 'Nearby date or worked out', guess: 'Our estimate' };
 const rows = (box, lines) => {
@@ -62,9 +63,10 @@ export class Screens {
   // ---------- settings ----------
   setInstant(v) {
     const { game } = this;
+    if (!COURIERS) v = true;
     game.instant = v;
     if (game.sim) game.sim.instant = v;
-    store.set('instant', v);
+    if (COURIERS) store.set('instant', v);
     $('#mode').textContent = v ? 'Orders: instant' : 'Orders: by courier';
     const r = $(`[name=ord][value=${v ? 'instant' : 'courier'}]`);
     if (r) r.checked = true;
@@ -75,6 +77,7 @@ export class Screens {
       { view } = game,
       q = $('#quality'),
       s = $('#see');
+    for (const e of $$('[data-courier]')) e.hidden = !COURIERS;
     this.setInstant(!!store.get('instant'));
     $('#mode').onclick = () => this.setInstant(!game.instant);
     q.value = view.qName;
@@ -112,11 +115,14 @@ export class Screens {
     const value = f => (f.v === true ? 'Yes' : f.unit === '' && f.v < 1 ? round(f.v * 100) + '%' : `${f.v} ${f.unit}`);
     rows(
       '#facts',
-      Screens.facts.flatMap(Object.values).map(f => {
-        const trust = el('span', 'c ' + f.confidence);
-        trust.textContent = TRUST[f.confidence];
-        return [f.label, value(f), [trust, f.src]];
-      }),
+      Screens.facts
+        .flatMap(Object.values)
+        .filter(f => COURIERS || f !== FACTS.courier)
+        .map(f => {
+          const trust = el('span', 'c ' + f.confidence);
+          trust.textContent = TRUST[f.confidence];
+          return [f.label, value(f), [trust, f.src]];
+        }),
     );
     rows(
       '#words',
