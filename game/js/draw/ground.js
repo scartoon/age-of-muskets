@@ -7,6 +7,33 @@ import { SUN, time, wind } from './light.js';
 
 const TREAD = 920; // side of the square, metres, in which trodden ground is kept
 
+/** One tuft of corn or grass: seven blades a metre high. */
+export function tuft() {
+  const blades = [],
+    idx = [];
+  for (let b = 0; b < 7; b++) {
+    const a = b * 2.4,
+      o = blades.length / 4,
+      r = b * 0.055,
+      s = 1 - b * 0.06;
+    for (const [side, up] of [
+      [-1, 0],
+      [1, 0],
+      [-0.7, 0.6],
+      [0.7, 0.6],
+      [0, 1],
+    ])
+      blades.push(cos(a) * r + side * 0.017 * cos(a * 1.7), up * s, sin(a) * r + side * 0.017 * sin(a * 1.7), a);
+    idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2, o + 2, o + 3, o + 4);
+  }
+  const gg = new THREE.InstancedBufferGeometry();
+  gg.setAttribute('position', new THREE.BufferAttribute(new Float32Array((blades.length / 4) * 3), 3));
+  gg.setAttribute('aB', new THREE.Float32BufferAttribute(blades, 4));
+  gg.setIndex(idx);
+  gg.instanceCount = 1;
+  return gg;
+}
+
 export class Ground {
   constructor(view) {
     this.view = view;
@@ -71,28 +98,7 @@ export class Ground {
     q.receiveShadow = true;
     view.scene.add(q);
     // standing crops and grass: tufts that follow the camera and take their height from the crop map
-    const blades = [],
-      idx = [];
-    for (let b = 0; b < 7; b++) {
-      const a = b * 2.4,
-        o = blades.length / 4,
-        r = b * 0.055,
-        s = 1 - b * 0.06;
-      for (const [side, up] of [
-        [-1, 0],
-        [1, 0],
-        [-0.7, 0.6],
-        [0.7, 0.6],
-        [0, 1],
-      ])
-        blades.push(cos(a) * r + side * 0.017 * cos(a * 1.7), up * s, sin(a) * r + side * 0.017 * sin(a * 1.7), a);
-      idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2, o + 2, o + 3, o + 4);
-    }
-    const gg = new THREE.InstancedBufferGeometry();
-    gg.setAttribute('position', new THREE.BufferAttribute(new Float32Array((blades.length / 4) * 3), 3));
-    gg.setAttribute('aB', new THREE.Float32BufferAttribute(blades, 4));
-    gg.setIndex(idx);
-    gg.instanceCount = 1;
+    const gg = tuft();
     const mat = new THREE.ShaderMaterial({
       uniforms: {
         uSide: { value: 100 },

@@ -96,6 +96,7 @@ export class Smoke {
         uNF: { value: new THREE.Vector2(0.3, 4000) },
         uSun: { value: SUN },
         uHaze: { value: HAZE },
+        uAir: { value: 0.00135 }, // how fast things pale with distance, as in the scene's fog
       },
       vertexShader: `attribute vec4 aO,aD; attribute vec2 aJ; uniform float uNow; uniform vec2 uWind; uniform vec3 uSun; varying vec2 vP; varying vec4 vI; varying float vZ,vR,vG,vHot; varying vec3 vL; ${view.land.glsl}
         // kind 0 cloud from the muzzle, 1 muzzle flame, 2 smoke of the pan, 3 pan flame, 4 parcel of the jet. aJ: place along the jet, reach after one second
@@ -113,12 +114,12 @@ export class Smoke {
           vec3 R=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]), U=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]), F=cross(R,U); vL=vec3(dot(uSun,R),dot(uSun,U),dot(uSun,F)); vG=p.y-gy;
           vec2 ax=(viewMatrix*vec4(dir,0.)).xy; float al=length(ax); ax=al>.001?ax/al:vec2(1.,0.); vec2 q=position.xy*r*1.35; mv.xy+=q+ax*sign(dot(position.xy,ax))*min(1.,abs(dot(position.xy,ax))*1.4)*len*al;
           vI=vec4(tau,seed,age,flash?1.-age/life:-1.); vZ=-mv.z; vR=r; gl_Position=projectionMatrix*mv; }`,
-      fragmentShader: `uniform sampler2D uTex,uDepth; uniform vec2 uRes,uNF; uniform vec3 uHaze; varying vec2 vP; varying vec4 vI; varying float vZ,vR,vG,vHot; varying vec3 vL;
+      fragmentShader: `uniform sampler2D uTex,uDepth; uniform vec2 uRes,uNF; uniform vec3 uHaze; uniform float uAir; varying vec2 vP; varying vec4 vI; varying float vZ,vR,vG,vHot; varying vec3 vL;
         void main(){ float q=dot(vP,vP); if(q>1.) discard; float z=texture2D(uDepth,gl_FragCoord.xy/uRes).x; z=uNF.x*uNF.y/(uNF.y-z*(uNF.y-uNF.x)); float soft=clamp((z-vZ+vR*.35)/(vR*.9),0.,1.); if(soft<=0.) discard;
           if(vI.w>=0.){ float e=texture2D(uTex,vP*.3+vI.y*7.+vI.z*3.).r, f=pow(1.-q,1.6)*smoothstep(.15,.6,e+.5-q*.6)*vI.w; gl_FragColor=vec4(mix(vec3(4.2,1.3,.25),vec3(7.,4.6,1.9),f)*f*soft,f*.35*soft); return; }
           vec2 uv=vP*.27+vI.y*vec2(7.3,3.9); float n=texture2D(uTex,uv+vI.z*.006).r, n2=texture2D(uTex,uv*2.6-vI.z*.012).r; float body=pow(1.-q,1.15)*2.1; float n3=texture2D(uTex,uv*5.3+vI.z*.009).r; float d=body*smoothstep(.02,.5,n*.95+n2*.5+n3*.25-.42-q*.62)*1.35; float nearCam=smoothstep(.6,4.5,vZ);
           float a=(1.-exp(-vI.x*d))*soft*nearCam; vec3 nm=normalize(vec3(vP+(vec2(n,n2)-.45)*1.9+(n3-.45)*.8,sqrt(max(0.,1.-q))+.25)); float l=dot(nm,vL)*.5+.5; float rim=pow(max(0.,-vL.z),3.)*.5;
-          vec3 c=mix(vec3(.4,.43,.47),vec3(1.,.95,.86),smoothstep(.2,1.,l))*(.74+.42*n2)*(.88+.2*fract(vI.y*91.3))*mix(.66,1.04,smoothstep(-.2,4.2,vG+vP.y*vR))+vec3(.35,.27,.16)*rim*(1.-a); c=mix(c*vec3(.93,.9,.84),c,smoothstep(0.,14.,vI.z)); c+=vec3(1.7,.62,.14)*vHot*n; float fog=1.-exp(-pow(vZ*.00135,2.)); c=mix(c,uHaze*.92,fog); gl_FragColor=vec4(c*a,a); }`,
+          vec3 c=mix(vec3(.4,.43,.47),vec3(1.,.95,.86),smoothstep(.2,1.,l))*(.74+.42*n2)*(.88+.2*fract(vI.y*91.3))*mix(.66,1.04,smoothstep(-.2,4.2,vG+vP.y*vR))+vec3(.35,.27,.16)*rim*(1.-a); c=mix(c*vec3(.93,.9,.84),c,smoothstep(0.,14.,vI.z)); c+=vec3(1.7,.62,.14)*vHot*n; float fog=1.-exp(-pow(vZ*uAir,2.)); c=mix(c,uHaze*.92,fog); gl_FragColor=vec4(c*a,a); }`,
     });
     this.mesh = new THREE.Mesh(g, m);
     this.mesh.frustumCulled = false;

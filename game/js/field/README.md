@@ -60,3 +60,11 @@ step with the rate of fire in battle.js), misfires, who carries bayonets, colour
   The three ranks firing with those in front kneeling: Chandler pp. 115-116. Most looks and flags are invented, see looks.js and flags.js.
 - Batteries: `Guns` (guns.js), called after `troops.frame` with the same arguments. Which pieces stood at Fleurus, the crews' loading time and the recoil are guesses, see js/cannon/data.js.
 - Not here: drummers, squares, pikes, trodden corn, seeing your own men through smoke.
+
+## The whole zoomed-in view: `Film`
+
+`js/film/` draws the battle of the command map as the 3D game does: `new Film(canvas, G, B)` after `loadMen()`, then `draw(camera, metres)` for each picture, `size(w, h)`, `height(x, z)` and `setQuality('low' | 'medium' | 'high')`. G is the ground from the map's `loadGround()`, B its `Battle`.
+
+- `land.js` ground, roads, streams, corn, trodden paths. `growth.js` trees and hedges. `town.js` villages. `vapour.js` banks of smoke. `far.js` everyone more than 340 m away, placed by the graphics card.
+- Heights and men are at true scale. Beyond about 1,000 m men are drawn up to 2.2 times too large, or they would flicker.
+- The sun stands where it stood on 1 July at the hour of the battle. Weather, wind, hedge plants and house colours are guesses.

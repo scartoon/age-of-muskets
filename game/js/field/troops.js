@@ -27,6 +27,7 @@ export const SETTINGS = {
   // the order of battle, as in army-command/js/army.js: metres between files and ranks
   foot: { ranks: 5, file: 0.95, rank: 1.3 },
   horse: { ranks: 3, file: 1.25, rank: 3.6 },
+  dead: null, // metres within which the fallen are drawn, if further
   firing: 3, // ranks that fire, one after the other
   cycle: 86, // seconds from a man's shot to his next. Set it to 60 / shots a minute of a man in the firing ranks
   misfire: 0.15, // share of pulls that only flash in the pan. Our estimate for a dry day
@@ -214,7 +215,7 @@ export class Troops {
   }
 
   drawBodies(eye, dt) {
-    const R = this.set.reach ** 2;
+    const R = (this.set.dead ?? this.set.reach) ** 2;
     for (const b of this.bodies.list) {
       if ((b.x - eye.x) ** 2 + (b.z - eye.z) ** 2 > R) continue;
       b.t += dt;
