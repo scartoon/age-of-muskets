@@ -1,4 +1,4 @@
-import assert from 'assert'; import { carry, airLoss, shoutReach, Ear, BANDS } from '../../game/js/carry.js'; import { height } from '../../game/js/field.js';
+import assert from 'assert'; import { carry, airLoss, shoutReach, Ear, BANDS } from '../../game/js/sound/carry.js'; import { height } from '../../game/js/content/ground.js';
 const near = (a, b, e, m) => { console.log(m, a.toFixed(3), 'expected', b); assert(Math.abs(a - b) <= e, m); };
 const std = { temp: 20, humidity: 70, pressure: 101.325 };           // ISO 9613-1, against a second copy of the formula. Penn State's printed samples (.54, 10.96, 22.05) are 8 to 14% off the formula they print.
 near(airLoss(1000, std) * 100, .50, .005, '1 kHz dB/100 m'); near(airLoss(10000, std) * 100, 11.75, .02, '10 kHz dB/100 m'); near(airLoss(10000, { ...std, humidity: 10 }) * 100, 19.34, .03, '10 kHz dry');

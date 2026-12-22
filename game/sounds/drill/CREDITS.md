@@ -1,3 +1,4 @@
 # Drill sound credits
-All CC0 (no credit needed), cut and mixed by us from Freesound previews: MPierluissi (460850, rifle handling), N3pomuk (656397, flintlock-style hammer), Walter_Odington (26773, salt pouring), Nox_Sound (559079, leather), craigsmith (481834, wooden sticks), LampEight (400651, wood scrape), worthahep88 (319216, stick in dirt), jriches1 (817931, ramrod slide), BeroundSound (696507, metal ruler slide).
-None is a recording of a real 1690 musket being loaded. The ramming is wood scrape and thump put through a calculated iron barrel; breaths and low thuds are made by us.
+- Ramming, rammer, lock, pan and handling sounds: a real flintlock musket (French Charleville pattern) in "Musket Firing Demonstration", Cowpens National Battlefield, US National Park Service. Public domain. https://archive.org/details/nps-video-cowp-musket-firing-demonstration
+- CC0 from Freesound: MPierluissi (460850, rifle handling), Walter_Odington (26773, salt poured, for powder), Nox_Sound (559079, leather), craigsmith (481834, wooden sticks), worthahep88 (319216, stick in dirt), BeroundSound (696507, metal ruler slide, for the bayonet drawn).
+The film's rammer is steel; in 1690 it was wood, so the ringing top of those sounds is turned down. Breaths on the match are made by us.
