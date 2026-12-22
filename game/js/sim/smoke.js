@@ -34,13 +34,17 @@ export const smoke = {
     const ix = floor(-sx),
       iz = floor(-sz),
       fx = -sx - ix,
-      fz = -sz - iz;
+      fz = -sz - iz,
+      nearest = (fx > 0.5 ? 1 : 0) + (fz > 0.5 ? G : 0);
     for (let j = 3; j < G - 4; j++)
       for (let i = 3; i < G - 4; i++) {
         const p = (j + iz) * G + i + ix;
         const v = (a[p] * (1 - fx) + a[p + 1] * fx) * (1 - fz) + (a[p + G] * (1 - fx) + a[p + G + 1] * fx) * fz;
+        // it spreads around the point it came from: the nearest cell to it, or thick smoke would turn negative in still air
+        const c = p + nearest,
+          m = a[c];
         b[j * G + i] =
-          v > 0.002 || a[p] > 0.002 ? (v + D * (a[p + 1] + a[p - 1] + a[p + G] + a[p - G] - 4 * a[p])) * k : 0;
+          v > 0.002 || m > 0.002 ? max(0, v + D * (a[c + 1] + a[c - 1] + a[c + G] + a[c - G] - 4 * m)) * k : 0;
       }
     this.smoke = b;
     this.smoke2 = a;

@@ -2,7 +2,7 @@
 //   ratio         screen points drawn for each point of the display, at most
 //   shadow        size of the shadow map; shadowRange, how far shadows reach, metres
 //   grass         tufts along one side of the square that follows the camera
-//   lod           distances at which each man changes to the next entry of LEVELS in crowd.js, metres
+//   lod           distances at which each man changes to the next entry of LEVELS in men.js, metres
 //   samples       smoothing of edges;  smoke: resolution of the smoke, as a share of the picture's
 //   trees         share of the trees that is drawn
 export const QUALITY = {
