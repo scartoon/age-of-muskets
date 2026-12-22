@@ -40,3 +40,5 @@ table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:7px 12px
 
 #cam{display:grid;grid-template-columns:36px;gap:4px;align-content:end;flex:none}#cam button{padding:0;min-height:27px;background:var(--panel);font-size:17px;line-height:1;touch-action:none}
 #tip{position:fixed;z-index:20;width:min(330px,calc(100vw - 16px));background:#23251ff5;border:1px solid var(--line);border-radius:4px;padding:9px 13px 10px;line-height:1.35;pointer-events:none}#tip b{display:block;margin-bottom:3px}#tip p{margin:0;color:var(--ink)}#tip i{display:block;margin-top:6px;color:var(--dim)}#orders{pointer-events:auto}#orders button:disabled{pointer-events:none}
+
+.tag.aim b{outline:2px solid #f3d27a}.tag.hot b{outline:2px solid #ff5a3c;box-shadow:0 0 0 4px rgba(255,90,60,.35)}

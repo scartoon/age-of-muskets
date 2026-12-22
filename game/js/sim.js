@@ -156,12 +156,12 @@ export class Sim {
   apply(u, o) {
     if (!this.up(u) || (u.seqs ??= {})[o.group] > o.seq) return;
     u.seqs[o.group] = o.seq;
-    if (o.kind === 'fire') { u.mode = o.mode; this.word(u, o.mode === 'hold' ? 'carry' : 'ready'); if (u.type === 'musket') u.bayWant = 0; u.wait = 0; if (u.act === 'charge') { u.act = 'idle'; u.dest = null; } return; }
+    if (o.kind === 'fire') { u.mode = o.mode; if (o.mode === 'hold') this.word(u, 'carry'); u.called = 0; if (u.type === 'musket') u.bayWant = 0; u.wait = 0; if (u.act === 'charge') { u.act = 'idle'; u.dest = null; } return; }
     if (o.kind === 'range') { u.range = o.range; return; }
     if (o.kind === 'bayonet') { if (u.type !== 'musket' || u.act === 'melee' || u.act === 'charge' || u.sq && u.sq.P) return; u.bayWant = o.fix ? 1 : 0; if (o.fix && !u.bay) this.word(u, 'bayonet'); return; }
     if (u.act === 'melee') { if (o.kind !== 'back') return; u.morale -= 8; }
     if (u.sq) { if (o.kind === 'halt' || o.sq === u.sq) return; this.breakSquare(u.sq); if (o.kind === 'line') return; } else if (o.kind === 'line') return;
-    if (o.kind === 'square') { u.target = null; u.tested = null; if (u.type !== 'horse') { this.joinSquare(u, o.sq); this.word(u, u.type === 'pike' ? 'pikesHorse' : 'ready'); } return; }
+    if (o.kind === 'square') { u.target = null; u.tested = null; if (u.type !== 'horse') { this.joinSquare(u, o.sq); if (u.type === 'pike') this.word(u, 'pikesHorse'); } return; }
     u.tested = null; u.target = null; u.dest = null; u.act = 'idle';
     if (o.kind === 'move') {
       if (o.files) this.dress(u, o.files);
@@ -368,8 +368,8 @@ export class Sim {
     }
     if (u.dest && u.act === 'attack' && u.aimD > u.range * .93) return;
     if (u.mode === 'volley') {
-      if (u.frac > .5) u.wait += dt;
-      if (u.frac > .93 || (u.frac > .75 && u.wait > 12)) { this.present(u, () => true, 2.3); u.wait = 0; }
+      if (u.frac > .5) u.wait += dt; if (u.frac > .8 && !u.called) { u.called = this.t; this.word(u, 'ready'); }   // 'make ready' belongs just before the volley
+      if (u.called && this.t - u.called > 1.8 && (u.frac > .93 || (u.frac > .75 && u.wait > 12))) { u.called = 0; this.present(u, () => true, 2.3); u.wait = 0; }
     } else if (u.morale < 45) {                                           // drill breaks down into a running fire
       for (let i = u.from; i < u.from + u.n0; i++) if (this.st[i] === ST.FORM && this.loaded[i] && this.rank[i] < 3 && random() < dt * .3) { this.st[i] = ST.PRESENT; this.t0[i] = -rnd(1, 2.2); }
     } else if ((u.cyc -= dt) < 0) {
