@@ -48,7 +48,7 @@ class Layer {
     this.n = 0;
     this.cap = cap;
   }
-  put(x, y, z, h, fa, fb, bl, fl, row, seed, dirt) {
+  put(x, y, z, h, fa, fb, bl, fl, row, seed, dirt, size) {
     if (this.n >= this.cap) return;
     const o = this.n++ * 4,
       [p, a, t] = [this.a[0].array, this.a[1].array, this.a[2].array];
@@ -63,6 +63,7 @@ class Layer {
     t[o] = row;
     t[o + 1] = seed;
     t[o + 2] = dirt;
+    t[o + 3] = size;
   }
   done() {
     this.g.instanceCount = this.n;
@@ -111,8 +112,12 @@ export class Men {
     }
   }
 
-  /** Before the men of each picture. lod: distances at which the next level of detail is used, metres. */
-  start(cam, lod) {
+  /**
+   * Before the men of each picture. lod: distances at which the next level of detail is used, metres.
+   * swell(d): how many times larger than life a man is drawn d metres from the eye, 1 or more. The larger they are, the fewer.
+   */
+  start(cam, lod, swell = null) {
+    this.swell = swell;
     this.c = (this.eye ??= new THREE.Vector3()).setFromMatrixPosition(cam.matrixWorld);
     this.d = cam.getWorldDirection((this.dir ??= new THREE.Vector3()));
     this.fov = cos(min(1.5, Math.atan(Math.tan((cam.fov * PI) / 360) * hypot(1, cam.aspect)) + 0.06));
@@ -124,9 +129,10 @@ export class Men {
   /**
    * One man or horse. clip: which movement (C in content/clips.js), t: seconds into it. pclip, pt: the one he is leaving, and blend,
    * how much of that is left (1 to 0). flags: 1 bayonet in the muzzle, 2 has lost his weapon. row: his dress (LOOKROW).
-   * seed: 0 to 1, his own build and shades. dirt: powder and mud, 0 to 1.
+   * seed: 0 to 1, his own build and shades. dirt: powder and mud, 0 to 1. side: 0 or 1, for the plain blue or red that men
+   * larger than life wear.
    */
-  put(figure, x, z, h, clip, t, pclip, pt, blend, flags, row, seed, dirt) {
+  put(figure, x, z, h, clip, t, pclip, pt, blend, flags, row, seed, dirt, side = 0) {
     const { c, d, lod } = this,
       y = this.height(x, z),
       dx = x - c.x,
@@ -134,6 +140,8 @@ export class Men {
       dz = z - c.z,
       q = dx * dx + dy * dy + dz * dz;
     if (q > 400 && dx * d.x + dy * d.y + dz * d.z < this.fov * sqrt(q) - 5) return;
+    const size = this.swell ? min(7, this.swell(sqrt(q))) : 1;
+    if (size > 1 && (seed * 613) % 1 > 1 / size) return;
     this.shown++;
     const K = this.kind[figure],
       w = floor(seed * 977) % K[0].length;
@@ -154,6 +162,7 @@ export class Men {
       row,
       seed,
       dirt,
+      size + side * 8,
     );
   }
 

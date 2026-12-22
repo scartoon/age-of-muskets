@@ -20,6 +20,7 @@ Every picture, after the camera's matrixWorld is set and with t, dt in seconds o
 ```js
 wind.value.set(windX, windZ);
 men.start(cam, [18, 70, 190]); // smaller distances are faster
+// or men.start(cam, lod, d => size): men at d metres drawn larger than life, fewer of them, in plain blue or red
 troops.frame(units, t, dt, eye, seen); // eye: { x, y, z }
 men.done();
 shots.frame({ t });

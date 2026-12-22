@@ -6,7 +6,7 @@ import { ORIGINS } from './models.js';
 
 const SKIN_HEAD = `
 attribute vec4 aBone; attribute vec4 aCol; attribute vec4 iPos; attribute vec4 iAnim; attribute vec4 iTint;
-uniform sampler2D uClips; uniform float uT; flat varying vec4 vDress; varying float vLow; varying vec4 vCol; varying vec3 vBind; uniform vec3 uBind[19];
+uniform sampler2D uClips; uniform float uT; flat varying vec4 vDress; flat varying vec2 vPlain; varying float vLow; varying vec4 vCol; varying vec3 vBind; uniform vec3 uBind[19];
 mat4 boneRow(int b, int f){ vec4 a=texelFetch(uClips,ivec2(b*3,f),0),c=texelFetch(uClips,ivec2(b*3+1,f),0),d=texelFetch(uClips,ivec2(b*3+2,f),0); return transpose(mat4(a,c,d,vec4(0.,0.,0.,1.))); }
 mat4 boneAt(int b, float f){ int i=int(f); float t=f-float(i); mat4 m=boneRow(b,i); return t<.02?m:m*(1.-t)+boneRow(b,i+1)*t; }
 mat4 poseOf(int b){ mat4 m=boneAt(b,iAnim.x); return iAnim.z>.01 ? m*(1.-iAnim.z)+boneAt(b,iAnim.y)*iAnim.z : m; }
@@ -36,7 +36,8 @@ void placeMan(inout vec3 p, inout vec3 n){
   float s=1.+(iTint.y-.5)*.12; q.xyz*=s; float bulk=(own(15.1)-.5)*.13; if(b<11||b>11) q.xz*=1.+bulk*.6;
   q.x+=q.y*(fract(iTint.y*61.7)-.5)*.045; q.z+=q.y*(fract(iTint.y*83.3)-.5)*.05; vLow=q.y;
   // main.js works out the same lean and turn, so that the smoke leaves this man's own muzzle
-  float hd=iPos.w+(fract(iTint.y*97.1)-.5)*.16, c=cos(hd), d=sin(hd); p=vec3(c*q.x+d*q.z,q.y,-d*q.x+c*q.z)+iPos.xyz; n=vec3(c*k.x+d*k.z,k.y,-d*k.x+c*k.z);
+  float hd=iPos.w+(fract(iTint.y*97.1)-.5)*.16, c=cos(hd), d=sin(hd); float large=max(1.,mod(iTint.w,8.)); vPlain=vec2(smoothstep(1.05,1.7,large),step(8.,iTint.w));  // seen from high up: larger than life, in plain blue or red
+  p=vec3(c*q.x+d*q.z,q.y,-d*q.x+c*q.z)*large+iPos.xyz; n=vec3(c*k.x+d*k.z,k.y,-d*k.x+c*k.z);
   if(!(dot(n,n)>1e-6)) n=vec3(0.,1.,0.);
   vDress=vec4(iTint.x,slot==19.?8.:slot,iTint.y,iTint.z);
 }`;
@@ -64,13 +65,14 @@ export function crowdMaterial(mat, clips, dress, foot, depth, near) {
       sh.fragmentShader = sh.fragmentShader
         .replace(
           '#include <common>',
-          '#include <common>\nuniform sampler2D uDress; flat varying vec4 vDress; varying float vLow; varying vec4 vCol; varying vec3 vBind; float hs(float n){return fract(sin(n*78.233)*43758.5453);} float h3(vec3 p){p=fract(p*.3183099+vec3(.1,.2,.3));p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));} float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}',
+          '#include <common>\nuniform sampler2D uDress; flat varying vec4 vDress; flat varying vec2 vPlain; varying float vLow; varying vec4 vCol; varying vec3 vBind; float hs(float n){return fract(sin(n*78.233)*43758.5453);} float h3(vec3 p){p=fract(p*.3183099+vec3(.1,.2,.3));p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));} float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}',
         )
         .replace(
           '#include <color_fragment>',
           `int sl=int(vDress.y+.5); vec3 dc=texelFetch(uDress,ivec2(sl,int(vDress.x+.5)),0).rgb; dc*=dc; float sd=vDress.z;
           float q1=hs(sd*91.+float(sl)), q2=hs(sd*29.+7.*float(sl));
           if(sl==0){ dc*=.72+.46*q1; dc=mix(dc,dc*vec3(1.16,1.,.78),q2*.7); }                       // faded, darker or browner cloth
+          if(sl==0||sl==16) dc=mix(dc,mix(vec3(.11,.27,.68),vec3(.74,.115,.055),vPlain.y)*(.8+.35*q1),vPlain.x*(sl==0?.9:.5));
           if(sl==1) dc*=.7+.5*q1;
           if(sl==2) dc=q2<.45?dc*(.75+.4*q1):q2<.7?vec3(.16,.11,.07)*(.7+.6*q1):q2<.88?vec3(.3,.27,.22)*(.7+.5*q1):vec3(.09,.09,.1);
           if(sl==3) dc=q2<.55?dc*(.8+.4*q1):q2<.8?vec3(.42,.39,.32)*(.7+.4*q1):vec3(.13,.11,.1);
