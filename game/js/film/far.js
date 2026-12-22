@@ -1,0 +1,241 @@
+// Whole armies seen from hundreds of metres and more: every man and horse drawn at his true size, but as a few flat shapes. The graphics
+// card works out where each stands from his unit's line in a small table, so sixty thousand of them cost the processor next to nothing.
+// Close to, Troops and Guns (js/field/) draw the same men properly; they stand in the same places, so the change hardly shows.
+import * as THREE from 'three';
+import { ceil, floor, max } from '../core/maths.js';
+import { SUN, time } from '../draw/light.js';
+import { FLAGS } from '../draw/flags.js';
+import { LOOKS } from '../draw/looks.js';
+import { SETTINGS } from '../field/troops.js';
+
+const COLUMNS = 4, // of the table, for each unit
+  CREW = 8, // men by each gun
+  GUNS = 10,
+  GAP = 13; // metres between guns
+// What each shape is painted with; 0 and 1 are the unit's own coat and facings, 9 and 10 its flag.
+const PAINT = ['', '', '#8d8574', '#c79a7c', '#2a2420', '#5a3a22', '#3a2214', '#8c7038', '#6b4a2c', '', ''];
+
+/** Boxes joined into one shape: [paint, x, y, z, width, height, depth, narrowing at the top, 1 if its top can be seen]. A man faces +z. */
+function shape(boxes) {
+  const P = [],
+    N = [],
+    K = [],
+    I = [];
+  for (const [paint, x, y, z, w, h, d, top = 1, lid = 1] of boxes) {
+    const g = new THREE.BoxGeometry(w, h, d),
+      p = g.attributes.position,
+      n = g.attributes.normal,
+      from = K.length;
+    for (let i = 0; i < p.count; i++) {
+      const k = p.getY(i) > 0 ? top : 1;
+      P.push(p.getX(i) * k + x, p.getY(i) + y, p.getZ(i) * k + z);
+      N.push(n.getX(i), n.getY(i), n.getZ(i));
+      K.push(paint);
+    }
+    for (let i = 0; i < g.index.count; i++) {
+      const side = floor(i / 6); // nobody sees them from below
+      if (side !== 3 && (side !== 2 || lid)) I.push(g.index.getX(i) + from);
+    }
+  }
+  const g = new THREE.InstancedBufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+  g.setAttribute('aPaint', new THREE.Float32BufferAttribute(K, 1));
+  g.setIndex(I);
+  return g;
+}
+const SHAPES = {
+  footShade: () => shape([[0, 0, 0.88, 0, 0.42, 1.74, 0.3, 0.7, 0]]),
+  horseShade: () =>
+    shape([
+      [6, 0, 0.95, 0.15, 0.4, 1.1, 1.9, 1, 0],
+      [0, 0, 1.85, -0.05, 0.42, 1.2, 0.3, 0.7, 0],
+    ]),
+  foot: () =>
+    shape([
+      [2, 0, 0.3, 0, 0.26, 0.6, 0.2, 1, 0],
+      [0, 0, 0.98, 0, 0.5, 0.86, 0.34, 0.8],
+      [3, 0, 1.52, 0.02, 0.17, 0.22, 0.18, 1, 0],
+      [4, 0, 1.66, 0, 0.36, 0.09, 0.36, 0.6],
+      [5, -0.2, 1.42, 0.1, 0.05, 1.25, 0.05, 1, 0],
+    ]),
+  horse: () =>
+    shape([
+      [6, 0, 1.15, 0, 0.52, 0.62, 1.6],
+      [6, 0, 1.62, 0.95, 0.24, 0.75, 0.42, 0.8],
+      [6, 0, 1.92, 1.2, 0.2, 0.24, 0.55],
+      [6, 0, 0.42, 0.62, 0.36, 0.86, 0.16, 1, 0],
+      [6, 0, 0.42, -0.62, 0.36, 0.86, 0.16, 1, 0],
+      [1, 0, 1.38, -0.15, 0.6, 0.28, 0.7],
+      [0, 0, 1.85, -0.05, 0.48, 0.72, 0.32, 0.8],
+      [3, 0, 2.31, -0.03, 0.17, 0.22, 0.18, 1, 0],
+      [4, 0, 2.45, -0.05, 0.36, 0.09, 0.36, 0.6],
+    ]),
+  gun: () =>
+    shape([
+      [7, 0, 1.0, 0.45, 0.28, 0.28, 2.3],
+      [8, 0, 0.62, -0.9, 0.42, 0.24, 2.5],
+      [8, 0.72, 0.68, 0.1, 0.09, 1.36, 0.95],
+      [8, 0.72, 0.68, 0.1, 0.09, 0.95, 1.36],
+      [8, -0.72, 0.68, 0.1, 0.09, 1.36, 0.95],
+      [8, -0.72, 0.68, 0.1, 0.09, 0.95, 1.36],
+    ]),
+  flag: () =>
+    shape([
+      [8, 0, 1.6, 0, 0.05, 3.2, 0.05],
+      [9, 0.9, 2.42, 0, 1.7, 1.7, 0.03],
+      [10, 0.9, 2.42, 0, 0.45, 1.7, 0.06],
+    ]),
+};
+
+const name = (kind, shadow) => {
+  const k = kind === 'crew' ? 'foot' : kind;
+  return shadow && SHAPES[k + 'Shade'] ? k + 'Shade' : k;
+};
+
+export class Far {
+  /** land: Land. units: the map's; their number must not grow afterwards. */
+  constructor(land, scene, units) {
+    this.paint = PAINT.map(p => new THREE.Color(p || '#000'));
+    this.view = { value: 1000 };
+    this.land = land;
+    this.scene = scene;
+    this.ball = new THREE.Sphere();
+    this.frustum = new THREE.Frustum();
+    this.m = new THREE.Matrix4();
+    const of = (...types) => units.filter(u => types.includes(u.type)),
+      most = list => list.reduce((a, u) => max(a, u.men0), 1);
+    this.kinds = [
+      this.kind('foot', of('foot'), most(of('foot'))),
+      this.kind('horse', of('horse'), most(of('horse'))),
+      this.kind('crew', of('gun'), GUNS * CREW),
+      this.kind('gun', of('gun'), GUNS),
+      this.kind('flag', of('foot', 'horse'), 3),
+    ];
+  }
+
+  /**
+   * One shape for all units that have it, 'each' of them to a unit. The table has a row for each unit in view, and the first men drawn
+   * belong to the first row, so units out of view cost nothing.
+   */
+  kind(kind, units, each) {
+    const { land, scene } = this,
+      table = new Float32Array(COLUMNS * 4 * max(1, units.length)),
+      t = new THREE.DataTexture(table, COLUMNS, max(1, units.length), THREE.RGBAFormat, THREE.FloatType),
+      c = new THREE.Color(),
+      dress = new Map(
+        units.map(u => {
+          const look = LOOKS[u.type === 'gun' ? (u.side ? 'gunD' : 'gunF') : u.look] ?? LOOKS.navarre;
+          return [u, [...c.set(look.coat).toArray(), ...c.set(look.facing).toArray()]];
+        }),
+      );
+    const { file, rank } = SETTINGS[kind === 'horse' ? 'horse' : 'foot'];
+    const place = `${land.glsl} attribute float aPaint; uniform highp sampler2D uUnits; uniform float uT,uView; flat varying vec3 vC; varying vec2 vAt;
+        vec4 unit(int k){ return texelFetch(uUnits,ivec2(k,gl_InstanceID/${each}),0); } uniform vec3 uPaint[11]; uniform vec3 uSun;
+        vec3 stand(vec3 p,inout vec3 n,bool shadow){ vec4 a=unit(0),b=unit(1),e=unit(2),f=unit(3); float q=float(gl_InstanceID%${each}), seed=fract((q+1.)*.618034+f.w*7.13)*.998+.001, own=fract(seed*917.), loose=step(.5,b.z), l,k;
+          if(q>=b.w) return vec3(1e9);
+          ${
+            kind === 'gun'
+              ? `l=(q-${((GUNS - 1) / 2).toFixed(1)})*${GAP}.; k=0.;`
+              : kind === 'flag'
+                ? 'if(loose>.5) return vec3(1e9); l=(q-(b.w-1.)*.5)*2.6; k=0.;'
+                : kind === 'crew'
+                  ? `float g=floor(q/${CREW}.); l=(g-${((GUNS - 1) / 2).toFixed(1)})*${GAP}.+(seed-.5)*5.2; k=-(own-.35)*5.;`
+                  : `l=(mod(q,b.x)-(b.x-1.)*.5)*${file.toFixed(2)}+(seed-.5)*mix(.22,14.,loose); k=(floor(q/b.x)-(b.y-1.)*.5)*${rank.toFixed(2)}+(own-.5)*mix(.24,34.,loose); k=-k;`
+          }
+          float h=a.z+(own-.5)*mix(.12,1.2,loose), c=cos(h), s=sin(h), C=cos(a.z), S=sin(a.z); vec2 at=vec2(a.x-C*l+S*k,a.y+S*l+C*k); vAt=at;
+          // seen from very far a man would be thinner than a point of the screen, and the line would flicker
+          float large=clamp(length(vec3(at.x,groundY(at),at.y)-cameraPosition)*2.2/uView/1.75,1.,2.2); p*=(1.+(seed-.5)*.12)*large;
+          ${kind === 'foot' || kind === 'horse' ? `p.y+=abs(sin(uT*(e.w>2.?9.:5.5)+seed*40.))*min(e.w,4.)*${kind === 'horse' ? '.06' : '.03'};` : ''}
+          ${kind === 'flag' ? 'c=1.; s=0.;' : ''}
+          p=vec3(c*p.x+s*p.z,p.y,-s*p.x+c*p.z); n=vec3(c*n.x+s*n.z,n.y,-s*n.x+c*n.z); if(shadow){ p.xz-=uSun.xz/max(uSun.y,.25)*max(p.y,0.); p.y=.05*large; }
+          int w=int(aPaint+.5); vC=w==0?e.rgb*(.75+.45*own):w==1?f.rgb:w==9?(q<.5?vec3(.82,.79,.7):f.rgb):w==10?vec3(.86,.84,.75):uPaint[w];
+          ${kind === 'horse' ? 'if(w==6){ float v=fract(seed*53.7); vC=v<.45?vec3(.13,.055,.022):v<.72?vec3(.02,.017,.015):v<.92?vec3(.24,.1,.04):vec3(.42,.4,.37); }' : ''}
+          return vec3(at.x+p.x,groundY(at+p.xz*${kind === 'horse' ? '1.' : '0.'})+p.y,at.y+p.z); }`,
+      uniforms = {
+        ...land.uniforms,
+        uUnits: { value: t },
+        uPaint: { value: this.paint },
+        uSun: { value: SUN },
+        uT: time,
+        uView: this.view,
+      },
+      make = shadow => {
+        const m = new THREE.MeshLambertMaterial(
+          shadow ? { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 } : {},
+        );
+        m.onBeforeCompile = sh => {
+          Object.assign(sh.uniforms, uniforms, { uCrops: { value: land.crops } });
+          sh.vertexShader = sh.vertexShader
+            .replace('#include <common>', `#include <common>\n${place}`)
+            .replace(
+              '#include <beginnormal_vertex>',
+              `vec3 objectNormal=normal; vec3 stood=stand(position,objectNormal,${shadow});${shadow ? ' objectNormal=vec3(0.,1.,0.);' : ''}`,
+            )
+            .replace('#include <begin_vertex>', 'vec3 transformed=stood;');
+          sh.fragmentShader = sh.fragmentShader
+            .replace(
+              '#include <common>',
+              '#include <common>\nflat varying vec3 vC; varying vec2 vAt; uniform sampler2D uCrops; uniform vec2 uSize;',
+            )
+            .replace(
+              '#include <color_fragment>',
+              shadow ? 'vec3 c=texture2D(uCrops,vAt/uSize+.5).rgb; diffuseColor.rgb=c*c*.42;' : 'diffuseColor.rgb=vC;',
+            );
+        };
+        m.customProgramCacheKey = () => `far ${kind} ${shadow}`;
+        const g = SHAPES[name(kind, shadow)](),
+          mesh = new THREE.Mesh(g, m);
+        mesh.frustumCulled = false;
+        scene.add(mesh);
+        return mesh;
+      };
+    return { kind, units, each, table, t, dress, meshes: [make(false), make(true)] };
+  }
+
+  /** near(u): is this unit drawn properly? seen(u): may the player see it? view: screen points to the metre, one metre from the eye. */
+  frame(cam, near, seen, view) {
+    this.view.value = view;
+    this.frustum.setFromProjectionMatrix(this.m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    for (const { kind, units, each, table, t, dress, meshes } of this.kinds) {
+      let n = 0;
+      for (const u of units) {
+        if (u.state === 'gone' || !(u.men > 0) || near(u) || !seen(u)) continue;
+        this.ball.center.set(u.x, this.land.height(u.x, u.z), u.z);
+        this.ball.radius = u.w / 2 + 25;
+        if (!this.frustum.intersectsSphere(this.ball)) continue;
+        const at = n++ * COLUMNS * 4,
+          form = SETTINGS[u.type],
+          d = dress.get(u);
+        table[at] = u.x;
+        table[at + 1] = u.z;
+        table[at + 2] = u.h;
+        table[at + 3] = u.w;
+        table[at + 4] = form ? max(2, ceil(u.men0 / form.ranks)) : 1;
+        table[at + 5] = form?.ranks ?? 1;
+        table[at + 6] = u.state === 'broken' ? 1 : 0;
+        table[at + 7] =
+          form && kind !== 'flag'
+            ? u.men
+            : kind === 'flag'
+              ? u.type === 'foot'
+                ? FLAGS[u.side ? 'dutch' : 'navarre'].count
+                : 1
+              : each;
+        table[at + 8] = d[0];
+        table[at + 9] = d[1];
+        table[at + 10] = d[2];
+        table[at + 11] = u.speed || 0;
+        table[at + 12] = d[3];
+        table[at + 13] = d[4];
+        table[at + 14] = d[5];
+        table[at + 15] = u.seed;
+      }
+      if (n) t.needsUpdate = true;
+      for (const m of meshes) {
+        m.visible = n > 0;
+        m.geometry.instanceCount = n * each;
+      }
+    }
+  }
+}

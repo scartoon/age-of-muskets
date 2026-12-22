@@ -24,6 +24,7 @@ content  figures, words, scenarios          core  maths, dice
 | `js/impact` | The shock of a charge: its simulation, movements, picture and figures together |
 | `js/draw` | The picture. `view.js` runs it, `quality.js` holds the graphics levels, `men.js` draws soldiers (`crowd.js` feeds it from the battle) |
 | `js/field` | Soldiers, shots and flags for other scenes: the closer view of the command map. `tools/field.mjs` copies it out |
+| `js/film` | The command map's battle seen from the ground: this game's picture over kilometres of real country |
 | `js/sound` | Guns, voices, marching, how sound carries, music |
 | `js/ui` | The screen. `desk.js` holds what is selected and sends orders; the rest shows things or reads the mouse and keys |
 | `js/events.js` | The list of everything that can happen, and what each event carries |

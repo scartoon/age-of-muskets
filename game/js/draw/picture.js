@@ -52,9 +52,10 @@ export class Picture {
     r.setRenderTarget(this.rs);
     r.setClearColor(0, 0);
     r.clear();
+    this.view.vapour?.draw(r); // the closer view of the command map has whole banks of smoke as well
     r.render(smoke.scene, cam);
     r.setRenderTarget(null);
     r.render(this.scene, this.cam);
-    if (hidden.any) r.render(hidden.scene, cam);
+    if (hidden?.any) r.render(hidden.scene, cam);
   }
 }

@@ -11,3 +11,4 @@ export { LOOKS, LOOKROW } from '../draw/looks.js';
 export { C } from '../content/clips.js';
 export { SETTINGS, Troops } from './troops.js';
 export { Guns } from './guns.js';
+export { Film, FILM, sunAt } from '../film/film.js';
