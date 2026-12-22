@@ -12,7 +12,7 @@ const BUSH = 2; // the third shape is a hedge's
 export class Growth {
   constructor({ G, height }, scene) {
     const leaf = leaves(),
-      paint = treePaint(leaf, 2.5),
+      paint = treePaint(leaf, 1.5),
       shade = treeShade(leaf),
       squares = new Map(),
       put = (shape, x, z, wide, tall, sink = 0.1) => {
