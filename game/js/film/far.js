@@ -140,7 +140,8 @@ export class Far {
               : kind === 'flag'
                 ? 'if(loose>.5) return vec3(1e9); l=(q-(b.w-1.)*.5)*2.6; k=0.;'
                 : kind === 'crew'
-                  ? `float g=floor(q/${CREW}.); l=(g-${((GUNS - 1) / 2).toFixed(1)})*${GAP}.+(seed-.5)*5.2; k=-(own-.35)*5.;`
+                  ? `float g=floor(q/${CREW}.); l=(g-${((GUNS - 1) / 2).toFixed(1)})*${GAP}.+(seed-.5)*5.2; k=-(own-.35)*5.; float busy=uT*(.22+.3*own)+seed*40.; l+=sin(busy)*.9; k+=cos(busy*.8)*1.3; p.y*=1.-.35*smoothstep(.6,.9,sin(busy*1.7)); // to and fro, stooping now and then
+                    `
                   : `l=(mod(q,b.x)-(b.x-1.)*.5)*${file.toFixed(2)}+(seed-.5)*mix(.22,14.,loose); k=(floor(q/b.x)-(b.y-1.)*.5)*${rank.toFixed(2)}+(own-.5)*mix(.24,34.,loose); k=-k;`
           }
           float h=a.z+(own-.5)*mix(.12,1.2,loose), c=cos(h), s=sin(h), C=cos(a.z), S=sin(a.z); vec2 at=vec2(a.x-C*l+S*k,a.y+S*l+C*k); vAt=at;

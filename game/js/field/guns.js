@@ -3,7 +3,8 @@
 import * as THREE from 'three';
 import { post, STEPS } from '../cannon/crew.js';
 import { PIECES } from '../cannon/data.js';
-import { barrel, carriage, stores, tool, TOOLS, wheel } from '../cannon/shapes.js';
+import { duty, fetching, restless, spot, STORES } from '../cannon/duties.js';
+import { barrel, carriage, reserve, stores, tool, TOOLS, wheel } from '../cannon/shapes.js';
 import { C, CLIPS } from '../content/clips.js';
 import { F } from '../content/facts.js';
 import { PI, abs, atan2, ceil, cos, floor, hypot, max, min, sin, wrap } from '../core/maths.js';
@@ -12,6 +13,7 @@ import { LOOKROW } from '../draw/looks.js';
 const { random } = Math; // looks only
 const ORDER = Object.keys(STEPS);
 const LIT = 1.1; // seconds from the match to the shot
+const LONG = new Set(['rammer', 'sponge', 'ladle', 'linstock', 'spike']); // carried on the shoulder
 
 export const GUN_SETTINGS = {
   reach: 460, // metres from the camera within which a battery is drawn whole
@@ -46,6 +48,7 @@ export class Guns {
         carriage: mesh(carriage(p), most),
         wheel: mesh(wheel(p), most * 2),
         stores: mesh(stores(p), most),
+        reserve: mesh(reserve(p), most),
       });
       const long = p.barrel > 1.7 ? 2 : 1.4;
       this.tools.set(
@@ -123,9 +126,9 @@ export class Guns {
         z: at.z,
         h: u.h,
         v: 0,
-        clip: C.stand,
+        clip: C.gStand,
         t: random() * 4,
-        was: C.stand,
+        was: C.gStand,
         wasT: 0,
         bl: 0,
         seed,
@@ -196,11 +199,18 @@ export class Guns {
       from = wet ? 0 : STEPS.sponge;
     if (q < 2.2) {
       g.stage = 'clear';
+      g.part = q / 2.2;
       g.prog = 0;
       g.back = p.recoil * (1 - (1 - min(1, q / 1.1)) ** 2);
     } else if (q < busy) {
       g.prog = from + ((1 - from) * (q - 2.2)) / (busy - 2.2);
-      g.stage = ORDER.find(n => g.prog < STEPS[n]) || 'lay';
+      const k = max(
+          0,
+          ORDER.findIndex(n => g.prog < STEPS[n]),
+        ),
+        a = k ? STEPS[ORDER[k - 1]] : 0;
+      g.stage = ORDER[k];
+      g.part = (g.prog - a) / (STEPS[g.stage] - a);
       const up = (g.prog - STEPS.prime) / (STEPS.up - STEPS.prime);
       const back = p.recoil * (1 - min(1, max(0, up)));
       if (g.stage === 'up') g.wheel += (g.back - back) / p.wheel;
@@ -208,9 +218,10 @@ export class Guns {
     } else {
       g.back = 0;
       g.prog = 1;
-      g.stage = q > cycle - LIT && !(g.wait > 0) ? 'clear' : 'ready';
+      const lit = q > cycle - LIT && !(g.wait > 0);
+      g.stage = lit ? 'fire' : 'ready';
+      g.part = lit ? 1 - (cycle - q) / LIT : firing && !(g.wait > 0) ? (q - busy) / (cycle - LIT - busy) : 0;
     }
-    g.light = q > cycle - LIT && !(g.wait > 0) ? cycle - q : 0;
   }
 
   shoot(s, g) {
@@ -322,7 +333,12 @@ export class Guns {
     this.put(m.wheel, ...at(0, -0.72, p.wheel), g.h, turn, 0, k);
     const X = g.x + s * g.back,
       Z = g.z + c * g.back; // the chest and the balls stay where they are when the gun recoils
-    if (!g.moving) this.put(m.stores, X, height(X, Z), Z, g.h, pitch, 0, k);
+    if (g.moving) return;
+    this.put(m.stores, X, height(X, Z), Z, g.h, pitch, 0, k);
+    const [right, ahead] = STORES.rear,
+      rx = X - c * right + s * ahead,
+      rz = Z + s * right + c * ahead;
+    this.put(m.reserve, rx, height(rx, rz), rz, g.h, 0, 0, k);
   }
 
   // ---------- the crews ----------
@@ -330,17 +346,23 @@ export class Guns {
     const { u } = s,
       { g, r } = m,
       P = {};
+    let job = null;
     if (fled) {
       P.x = u.x + (m.seed - 0.5) * u.w;
       P.z = u.z + (((m.seed * 917) % 1) - 0.5) * 34;
-    } else post(null, g, r, P);
+    } else if (g.moving) post(null, g, r, P);
+    else {
+      job = this.job(g, r);
+      spot(g, job.place, P);
+    }
     const dx = P.x - m.x,
       dz = P.z - m.z,
       d = hypot(dx, dz);
     if (dt > 0) {
       if (d > 90) Object.assign(m, { x: P.x, z: P.z, v: 0 });
       else {
-        const go = min(d * min(1, dt / 0.3), (fled ? 3.4 : d > 9 ? 2.4 : max(1.5, u.speed * 1.5)) * dt);
+        const most = fled ? 3.4 : job ? (d > 5 ? 1.7 : 1.5) : d > 9 ? 2.4 : max(1.5, u.speed * 1.5),
+          go = min(d * min(1, dt / 0.3), most * dt);
         if (d > 0.01) {
           m.x += (dx / d) * go;
           m.z += (dz / d) * go;
@@ -348,10 +370,10 @@ export class Guns {
         m.v += (go / dt - m.v) * min(1, dt * 6);
       }
     }
-    const [clip, rate, at, face] = this.task(s, m, P, d, fled);
+    const [clip, rate, at, face, tool] = this.task(s, m, P, d, fled, job);
     m.h += wrap(face - m.h) * min(1, dt * 5);
     if (clip !== m.clip)
-      Object.assign(m, { was: m.clip, wasT: m.t, bl: 1, clip, t: CLIPS.foot[clip].loop ? m.seed * 4 : 0 });
+      Object.assign(m, { was: m.clip, wasT: m.t, bl: 1, clip, t: CLIPS.foot[clip].loop && !job ? m.seed * 4 : 0 });
     const { dur, loop } = CLIPS.foot[clip];
     m.t = at === undefined ? m.t + dt * rate : min(1, max(0, at)) * dur;
     if (loop) m.t %= dur;
@@ -359,13 +381,12 @@ export class Guns {
     const row = LOOKROW[u.side ? 'gunD' : 'gunF'];
     const { men, height } = this.troops;
     men.put('musket', m.x, m.z, m.h, clip, m.t, m.was, m.wasT, m.bl, 2, row, m.seed, 0.6, u.side);
-    const name = !fled && this.toolOf(g, m);
-    if (!name) return;
+    if (!tool) return;
     const y = height(m.x, m.z),
       far = hypot(m.x - this.eye.x, m.z - this.eye.z, y - this.eye.y);
     if (far > 200) return; // beyond this nobody can make out a rammer
     men.pose(
-      this.tools.get(g.piece)[name],
+      this.tools.get(g.piece)[tool],
       'musket',
       m.x,
       y,
@@ -384,41 +405,56 @@ export class Guns {
     );
   }
 
-  /** What a gunner does: movement, its speed, how far through it he is if the drill sets that, and which way he faces. */
-  task(s, m, P, d, fled) {
-    const { g, r } = m,
-      st = g.stage,
-      go = atan2(P.x - m.x, P.z - m.z),
-      part = (a, b) => (g.prog - STEPS[a]) / (STEPS[b] - STEPS[a]);
-    if (fled) return m.v > 0.4 ? [C.flee, max(0.5, m.v / 2.6), undefined, go] : [C.stand, 1, undefined, m.h];
-    if (g.moving) return [r < 8 ? C.gPush : C.gCarry, max(0.35, s.u.speed / 1.1), undefined, g.h];
-    if (m.v > 0.25 && d > 0.35) return [m.v > 2 ? C.run : r > 7 ? C.gCarry : C.walk, m.v / 1.35, undefined, go];
-    // the four at the barrel face the vent or the muzzle, the others the enemy
-    const L = g.piece.barrel,
-      lead = r === 2 ? L * 0.62 + 0.25 : r === 3 ? L * 0.62 + 0.1 : -L * 0.38,
-      h = r < 4 ? atan2(g.x + sin(g.h) * lead - m.x, g.z + cos(g.h) * lead - m.z) : g.h;
-    if (r === 0 && st !== 'clear')
-      return st === 'lay' || st === 'ready'
-        ? [C.gPoint, 1, undefined, h]
-        : [C.gVent, st === 'prime' ? 1.4 : 1, undefined, h];
-    if (r === 1) return st === 'clear' && g.light > 0 ? [C.gFire, 1, 1 - g.light / LIT, h] : [C.gHold, 1, undefined, h];
-    if (r === 2) {
-      if (st === 'sponge') return [C.gSponge, 1, part('stop', 'sponge'), h];
-      if (st === 'powder') return [C.gLadle, 1, part('sponge', 'powder'), h];
-      if (st === 'ram') return [C.gRam, 1, part('powder', 'ram'), h];
-      if (st === 'wad') return [C.gRam4, 1, part('ball', 'wad'), h];
-      return [C.gHold, 1, undefined, h];
+  /** What the drill asks of a man now: { place, act, part }. Whoever is short of time walks faster, he does not skip his task. */
+  job(g, r) {
+    if (r === 8) {
+      const [, place, act] = fetching(this.t + g.seed * 73);
+      return { place, act, part: 0 };
     }
-    if (r === 3 && st === 'ball') return [C.gServe, 1, part('ram', 'ball'), h];
-    if (st === 'up' && r < 8) return [C.gPush, 0.7, undefined, h];
-    if ((r === 4 || r === 5) && st === 'lay') return [C.gHeave, 1, undefined, h];
-    return [C.stand, 1, undefined, h];
+    const [, , place, act] = duty(min(r, 9), g.stage, g.part);
+    return { place, act, part: g.part };
   }
 
-  toolOf(g, m) {
-    if (m.r === 1) return m.clip === C.gPush ? '' : 'linstock';
-    if (m.r === 2) return m.clip === C.gPush ? '' : { sponge: 'sponge', powder: 'ladle' }[g.stage] || 'rammer';
-    if (m.r === 3) return m.clip === C.gServe && m.t > 1.7 && m.t < 5.3 ? 'ball' : '';
-    return m.r < 6 && m.clip === C.gHeave ? 'spike' : '';
+  /** How a gunner does it: movement, its speed, how far through it he is if the drill sets that, which way he faces, his tool. */
+  task(s, m, P, d, fled, job) {
+    const { g, r } = m,
+      go = atan2(P.x - m.x, P.z - m.z);
+    if (fled) return m.v > 0.4 ? [C.flee, max(0.5, m.v / 2.6), undefined, go] : [C.gStand, 1, undefined, m.h];
+    if (g.moving) return [r < 8 ? C.gPush : C.gWalk, max(0.35, s.u.speed / 1.1), undefined, g.h];
+    const { act } = job,
+      long = LONG.has(act.tool) && act.tool;
+    if (d > 0.3 && (m.v > 0.25 || d > 0.6)) {
+      if (act.load) return [C.gCarry, m.v / 1.3, undefined, go, act.load];
+      return [long ? C.walk : C.gWalk, m.v / 1.35, undefined, go, long];
+    }
+    const to = this.facing(g, m, act.face),
+      clip = C[act.clip || restless(m.seed, this.t, !!act.tool)];
+    if (act.by) {
+      let tool = act.tool;
+      if (tool === 'ball' && job.part > 0.86) tool = ''; // it is in the barrel
+      return [clip, 1, job.part, to, tool];
+    }
+    return [clip, act.rate * (0.88 + 0.24 * m.seed), undefined, to, act.tool];
+  }
+
+  facing(g, m, face) {
+    if (face === 'enemy') return g.h;
+    const L = g.piece.barrel,
+      ahead =
+        face === 'muzzle' ? L * 0.62 + (m.r === 2 ? 0.25 : m.r === 3 ? 0.45 : 0.1) : face === 'vent' ? -L * 0.38 : 0;
+    let a = [0, ahead];
+    if (face === 'ladle') a = [-0.6, L * 0.62 + 0.5];
+    if (face === 'stores') {
+      // whichever heap he stands at
+      let near = 9;
+      const q = {};
+      for (const [right, f] of Object.values(STORES)) {
+        spot(g, [right, f, 'ground'], q);
+        const d = hypot(q.x - m.x, q.z - m.z);
+        if (d < near) [near, a] = [d, [right, f, 'ground']];
+      }
+    }
+    const q = spot(g, a, {});
+    return atan2(q.x - m.x, q.z - m.z);
   }
 }

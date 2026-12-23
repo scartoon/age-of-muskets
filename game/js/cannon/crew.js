@@ -6,12 +6,12 @@ import { sin, cos, random, floor, FORM } from './maths.js';
 export const STEPS = {
   stop: 0.05,
   sponge: 0.16,
-  powder: 0.3,
-  ram: 0.44,
-  ball: 0.52,
-  wad: 0.64,
-  prime: 0.7,
-  up: 0.88,
+  powder: 0.36,
+  ram: 0.5,
+  ball: 0.57,
+  wad: 0.67,
+  prime: 0.73,
+  up: 0.89,
   lay: 1,
 };
 
