@@ -400,7 +400,8 @@ export class Troops {
 
   /** The next man of this unit whom a cannonball has hit (js/shots.js) and who has not been seen to fall: { t, x, z, h, v, case, stone }. */
   struck(u) {
-    const hit = u.struck?.find(q => !q.seen && q.t > this.t - 3);
+    if (!Array.isArray(u.struck)) return null; // a battle without shots.js keeps one place there, not a list of hits
+    const hit = u.struck.find(q => !q.seen && q.t > this.t - 3);
     if (hit) hit.seen = true;
     return hit ?? null;
   }
