@@ -8,7 +8,7 @@ const OAK = '#54452f',
   BRONZE = '#8a7038',
   DARK = '#17130f';
 
-function merge(parts) {
+export function merge(parts) {
   const n = parts.reduce((a, [g]) => a + g.attributes.position.count, 0),
     ni = parts.reduce((a, [g]) => a + g.index.count, 0),
     G = new THREE.BufferGeometry(),

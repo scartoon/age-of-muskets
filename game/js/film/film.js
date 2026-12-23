@@ -9,6 +9,7 @@ import { Picture } from '../draw/picture.js';
 import { QUALITY } from '../draw/quality.js';
 import { Sky } from '../draw/sky.js';
 import { Smoke } from '../draw/smoke.js';
+import { Between } from '../field/between.js';
 import { Guns } from '../field/guns.js';
 import { Obstacles } from '../field/obstacles.js';
 import { Troops } from '../field/troops.js';
@@ -71,7 +72,7 @@ export class Film {
     this.smoke.begin();
     this.vapour = new Vapour(B.smoke, this.land);
     this.men = new Men(this.scene, this.height);
-    this.men.begin(f => (f === 'pike' ? 1 : f === 'horse' ? 5000 : 14000));
+    this.men.begin(f => (f === 'pike' ? 1 : f === 'draft' ? 40 : f === 'horse' ? 5000 : 14000));
     this.troops = new Troops(this.men, this.smoke, this.height, {
       reach: FILM.reach,
       dead: FILM.dead,
@@ -79,6 +80,7 @@ export class Film {
       flags: new Flags(this),
     });
     this.guns = new Guns(this.troops, this.scene, { reach: FILM.reach });
+    this.between = new Between(this.troops, this.scene, B); // officers, messengers, carts
     this.far = new Far(this.land, this.scene, B.units);
     this.picture = new Picture(this);
     this.slip = new Slip(this); // who is that?
@@ -164,8 +166,13 @@ export class Film {
     this.growth.frame(eye);
     this.town.frame(real);
     men.start(cam, this.q.lod);
-    this.troops.frame(B.units, B.t, dt, eye, seen);
-    this.guns.frame(B.units, B.t, dt, eye, seen);
+    this.troops.move(B.units, B.t, dt, eye, seen);
+    this.guns.move(B.units, B.t, dt, eye, seen);
+    this.between.move(B.units, B.t, dt, eye);
+    this.troops.settle(dt);
+    this.troops.show(eye, dt);
+    this.guns.show(dt);
+    this.between.show();
     men.done();
     this.far.frame(
       cam,
