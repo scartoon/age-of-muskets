@@ -1,11 +1,11 @@
 // Writes every frame of every clip into a texture. The graphics card then poses each man, which is what lets the crowd grow.
 import * as THREE from 'three';
 import { FOOT, HORSE } from '../content/clips.js';
-import { solveMan } from './pose.js';
+import { HAND, solveMan } from './pose.js';
 import { FOOT_POSES } from './foot-poses.js';
 import { HORSE_POSES, solveHorse } from './horse-poses.js';
 
-const TEXW = 63; // 3 texels a bone, up to 21 bones
+const TEXW = 3 * HAND.bones; // 3 texels a bone
 
 /** set: 'foot' or 'horse'. */
 export function bakeClips(set) {

@@ -7,7 +7,7 @@ import { HAND } from './pose.js';
 
 const SKIN_HEAD = `
 attribute vec4 aBone; attribute vec4 aCol; attribute vec4 iPos; attribute vec4 iAnim; attribute vec4 iTint; attribute vec4 iMind;
-uniform sampler2D uClips; uniform float uT; uniform vec2 uSides; flat varying vec4 vDress; flat varying vec2 vPlain; varying float vLow; varying vec4 vCol; varying vec3 vBind; uniform vec3 uBind[21];
+uniform sampler2D uClips; uniform float uT; uniform vec2 uSides; flat varying vec4 vDress; flat varying vec2 vPlain; varying float vLow; varying vec4 vCol; varying vec3 vBind; uniform vec3 uBind[${HAND.bones}];
 mat4 boneRow(int b, int f){ vec4 a=texelFetch(uClips,ivec2(b*3,f),0),c=texelFetch(uClips,ivec2(b*3+1,f),0),d=texelFetch(uClips,ivec2(b*3+2,f),0); return transpose(mat4(a,c,d,vec4(0.,0.,0.,1.))); }
 mat4 boneAt(int b, float f){ int i=int(f); float t=f-float(i); mat4 m=boneRow(b,i); return t<.02?m:m*(1.-t)+boneRow(b,i+1)*t; }
 // On top of any movement: how he stoops and turns to look (bone() in men.js does the same sums). iMind: head to the left, stoop, body to the left, head down
@@ -74,7 +74,7 @@ export function crowdMaterial(mat, clips, dress, foot, depth, near) {
     sh.uniforms.uSides = sides;
     sh.uniforms.uBind = {
       value: Array.from(
-        { length: 21 },
+        { length: HAND.bones },
         (_, b) => new THREE.Vector3(...((foot && HAND.bind[b]) || ORIGINS(foot)[b] || [0, 0, 0])),
       ),
     };

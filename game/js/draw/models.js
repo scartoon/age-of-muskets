@@ -1,6 +1,7 @@
 // Men and horses. Each vertex knows its bones and which part of the dress it is (looks.js).
 import * as THREE from 'three';
 import { F } from '../content/facts.js';
+import { HAND } from './pose.js';
 // ---------- men ----------
 // Modelled beforehand by sources/models (clothes as solid shapes, heads from the CC0 MakeHuman base mesh) and stored as parts at three levels of detail.
 let MEN = null;
@@ -28,6 +29,38 @@ function skirts(p, bone, n) {
       share = low * (0.25 + 0.6 * side) * (z < -0.05 ? 0.6 : 1);
     bone[b + 1] = x > 0 ? 7 : 9;
     bone[b + 2] = Math.round(255 * share);
+  }
+}
+// The hand is modelled as a closed fist on the forearm (sources/models/soldier.py). Here it gets a wrist, and fingers that open.
+// Each line: from, to, thickness, seen from the elbow of the left arm.
+const PALM = [[[0, -0.17, 0], [0, -0.225, 0], 0.027], [[0.001, -0.225, 0], [0.003, -0.278, 0], 0.024]], // prettier-ignore
+  THUMB = [[[0.006, -0.228, 0.03], [0.022, -0.262, 0.05], 0.0125], [[0.022, -0.262, 0.05], [0.04, -0.288, 0.04], 0.0105]], // prettier-ignore
+  FINGERS = [0.031, 0.0105, -0.01, -0.0305].flatMap(z => [
+    [[-0.004, -0.292, z], [0.006, -0.317, z], 0.0105],
+    [[0.006, -0.317, z], [0.036, -0.318, z], 0.01],
+    [[0.036, -0.318, z], [0.044, -0.29, z], 0.009],
+  ]);
+const off = (lines, q) =>
+  Math.min(
+    ...lines.map(([a, b, r]) => {
+      const d = b.map((v, i) => v - a[i]),
+        p = q.map((v, i) => v - a[i]),
+        dot = (u, w) => u[0] * w[0] + u[1] * w[1] + u[2] * w[2],
+        t = Math.min(1, Math.max(0, dot(p, d) / dot(d, d)));
+      return Math.hypot(...p.map((v, i) => v - d[i] * t)) - r;
+    }),
+  );
+/** side: 1 left, -1 right. */
+function hands(p, bone, n, side) {
+  const i = side > 0 ? 0 : 1,
+    from = MEN.origins[side > 0 ? 4 : 6],
+    fist = HAND.fist[i],
+    to = HAND.bind[fist];
+  for (let k = 0; k < n; k++) {
+    const q = [-side * p[k * 3], p[k * 3 + 1], p[k * 3 + 2]],
+      nearer = Math.min(off(PALM, q), off(THUMB, q)) - off(FINGERS, q);
+    for (let j = 0; j < 3; j++) p[k * 3 + j] += from[j] - to[j];
+    bone.set([fist, HAND.fingers[i], Math.round(255 * Math.min(1, Math.max(0, 0.5 + nearer / 0.006)))], k * 4);
   }
 }
 /** The top of the breeches, always under the coat, is drawn in, so that it stays there. */
@@ -72,6 +105,8 @@ export function assemble(names, lod, some = CHARGES) {
     B.set(b, v * 4);
     C.set(c, v * 4);
     if (name === 'brl' || name === 'brr') slim(P.subarray(v * 3), nv);
+    if (!move && (name === 'hal' || name === 'har'))
+      hands(P.subarray(v * 3), B.subarray(v * 4), nv, name === 'hal' ? 1 : -1);
     if (SKIRTS.has(name)) skirts(p, B.subarray(v * 4), nv);
     if (off) for (let k = v; k < v + nv; k++) B[k * 4 + 3] += off;
     for (let k = 0; k < ni; k++) T[i + k] = t[k] + v;
@@ -111,7 +146,7 @@ export const soldier = (type, lod, k) =>
   type === 'pike'
     ? long(assemble([...MEN.kit.pike.filter(n => n !== 'pstrap' && n !== 'pack'), ...MEN.variants[k]], lod))
     : MEN.kit[type]
-      ? assemble([...MEN.kit[type], ...MEN.variants[k]], lod)
+      ? assemble([...MEN.kit[type].filter(n => n !== 'lock'), ...MEN.variants[k]], lod) // its lock: kit.js
       : assemble([...MEN.kit.pike.filter(n => !RANKER.has(n)), ...MEN.variants[k]], lod, SWORD);
 /** A horse in harness, without a rider. */
 export const draftHorse = lod =>

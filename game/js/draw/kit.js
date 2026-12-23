@@ -8,7 +8,7 @@ import { merge } from './mesh.js';
 import { LOADING } from './load-poses.js';
 import { ON_FOOT } from '../regiment/shapes.js';
 import { S } from './looks.js';
-import { HAND } from './pose.js';
+import { HAND, LOCK } from './pose.js';
 
 export const KIT = {
   reach: 45, // metres from the eye
@@ -64,25 +64,66 @@ const worn = (list, x, y, z) =>
     slot,
     0,
   ]);
-const inHand = list => list.map(([g, slot]) => [g, slot, HAND.right]);
+// He has it by the neck, thumb on the spring of the spout.
+const inHand = (list, k) => list.map(([g, slot]) => [g.translate(0, 0, -0.045 * k), slot, HAND.right]);
 const MAJOR = [-0.215, -0.13, 0.03],
   MINOR = [-0.2, -0.05, 0.13]; // on the pelvis: where his hand goes for them
+
+// ---- the two locks ----
+// Shapes after Giffart's figures and surviving locks. The parts that move hang on bones of their own; each is drawn as it stands about
+// its pivot with the angle 0 (LOCK in pose.js).
+const LOCKSIDE = -0.0225; // the right side of the stock
+const box = (x, y, z, w, h, d, turn = 0) => new THREE.BoxGeometry(w, h, d).rotateX(turn).translate(x, y, z);
+const rod = (points, r, n = 8) =>
+  new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map(q => new THREE.Vector3(...q))), n, r, 5);
+const pan = () => [
+  [box(LOCKSIDE - 0.007, 0.012, 0.026, 0.017, 0.009, 0.026), S.steel, 11],
+  [box(LOCKSIDE - 0.007, 0.0172, 0.026, 0.011, 0.002, 0.018), S.shoe, 11], // black with powder
+];
+const locks = {
+  matchlock: () => [
+    [box(LOCKSIDE, -0.002, 0.02, 0.006, 0.026, 0.17), S.steel, 11],
+    ...pan(),
+    [box(LOCKSIDE - 0.007, 0.028, 0.01, 0.017, 0.022, 0.0025), S.steel, 11], // a fence between the pan and his eyes
+    [rod([[0.004, 0, 0], [-0.001, 0.02, 0.012], [0, 0.043, 0.012], [0, 0.058, -0.004], [0, 0.05, -0.022]], 0.0035), S.steel, HAND.serpentine], // prettier-ignore
+    [box(-0.0066, 0.045, -0.029, 0.0025, 0.017, 0.013, 0.7), S.steel, HAND.serpentine],
+    [box(0.0066, 0.045, -0.029, 0.0025, 0.017, 0.013, 0.7), S.steel, HAND.serpentine],
+    [rod([[-0.013, 0.05, -0.026], [0.008, 0.05, -0.026]], 0.002, 1), S.steel, HAND.serpentine], // the screw that pinches the match
+    [new THREE.CylinderGeometry(0.007, 0.007, 0.004, 8).rotateZ(PI / 2).translate(-0.001, 0, 0), S.steel, HAND.serpentine],
+    [box(0.001, 0, -0.016, 0.018, 0.003, 0.03), S.steel, HAND.cover],
+    [new THREE.CylinderGeometry(0.003, 0.003, 0.012, 6).translate(0, 0, 0), S.steel, HAND.cover],
+  ],
+  flintlock: () => [
+    [box(LOCKSIDE, -0.001, 0.006, 0.006, 0.028, 0.14), S.steel, 11],
+    ...pan(),
+    [rod([[0.004, 0, 0], [0, 0.014, -0.008], [0, 0.03, -0.009], [0, 0.042, -0.001]], 0.0048), S.steel, HAND.cock],
+    [box(0, 0.043, 0.006, 0.014, 0.0045, 0.022), S.steel, HAND.cock], // the jaws, a flint in leather between them
+    [box(0, 0.057, 0.005, 0.014, 0.0045, 0.02), S.steel, HAND.cock],
+    [rod([[0, 0.042, -0.001], [0, 0.072, -0.001]], 0.0028, 1), S.steel, HAND.cock],
+    [box(0, 0.05, 0.008, 0.013, 0.0075, 0.02), S.leather, HAND.cock],
+    [new THREE.ConeGeometry(0.0085, 0.018, 4).rotateY(PI / 4).scale(1, 1, 0.45).rotateX(PI / 2).translate(0, 0.05, 0.024), S.linen, HAND.cock], // prettier-ignore
+    [box(0.001, -0.001, -0.02, 0.018, 0.004, 0.034), S.steel, HAND.steel], // the steel and the lid of the pan in one piece
+    [box(0, 0.021, -0.008, 0.016, 0.042, 0.004, -0.2), S.steel, HAND.steel],
+    [rod([[LOCKSIDE - 0.004, -0.004, 0.03], [LOCKSIDE - 0.007, -0.006, 0.055], [LOCKSIDE - 0.007, 0.009, 0.062]], 0.0025), S.steel, 11], // prettier-ignore
+  ],
+};
 const things = {
+  ...locks,
   major: () => worn(flask(1.15), ...MAJOR),
   minor: () => worn(flask(0.62), ...MINOR),
-  flask: () => [...inHand(flask(1.15)), string(HAND.hip, 0, 0.0035, S.leather)],
-  horn: () => [...inHand(flask(0.62)), string(HAND.hip, 0, 0.0025, S.leather)],
+  flask: () => [...inHand(flask(1.15), 1.15), string(HAND.hip, 0, 0.0035, S.leather)],
+  horn: () => [...inHand(flask(0.62), 0.62), string(HAND.hip, 0, 0.0025, S.leather)],
   charge: () => [
-    [turned([[0, -0.05], [0.014, -0.05], [0.015, 0.03], [0.012, 0.045], [0.012, 0.05]]), S.wood, HAND.right], // prettier-ignore
+    [turned([[0, -0.045], [0.014, -0.045], [0.015, 0.045], [0.012, 0.06], [0.012, 0.066]]), S.wood, HAND.right], // prettier-ignore
     string(HAND.breast, 1, 0.0025, S.match),
   ],
-  ball: () => [[ball(0.009, 0, 0.012, 0.035), S.steel, HAND.right]],
-  wad: () => [[ball(0.013, 0, 0.01, 0.035).scale(1.2, 0.9, 1), S.linen, HAND.right]],
+  ball: () => [[ball(0.0088, 0, 0, 0.01), S.steel, HAND.right]],
+  wad: () => [[ball(0.013, 0, 0, 0.012).scale(1.2, 0.9, 1), S.linen, HAND.right]],
   // the plug bayonet: a tapering wooden handle that goes into the barrel, a foot of blade
   bayonet: () => [
     [new THREE.CylinderGeometry(0.015, 0.009, 0.1, 7).rotateX(PI / 2).translate(0, 0, -0.05), S.wood, HAND.right],
     [new THREE.BoxGeometry(0.06, 0.012, 0.012), S.brass, HAND.right],
-    [new THREE.CylinderGeometry(0.004, 0.02, 0.32, 4).scale(1, 1, 0.3).rotateX(PI / 2).translate(0, 0, 0.16), S.bayonet, HAND.right], // prettier-ignore
+    [new THREE.CylinderGeometry(0.004, 0.02, 0.32, 4).scale(1, 1, 0.3).rotateX(PI / 2).translate(0, 0, 0.16), S.steel, HAND.right], // prettier-ignore. Not S.bayonet: that is hidden until it is fixed
   ],
   hilt: () => [
     [new THREE.CylinderGeometry(0.015, 0.009, 0.1, 7).rotateX(PI).translate(0.13, 0.09, 0.17), S.wood, 0],
@@ -92,18 +133,19 @@ const things = {
       0,
     ],
   ],
-  pricker: () => [[new THREE.CylinderGeometry(0.0016, 0.0016, 0.1, 4).rotateX(PI / 2).translate(0, 0.01, 0.06), S.steel, HAND.right]], // prettier-ignore
+  pricker: () => [[new THREE.CylinderGeometry(0.0016, 0.0016, 0.1, 4).rotateX(PI / 2).translate(0, 0, 0.035), S.steel, HAND.right]], // prettier-ignore
   // one length of match, both ends alight: "un bout entre le premier et le second doigt, et l'autre entre le troisième et le petit" (fig. 18)
   match: () => {
     const way = [HAND.left, ...HAND.loop, HAND.end],
-      tip = (bone, x) => [
-        [new THREE.CylinderGeometry(0.006, 0.006, 0.05, 5).rotateX(PI / 2).translate(x, 0.01, 0.03), S.match, bone],
-        [ball(0.0075, x, 0.01, 0.058), S.ember, bone],
+      tip = bone => [
+        [new THREE.CylinderGeometry(0.005, 0.0055, 0.034, 6).rotateX(PI / 2).translate(0, 0, 0.012), S.match, bone],
+        // "un charbon dur et pointu": it burns to a hard, pointed coal (Saint-Remy)
+        [new THREE.ConeGeometry(0.0052, 0.015, 6).rotateX(PI / 2).translate(0, 0, 0.036), S.ember, bone],
       ];
     return [
-      ...way.slice(1).map((b, k) => string(way[k], b, 0.0055, S.match, 2)),
-      ...tip(HAND.left, 0),
-      ...tip(HAND.end, 0),
+      ...way.slice(1).map((b, k) => string(way[k], b, 0.005, S.match, 1)),
+      ...tip(HAND.left),
+      ...tip(HAND.end),
     ];
   },
 };
@@ -133,6 +175,7 @@ export class Kit {
       f = t / CLIPS.foot[clip].dur;
     let now = '';
     for (const [from, to, thing] of HAS[clip] ?? []) if (f >= from && f < to) now = thing;
+    draw(flint ? 'flintlock' : 'matchlock');
     if (now) draw(now);
     if (now !== 'horn') draw('minor');
     if (!charges && now !== 'flask') draw('major');

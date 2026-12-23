@@ -20,12 +20,15 @@ const PRESENT = {
   hl: 0.2,
   hr: -0.07,
   elb: 0.9,
-  cord: [0, 1], // the match is in the cock
+  cord: [0, 1], // the match is in the serpentine
+  lock: [1, 1, 1, 0], // the pan of a matchlock is opened at the last moment; the steel of a flintlock keeps his shut
 };
+const FELL = [0, 1, 0, 1], // the coal is in the powder, the flint has struck the steel
+  SPENT = [1, 1, 0, 1]; // he lets go of the trigger, and the serpentine rises
 const RECOVER = { cord: [0, 1], ch: [0, -0.12, 0], w: [-0.06, 1.2, 0.24], d: [0.1, 0.97, 0.2], hl: 0.12, hr: -0.1 };
-const WAIT = { ...PORT, hr: PAN, hd: [0.05, 0], cord: [0, 1] }, // "apprestez-vous" (fig. 57)
+const WAIT = { ...PORT, hr: PAN, hd: [0.05, 0], cord: [0, 1], lock: [1, 0, 1, 0] }, // "apprestez-vous" (fig. 57)
   BLOW = { ...WAIT, w: [-0.07, 1.42, 0.25], hr: -0.1 },
-  HIGH = { ch: [0.02, -0.35, 0], hd: [0.02, 0.3], w: [-0.1, 1.42, 0.3], d: [0.12, 0.8, 0.6], hl: 0.2, hr: -0.08, elb: 0.4, cord: [0, 1] }; // prettier-ignore
+  HIGH = { ch: [0.02, -0.35, 0], hd: [0.02, 0.3], w: [-0.1, 1.42, 0.3], d: [0.12, 0.8, 0.6], hl: 0.2, hr: -0.08, elb: 0.4, cord: [0, 1], lock: [1, 0, 1, 0] }; // prettier-ignore
 const KNEEL = p => ({
   ...p,
   root: [0, 0.52, -0.02],
@@ -90,6 +93,13 @@ const hitB = {
   hr: [-0.4, 1.4, 0.1],
   root: [0, 0.9, -0.1],
 };
+// Those who hold a staff, a pike or a tool instead of a musket: the thumb lies as comes easiest.
+const STAFF = {
+  flat: p => flat({ ...p, staff: 1 }),
+  track: keys => track(keys.map(([t, p]) => [t, { ...p, staff: 1 }])),
+  gait: (p, ...how) => gait({ ...p, staff: 1 }, ...how),
+  breathe: (p, a) => breathe({ ...p, staff: 1 }, a),
+};
 export const FOOT_POSES = {
   ...impactFootPoses({ track }),
   stand: breathe({}),
@@ -133,21 +143,27 @@ export const FOOT_POSES = {
   ]),
   fire: track([
     [0, PRESENT],
-    [0.06, { ...PRESENT, w: [-0.1, 1.45, 0.33], d: [0.02, 0.09, 1], ch: [-0.05, -0.75, 0] }],
-    [0.4, PRESENT],
-    [1, { ...PRESENT, w: [-0.1, 1.36, 0.4], d: [0.02, 0.03, 1] }],
+    [0.02, { ...PRESENT, lock: FELL }],
+    [0.06, { ...PRESENT, w: [-0.1, 1.45, 0.33], lock: FELL, d: [0.02, 0.09, 1], ch: [-0.05, -0.75, 0] }],
+    [0.2, { ...PRESENT, lock: FELL }],
+    [0.4, { ...PRESENT, lock: SPENT }],
+    [1, { ...PRESENT, w: [-0.1, 1.36, 0.4], d: [0.02, 0.03, 1], lock: SPENT }],
   ]),
   stoopFire: track([
     [0, STOOP(PRESENT)],
-    [0.06, STOOP({ ...PRESENT, w: [-0.1, 1.45, 0.33], d: [0.02, 0.09, 1], ch: [-0.05, -0.75, 0] })],
-    [0.4, STOOP(PRESENT)],
-    [1, STOOP(PRESENT)],
+    [0.02, { ...STOOP(PRESENT), lock: FELL }],
+    [0.06, STOOP({ ...PRESENT, w: [-0.1, 1.45, 0.33], lock: FELL, d: [0.02, 0.09, 1], ch: [-0.05, -0.75, 0] })],
+    [0.2, { ...STOOP(PRESENT), lock: FELL }],
+    [0.4, { ...STOOP(PRESENT), lock: SPENT }],
+    [1, { ...STOOP(PRESENT), lock: SPENT }],
   ]),
   kneelFire: track([
     [0, KNEEL(PRESENT)],
-    [0.06, { ...KNEEL(PRESENT), w: [-0.1, 1.05, 0.33], d: [0.02, 0.09, 1] }],
-    [0.4, KNEEL(PRESENT)],
-    [1, KNEEL(PRESENT)],
+    [0.02, { ...KNEEL(PRESENT), lock: FELL }],
+    [0.06, { ...KNEEL(PRESENT), w: [-0.1, 1.05, 0.33], lock: FELL, d: [0.02, 0.09, 1] }],
+    [0.2, { ...KNEEL(PRESENT), lock: FELL }],
+    [0.4, { ...KNEEL(PRESENT), lock: SPENT }],
+    [1, { ...KNEEL(PRESENT), lock: SPENT }],
   ]),
   // Hits. A ball in the head drops a man where he stands; in the body he folds; in the arm or leg he may still get himself to the rear.
   dieKnees: track([
@@ -164,6 +180,8 @@ export const FOOT_POSES = {
         hd: [0.45, 0],
         hl: [0.1, 0.85, 0.2],
         hr: [-0.06, 0.84, 0.2],
+        w: [-0.22, 0.47, 0.42], // the butt strikes the ground, and the piece falls over
+        d: [-0.15, 0.95, 0.3],
       },
     ],
     [
@@ -177,6 +195,8 @@ export const FOOT_POSES = {
         hd: [0.5, 0.1],
         hl: [0.12, 0.7, 0.22],
         hr: [-0.05, 0.72, 0.22],
+        w: [-0.42, 0.24, 0.6],
+        d: [-0.35, 0.4, 0.85],
       },
     ],
     [
@@ -412,7 +432,7 @@ export const FOOT_POSES = {
 };
 Object.assign(
   FOOT_POSES,
-  gunnerPoses({ track, gait, flat, REST }),
+  gunnerPoses({ ...STAFF, REST }),
   peoplePoses({ gait, flat, REST }),
-  pikePoses({ gait, track, breathe, REST }),
+  pikePoses({ ...STAFF, REST }),
 );
