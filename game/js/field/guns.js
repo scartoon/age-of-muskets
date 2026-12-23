@@ -328,10 +328,11 @@ export class Guns {
     const { cycle } = this.set,
       busy = cycle - 6,
       p = g.piece,
-      due = firing && s.u.lay ? s.u.lay[i] - this.t : null,
+      lay = firing ? (s.u.lay?.[i] ?? -1) - this.t : -9,
+      due = lay > -5 ? lay : null,
       last = s.u.shot?.[i] ?? null,
       went = last !== null && g.last !== undefined && last !== g.last && this.t - last < 2;
-    if (g.last === undefined && last !== null) g.since = max(0, min(cycle - LIT, this.t - last)); // seen for the first time: as far on as he would be
+    const fresh = g.last === undefined || dt > cycle / 3; // not seen before, or the battle ran on unseen
     g.last = last;
     if (s.moving) {
       g.back = 0;
@@ -339,8 +340,8 @@ export class Guns {
       g.since = busy + random() * 4;
       return;
     }
-    if (dt > cycle / 3)
-      g.since = random() * (firing ? cycle : busy); // the battle ran on unseen
+    if (fresh)
+      g.since = max(0, min(cycle - LIT, max(last === null ? cycle : this.t - last, due === null ? 0 : cycle - due)));
     else if (g.since < cycle - LIT) {
       const haste = due === null ? 1 : max(1, min(2, (cycle - LIT - g.since) / max(1, due - LIT)));
       g.since = min(cycle - LIT, g.since + dt * haste);

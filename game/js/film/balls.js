@@ -13,8 +13,9 @@ const { PI, abs, ceil, cos, exp, floor, hypot, max, min, random, sin, sqrt } = M
 export const SEEN = {
   reach: 1100, // metres from the eye within which earth is seen to fly
   near: 160, // and within which every crumb is
-  dot: 0.0011, // a ball is never drawn smaller than this share of its distance, or nobody could follow it
-  trail: 0.03, // seconds of its way that the eye runs together
+  dot: 0.0023, // a ball is never drawn smaller than this share of its distance, or nobody could follow it
+  trail: 0.03, // seconds of its way that the eye runs together; as long as from one picture to the next when the clock runs faster
+  shade: [0.011, 0.62], // the mark on the ground right under a ball, to show how high it flies: its breadth as a share of its distance, and how dark
   high: 1.35, // how high and wide the earth goes, against what looks right for a ball of four kilograms
   lies: 90, // seconds for which clods lie about before they sink into the ground
 };
@@ -124,6 +125,11 @@ const STREAK_V = `attribute vec4 aA,aB; varying vec2 vQ; varying float vFar,vA;
     vec2 d=a.xy/-a.z-b.xy/-b.z; float l=length(d); d=l>1e-6?d/l:vec2(0.,1.); vec4 m=mix(b,a,uv.y); m.xy+=vec2(-d.y,d.x)*position.x*2.*aA.w; vQ=vec2(position.x*2.,uv.y); vA=aB.w; vFar=-m.z; gl_Position=projectionMatrix*m; }`;
 const STREAK_F = `varying vec2 vQ; varying float vFar,vA; ${AIR} void main(){ float a=vA*vQ.y*vQ.y*(1.-vQ.x*vQ.x); gl_FragColor=vec4(mix(uHaze,vec3(.03,.028,.025),exp(-uAir*uAir*vFar*vFar)),a); }`;
 
+// a soft dark spot with a pale rim, in the slope of the ground: dark shows on corn and dust, pale on grass
+const SHADE_V = `attribute vec4 aA,aB; varying vec2 vQ; varying float vFar,vA;
+  void main(){ vQ=position.xy*2.; vec2 p=vQ*aA.w; vec4 m=viewMatrix*vec4(aA.xyz+vec3(p.x,dot(p,aB.xy),p.y),1.); vA=aB.z; vFar=-m.z; gl_Position=projectionMatrix*m; }`;
+const SHADE_F = `varying vec2 vQ; varying float vFar,vA; ${AIR} void main(){ float r=length(vQ), core=smoothstep(.62,.2,r), rim=smoothstep(.3,.65,r)*smoothstep(1.,.6,r); gl_FragColor=vec4(mix(vec3(.02,.018,.014),vec3(.95,.86,.62),rim/(core+rim+.001)),vA*max(core,rim*.5)*exp(-uAir*uAir*vFar*vFar)); }`;
+
 export class Balls {
   constructor(film, shots) {
     this.film = film;
@@ -153,6 +159,13 @@ export class Balls {
     this.grains = ring(lump(), ['aA', 'aB', 'aC', 'aD'], GRAINS, GRAIN_V, GRAIN_F);
     this.dust = ring(flat, ['aA', 'aB', 'aC', 'aD'], DUST, DUST_V, DUST_F, soft);
     this.streaks = ring(flat, ['aA', 'aB'], BALLS, STREAK_V, STREAK_F, soft);
+    this.shades = ring(flat, ['aA', 'aB'], BALLS, SHADE_V, SHADE_F, {
+      ...soft,
+      side: THREE.DoubleSide,
+      polygonOffset: true,
+      polygonOffsetFactor: -6,
+      polygonOffsetUnits: -6,
+    });
     this.balls = add(new THREE.InstancedMesh(iron(), new THREE.MeshLambertMaterial({ vertexColors: true }), BALLS));
     this.balls.castShadow = true;
     this.scars = this.furrows(add);
@@ -163,7 +176,7 @@ export class Balls {
   }
 
   clear() {
-    for (const r of [this.grains, this.dust, this.streaks]) r.clear();
+    for (const r of [this.grains, this.dust, this.streaks, this.shades]) r.clear();
     this.scars.count = this.marked = 0;
   }
 
@@ -233,6 +246,8 @@ export class Balls {
         this.balls.setMatrixAt(n++, o.matrix);
       };
     this.streaks.clear();
+    this.shades.clear();
+    const trail = max(SEEN.trail, min(0.25, dt));
     for (const b of shots.list) {
       for (const m of b.marks) {
         if (m.t > now) break;
@@ -249,20 +264,41 @@ export class Balls {
         [ox, oy, oz] = b.off ?? [0, 0, 0],
         Y = y - sea;
       put(x + ox * k, Y + oy * k, z + oz * k, b.r, (b.spin = (b.spin ?? 0) + (v * dt) / b.r), h);
-      if (v > 25 && Shots.at(b, max(b.t, now - SEEN.trail), Q)) {
+      if (v > 25 && Shots.at(b, max(b.t, now - trail), Q)) {
         const d = hypot(x - eye.x, Y - eye.y, z - eye.z);
         this.streaks.put(
           [x + ox * k, Y + oy * k, z + oz * k, max(b.r * 0.9, d * SEEN.dot * 0.9)],
-          [Q[0] + ox * k, Q[1] - sea + oy * k, Q[2] + oz * k, min(0.6, v / 300)],
+          [Q[0] + ox * k, Q[1] - sea + oy * k, Q[2] + oz * k, min(0.75, v / 220)],
         );
       }
+      this.shade(x + ox * k, Y + oy * k, z + oz * k, b.r, eye);
       if (dt > 0) this.roll(b, now, sea, eye);
     }
     for (const b of shots.lying)
       if (hypot(b.x - eye.x, b.z - eye.z) < 260) put(b.x, film.height(b.x, b.z) + b.r * 0.55, b.z, b.r, b.t, b.x);
     this.balls.count = n;
     this.balls.instanceMatrix.needsUpdate = true;
-    for (const r of [this.grains, this.dust, this.streaks]) r.send();
+    for (const r of [this.grains, this.dust, this.streaks, this.shades]) r.send();
+  }
+
+  /** The mark right under a ball, on the ground as it is drawn, or on the ears where corn stands: wider and fainter the higher the ball. */
+  shade(x, y, z, r, eye) {
+    const { height } = this.film,
+      g = height(x, z),
+      { tall } = this.shots.soil(x, z),
+      up = max(0, y - g),
+      d = hypot(x - eye.x, g - eye.y, z - eye.z),
+      size = max(r * 2.2, d * SEEN.shade[0]) * (1 + min(1, up / 25));
+    if (this.shades.next < BALLS)
+      this.shades.put(
+        [x, g + 0.04 + (tall > 1 && up > tall ? tall * 0.85 : 0), z, size],
+        [
+          (height(x + 1, z) - height(x - 1, z)) / 2,
+          (height(x, z + 1) - height(x, z - 1)) / 2,
+          SEEN.shade[1] * (1 - 0.4 * min(1, up / 25)),
+          0,
+        ],
+      );
   }
 
   /** One crumb, clod, straw or drop. long: its length against its breadth; less than 1 is flat. */
