@@ -7,7 +7,7 @@ import { HAND } from './pose.js';
 
 const SKIN_HEAD = `
 attribute vec4 aBone; attribute vec4 aCol; attribute vec4 iPos; attribute vec4 iAnim; attribute vec4 iTint; attribute vec4 iMind;
-uniform sampler2D uClips; uniform float uT; uniform vec2 uSides; flat varying vec4 vDress; flat varying vec2 vPlain; varying float vLow; varying vec4 vCol; varying vec3 vBind; uniform vec3 uBind[21];
+uniform sampler2D uClips; uniform float uT; uniform vec2 uSides; flat varying vec4 vDress; flat varying vec2 vPlain; varying float vLow; varying vec4 vCol; varying vec3 vBind; uniform vec3 uBind[22];
 mat4 boneRow(int b, int f){ vec4 a=texelFetch(uClips,ivec2(b*3,f),0),c=texelFetch(uClips,ivec2(b*3+1,f),0),d=texelFetch(uClips,ivec2(b*3+2,f),0); return transpose(mat4(a,c,d,vec4(0.,0.,0.,1.))); }
 mat4 boneAt(int b, float f){ int i=int(f); float t=f-float(i); mat4 m=boneRow(b,i); return t<.02?m:m*(1.-t)+boneRow(b,i+1)*t; }
 // On top of any movement: how he stoops and turns to look (bone() in men.js does the same sums). iMind: head to the left, stoop, body to the left, head down
@@ -31,19 +31,21 @@ float own(float k){ return fract(sin(iTint.y*k+k)*43758.5453); }
 void turn(inout vec3 v, float a){ float c=cos(a), s=sin(a); v=vec3(c*v.x+s*v.z,v.y,c*v.z-s*v.x); }
 #ifdef FOOT
 #define HEAD 2
+#define HAT 21
 #else
 #define HEAD 13
+#define HAT 19
 #endif
 void placeMan(inout vec3 p, inout vec3 n){
-  int b=int(aBone.x+.5); int part=int(aBone.w+.5);
+  int b=int(aBone.x+.5); int part=int(aBone.w+.5); bool hat=b==HEAD&&(part==6||part==7||part==8);
   if(b==HEAD){                                     // hat set, hair length and the way he looks are his own
-    if(part==6||part==7){ turn(p,(own(3.1)-.5)*1.1); p.xz*=.94+.14*own(5.7); p.y+=p.x*(own(7.3)-.5)*.22; }
+    if(hat){ turn(p,(own(3.1)-.5)*1.1); p.xz*=.94+.14*own(5.7); p.y+=p.x*(own(7.3)-.5)*.22; }
     if(part==5){ p.y=max(p.y,-.17+.2*own(9.1)*own(4.4)); p.xz*=.93+.13*own(8.2); }
     float look=(own(2.3)-.5)*.5; bool minds=iMind.x!=0.; if(!minds) look+=(own(11.9)-.5)*.9*smoothstep(.55,.95,sin(uT*(.13+.16*own(6.1))+own(1.7)*40.)); else look=look*.4+iMind.x; float down=(own(12.7)-.5)*.16+iMind.w+iMind.y*.35;
     float dc=cos(down),ds=sin(down); p.yz=vec2(dc*p.y-ds*p.z,ds*p.y+dc*p.z); n.yz=vec2(dc*n.y-ds*n.z,ds*n.y+dc*n.z); turn(p,look); turn(n,look);
   }
   if(part==19&&own(13.3)>.62) p=vec3(0.,.1,0.);    // not everyone still has his knapsack
- mat4 m=poseOf(b); vec4 q=m*vec4(p,1.); vec3 k=mat3(m)*n;
+ mat4 m=poseOf(hat?HAT:b); vec4 q=m*vec4(p,1.); vec3 k=mat3(m)*n;
   float w2=aBone.z/255.; vCol=aCol; vBind=position+float(b)*.37;
   if(w2>.004){ int c=int(aBone.y+.5); mat4 m2=poseOf(c); vec4 q2=m2*vec4(p+uBind[b]-uBind[c],1.); q=mix(q,q2,w2); k=mix(k,mat3(m2)*n,w2); }
   #ifdef FOOT
@@ -74,7 +76,7 @@ export function crowdMaterial(mat, clips, dress, foot, depth, near) {
     sh.uniforms.uSides = sides;
     sh.uniforms.uBind = {
       value: Array.from(
-        { length: 21 },
+        { length: 22 },
         (_, b) => new THREE.Vector3(...((foot && HAND.bind[b]) || ORIGINS(foot)[b] || [0, 0, 0])),
       ),
     };

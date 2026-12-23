@@ -23,6 +23,12 @@ export const REST = {
   at: [0, 1, 0.3],
   to: [0, 1, 0],
   tip: [0, -1, 0.3], // which way the thing in his right hand points
+  // his hat: 0 on his head, 1 off it; then its middle, from the palm of his right hand (hatHand 1) or from the ground he stands on (0),
+  // and how it is tilted: forward, to the left, sideways
+  hatOff: 0,
+  hatHand: 0,
+  hatAt: [0, 1.77, 0.02],
+  hatTurn: [0, 0, 0],
   cord: [0, 0], // the free end of his match: in the right hand, in the cock. What is left of 1: between the fingers of the left
 };
 /** Where the match sits in the cock, from the lock: left, up, along the barrel. */
@@ -38,6 +44,7 @@ export const HAND = {
   end: 16,
   loop: [17, 18, 19],
   breast: 20,
+  hat: 21, // js/draw/crowd-shader.js hangs the hat on it, and not on the head
   bind: { 15: HIP, 20: BREAST },
 };
 export function flat(k) {
@@ -66,6 +73,10 @@ export function flat(k) {
     ...V(...p.to).normalize(),
     ...V(...p.tip).normalize(),
     ...p.cord,
+    p.hatOff,
+    p.hatHand,
+    ...p.hatAt,
+    ...p.hatTurn,
   ];
 }
 export const mix = (a, b, t) => a.map((v, i) => lerp(v, b[i], t));
@@ -132,7 +143,10 @@ export function solveMan(p) {
     at = g(3),
     to = g(3),
     tip = g(3),
-    cord = g(2);
+    cord = g(2),
+    [hatOff, hatHand] = g(2),
+    hatAt = g(3),
+    hatTurn = g(3);
   const B = [],
     pel = M()
       .makeRotationFromEuler(E.set(rot[0], rot[1], rot[2], 'YXZ'))
@@ -212,6 +226,7 @@ export function solveMan(p) {
   B[HAND.right] = B[HAND.hip] = B[HAND.breast] = frame(T, R);
   B[HAND.left] = frame(V(0, 0, 1), L);
   B[HAND.end] = frame(V(0, 0, 1), other);
+  B[HAND.hat] = hatOff > 0.001 ? hat(B[2], R, hatOff, hatHand, hatAt, hatTurn) : B[2];
   // wide apart it hangs in a curve, close together in a narrow loop with a round bottom
   const wide = min(1, other.distanceTo(L) / MATCH),
     spread = 0.03 + 0.22 * wide;
@@ -223,6 +238,21 @@ export function solveMan(p) {
     B[b] = frame(V(0, 0, 1), q);
   });
   return B;
+}
+const CROWN = V(0, 0.2, 0.01), // the middle of the hat, from the joint of the head
+  Q = [0, 1].map(() => new THREE.Quaternion()),
+  P = V(0, 0, 0),
+  ONE = V(1, 1, 1);
+/** Where the hat is: between his head and the place given for it. */
+function hat(head, palm, off, hand, at, turn) {
+  head.decompose(P, Q[0], V(0, 0, 0));
+  Q[1].setFromEuler(E.set(...turn, 'YXZ'));
+  const p = CROWN.clone()
+    .applyMatrix4(head)
+    .lerp(V(...at).addScaledVector(palm, hand), off);
+  return M()
+    .compose(p, off > 0.999 ? Q[1] : Q[0].slerp(Q[1], off), ONE)
+    .multiply(M().makeTranslation(-CROWN.x, -CROWN.y, -CROWN.z));
 }
 /** A thing that points along d with its origin at p. */
 function frame(d, p) {
