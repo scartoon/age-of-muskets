@@ -159,10 +159,10 @@ export const FACTS = {
     confidence: 'guess',
   },
   pikeLength: {
-    v: 4.4,
+    v: 4.7,
     unit: 'm',
-    label: 'Length of a French pike',
-    src: `${Ly}, p. 457: 14 feet 6 inches in the pattern of 1666.`,
+    label: 'Length of a pike',
+    src: `${Ly}, p. 457: 14 feet 6 inches in the French pattern of 1666, taken as king's feet of 32.5 cm. The Dutch pike of 1673 was as long: 15 Rhineland feet of 31.4 cm (Boxel, Vertoogh, book 2).`,
     confidence: 'good',
   },
   plug: {

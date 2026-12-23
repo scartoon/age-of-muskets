@@ -9,8 +9,9 @@ import { Apart, BODY, ground, touch } from './apart.js';
 import { keepOut, OPEN, part } from './obstacles.js';
 import { closed, divisions, extent, half, square, stand } from './shape.js';
 import { arms, handle, tell, slant } from './volleys.js';
+import * as pikes from './pikes.js';
 import { firer, flashPan, MUZZLE } from '../draw/shot.js';
-import { Kit } from '../draw/kit.js';
+import { Harness, Kit } from '../draw/kit.js';
 import { LOOKROW } from '../draw/looks.js';
 import { People } from '../regiment/people.js';
 
@@ -58,6 +59,7 @@ export class Troops {
   constructor(men, smoke, height, set = {}) {
     Object.assign(this, { men, smoke, height, set: { ...SETTINGS, ...set } });
     this.kit = new Kit(men);
+    this.arms = new Harness(men);
     this.apart = new Apart(); // nobody inside anybody
     this.people = this.set.people ? new People(this) : null;
     this.about = []; // single riders and carts near the eye: { x, z }
@@ -106,6 +108,12 @@ export class Troops {
       s.box = s.foot ? closed(u, t) : 0;
       const div = divisions(u, s.div);
       if (div !== s.div) Object.assign(s, { div, breaks: div > s.div });
+      const boxed = s.box > 0 && !u.box?.back;
+      if (s.pike && boxed !== s.boxed) {
+        s.boxed = boxed;
+        pikes.arrange(s);
+      }
+      if (s.pike) pikes.watch(s, units, dt);
       this.look(s);
       this.walk(s, units, dt);
       this.people?.walk(s, units, dt);
@@ -251,9 +259,17 @@ export class Troops {
       };
     this.look(s);
     this.fresh = true;
-    for (let i = 0; i < n; i++) {
-      s.grid[i] = i;
-      const p = this.place(s, i);
+    for (let i = 0; i < n; i++) s.grid[i] = i;
+    if (pikes.has(u)) {
+      pikes.arm(s, n);
+      s.box = closed(u, this.t);
+      s.boxed = s.box > 0 && !u.box?.back;
+      if (s.boxed) pikes.arrange(s);
+    }
+    for (let q = 0; q < s.grid.length; q++) {
+      const i = s.grid[q];
+      if (i < 0) continue;
+      const p = this.place(s, q);
       keepOut(s.near, p, s.room);
       const [x, z] = p;
       s.px[i] = x;
@@ -331,7 +347,8 @@ export class Troops {
           (file >= 0 && tries < 6 ? min(files - 1, max(0, file + floor(random() * 3) - 1)) : floor(random() * files)),
         i = grid[q];
       if (i < 0) continue;
-      this.body(s.u, s.px[i], s.pz[i], s.ph[i], s.seed[i], 0);
+      const b = this.body(s.u, s.px[i], s.pz[i], s.ph[i], s.seed[i], 0);
+      if (s.pike?.[i]) b.figure = 'pike';
       this.people?.hit(s);
       for (let p = q; p < grid.length; p += files) grid[p] = grid[p + files] ?? -1;
       return;
@@ -396,7 +413,7 @@ export class Troops {
       const i = grid[q];
       if (i < 0) continue;
       const seed = s.seed[i],
-        to = this.place(s, q, seed, on),
+        to = this.place(s, q, seed, on && s.pike?.[i] ? max(0, on - pikes.PIKES.apart) : on),
         [x, z] = to,
         dx = x - s.px[i],
         dz = z - s.pz[i],
@@ -469,9 +486,11 @@ export class Troops {
     for (const i of grid) {
       if (i < 0) continue;
       const seed = s.seed[i],
+        pike = s.pike?.[i],
         r = s.rank[i],
         moving = s.v[i] > (foot ? 0.25 : 0.3);
       if (!foot) this.ride(s, i, dt, melee, moving);
+      else if (pike) pikes.handle(this, s, i, r, dt);
       else if (broken) this.play(s, i, C.flee, dt, max(0.5, s.v[i] / 2.6), true);
       else if (moving) {
         const run = s.v[i] > 2.1;
@@ -484,7 +503,7 @@ export class Troops {
       else this.play(s, i, steel ? C.guard : C.stand, dt, 0.9 + seed * 0.2, true);
       if (s.bl[i] > 0) s.bl[i] = max(0, s.bl[i] - dt * 4.5);
       const near = this.men.put(
-        foot ? 'musket' : 'horse',
+        pike ? 'pike' : foot ? 'musket' : 'horse',
         s.px[i],
         s.pz[i],
         s.ph[i],
@@ -493,13 +512,20 @@ export class Troops {
         s.pc[i],
         s.pt[i],
         s.bl[i],
-        foot ? s.bay[i] + (broken && (seed * 389) % 1 < 0.4 ? 2 : 0) + (u.side ? 0 : 4) : 0, // some throw their arms away
+        pike
+          ? broken && pikes.threw(seed)
+            ? 2
+            : 0
+          : foot
+            ? s.bay[i] + (broken && (seed * 389) % 1 < 0.4 ? 2 : 0) + (u.side ? 0 : 4)
+            : 0, // some throw their arms away
         row,
         seed,
         min(1, s.fired[i] / 9),
         u.side,
       );
-      if (foot)
+      if (pike) this.arms.put(near, pikes.sword(s, i), s, i, row);
+      else if (foot)
         this.kit.put(
           near,
           { flint: fusil(seed), charges: u.side, steel: s.bay[i] },

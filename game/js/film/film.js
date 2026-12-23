@@ -72,7 +72,7 @@ export class Film {
     this.smoke.begin();
     this.vapour = new Vapour(B.smoke, this.land);
     this.men = new Men(this.scene, this.height);
-    this.men.begin(f => (f === 'pike' ? 1 : f === 'draft' ? 40 : f === 'horse' ? 5000 : 14000));
+    this.men.begin(f => (f === 'pike' ? 3000 : f === 'draft' ? 40 : f === 'horse' ? 5000 : 14000));
     this.troops = new Troops(this.men, this.smoke, this.height, {
       reach: FILM.reach,
       dead: FILM.dead,
