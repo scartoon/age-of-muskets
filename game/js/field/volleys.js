@@ -7,6 +7,8 @@
 // Allies: by platoons, the first rank kneeling, the second stooping, the third upright (Chandler, pp. 115 and 119).
 // "Present", then fire on the given signal: two commands (Giffart, figs 29 and 30; Chandler, p. 119). How long they take aim is ours.
 import { C, CLIPS } from '../content/clips.js';
+import { lanes } from './pikes.js';
+import { behind } from './shape.js';
 import { max, min } from '../core/maths.js';
 
 const { random } = Math; // looks only
@@ -46,35 +48,48 @@ export function tell(s, t, misfire) {
   if (!(due > t - 1) || due - t > VOLLEY.notice || guns.done === due) return;
   guns.done = due;
   const { by, a, b, men } = u.volley ?? { by: u.side ? 'platoon' : 'rank', a: 0, b: 1, men: 20 },
-    from = files - Math.floor(b * files + 0.5), // files are numbered from the left
-    to = max(from + 1, files - Math.floor(a * files + 0.5)),
+    lane = s.pike ? lanes(s) : null, // the pikemen have no part of the front
+    wide = lane ? lane.length : files,
+    ranks = form.ranks,
+    // place in the grid of the musketeer in rank r of file f, both counted among the musketeers only
+    at = (r, f) => {
+      const c = lane ? lane[f] : f,
+        k = r + (s.boxed ? 1 : 0); // the pikes stand outside them
+      return k < ranks ? (s.box && behind(files, c) ? ranks - 1 - k : k) * files + c : -1;
+    },
+    from = wide - Math.floor(b * wide + 0.5), // files are numbered from the left
+    to = max(from + 1, wide - Math.floor(a * wide + 0.5)),
     call = (i, stance) => {
-      if (i < 0 || guns.work[i] >= 0 || guns.pull[i] > 0 || s.v[i] > 0.4) return 0;
+      if (!(i >= 0) || s.pike?.[i] || guns.work[i] >= 0 || guns.pull[i] > 0 || s.v[i] > 0.4) return 0;
       guns.pull[i] = max(due, t + 1.6) + (random() - 0.25) * VOLLEY.slow;
       guns.stance[i] = stance;
       guns.shot[i] = 0;
       told++;
       return 1;
     };
+  const deep = ranks - (s.boxed ? 1 : 0); // ranks of musketeers
   let told = 0;
   if (by === 'rank') {
     // the rank whose turn it is; if it is not loaded, the one that is
     const ready = r => {
       let n = 0;
-      for (let f = from; f < to; f++) if (grid[r * files + f] >= 0 && guns.work[grid[r * files + f]] < 0) n++;
+      for (let f = from; f < to; f++) {
+        const i = grid[at(r, f)];
+        if (i >= 0 && !s.pike?.[i] && guns.work[i] < 0) n++;
+      }
       return n;
     };
-    let r = form.ranks - 1 - (guns.next++ % form.ranks);
-    if (ready(r) < (to - from) * 0.4) for (let k = 0; k < form.ranks; k++) if (ready(k) > ready(r)) r = k;
-    guns.next = form.ranks - r;
+    let r = deep - 1 - (guns.next++ % deep);
+    if (ready(r) < (to - from) * 0.4) for (let k = 0; k < deep; k++) if (ready(k) > ready(r)) r = k;
+    guns.next = deep - r;
     for (let f = from; f < to; f++) {
-      call(grid[r * files + f], 0);
-      for (let k = 0; k < r; k++) if (grid[k * files + f] >= 0) guns.low[grid[k * files + f]] = due + 1.1;
+      call(grid[at(r, f)], 0);
+      for (let k = 0; k < r; k++) if (grid[at(k, f)] >= 0) guns.low[grid[at(k, f)]] = due + 1.1;
     }
   } else if (by === 'platoon') {
     for (let f = from; f < to; f++)
       for (let r = 0; r < 3; r++) {
-        const i = grid[r * files + f] ?? -1;
+        const i = grid[at(r, f)] ?? -1;
         if (!call(i, 2 - r) && i >= 0 && r < 2) guns.low[i] = due + 1.1;
       }
   } else {
@@ -83,13 +98,13 @@ export function tell(s, t, misfire) {
     for (let k = 0; k < 90 && left > 0; k++) {
       const r = k < 60 ? (random() * 2) | 0 : 2,
         f = from + ((random() * (to - from)) | 0),
-        i = grid[r * files + f] ?? -1,
-        front = r ? (grid[(r - 1) * files + f] ?? -1) : -1;
+        i = grid[at(r, f)] ?? -1,
+        front = r ? (grid[at(r - 1, f)] ?? -1) : -1;
       if (r > 1 && front >= 0) guns.low[front] = due + 1.1;
       left -= call(i, 0);
     }
   }
-  guns.share = min(1, men / max(1, told * (1 - misfire))); // the battle counts pikes and officers, who are not drawn: its smoke is spread over those who fire
+  guns.share = min(1, men / max(1, told * (1 - misfire))); // the battle's smoke is spread over those who fire
 }
 
 /** How far he turns towards an enemy who is not straight ahead: only while he levels and fires, then he stands in his file again. */

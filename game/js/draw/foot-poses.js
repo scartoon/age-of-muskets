@@ -6,6 +6,7 @@ import { gunnerPoses } from '../cannon/clips.js';
 import { impactFootPoses } from '../impact/clips.js';
 import { peoplePoses } from '../regiment/clips.js';
 import { CHARGE, LOADING, PAN, PORT } from './load-poses.js';
+import { pikePoses } from './pike-poses.js';
 import { REST, flat, track, lerp } from './pose.js';
 
 const PRESENT = {
@@ -60,29 +61,6 @@ const gait = (base, A, lift, lean, bob, swing) => t => {
   if (swing && typeof b.hr !== 'number') q.hr = [-0.25, 0.86, 0.05 + swing * cos(t * 2 * PI)];
   if (swing && base.empty) q.hl = [0.25, 0.9, 0.08 - swing * cos(t * 2 * PI)];
   return flat(q);
-};
-const PIKE = { w: [-0.2, 1.3, 0.16], d: [0.0, 1, -0.03], hr: 0, hl: [0.22, 0.84, 0.05] };
-const PLEVEL = {
-  ch: [0.05, -0.8, 0],
-  hd: [0, 0.72],
-  w: [-0.12, 1.38, -0.1],
-  d: [0.03, -0.02, 1],
-  hl: 0.42,
-  hr: -0.22,
-  fl: [0.12, 0.07, 0.3],
-  fr: [-0.14, 0.07, -0.28],
-  root: [0, 0.87, 0],
-};
-const PBRACE = {
-  ch: [0.35, -0.4, 0],
-  hd: [-0.2, 0.35],
-  root: [0, 0.72, 0],
-  w: [-0.14, 0.72, 0.5],
-  d: [0, 0.42, 0.9],
-  hl: 0.2,
-  hr: -0.15,
-  fl: [0.13, 0.07, 0.42],
-  fr: [-0.12, 0.07, -0.35],
 };
 const dead = o => ({
   lie: 1,
@@ -431,22 +409,10 @@ export const FOOT_POSES = {
       hl: [0.3, 0.9, 0.1],
       hd: [-0.3, 0],
     }),
-  pikeStand: breathe(PIKE),
-  pikeWalk: gait(PIKE, 0.36, 0.1, 0.02, 0.02),
-  pikeLevel: track([
-    [0, PIKE],
-    [1, PLEVEL],
-  ]),
-  pikeBrace: track([
-    [0, PIKE],
-    [1, PBRACE],
-  ]),
-  pikeRun: gait(PLEVEL, 0.45, 0.15, 0.08, 0.04),
-  pikeThrust: track([
-    [0, PLEVEL],
-    [0.25, { ...PLEVEL, w: [-0.14, 1.38, -0.35], ch: [-0.02, -1, 0] }],
-    [0.45, { ...PLEVEL, w: [-0.08, 1.35, 0.4], ch: [0.22, -0.3, 0], hd: [0, 0.25] }],
-    [1, PLEVEL],
-  ]),
 };
-Object.assign(FOOT_POSES, gunnerPoses({ track, gait, flat, REST }), peoplePoses({ gait, flat, REST }));
+Object.assign(
+  FOOT_POSES,
+  gunnerPoses({ track, gait, flat, REST }),
+  peoplePoses({ gait, flat, REST }),
+  pikePoses({ gait, track, breathe, REST }),
+);

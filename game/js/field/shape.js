@@ -46,6 +46,9 @@ export const closed = ({ box }, t) =>
 /** Half the length of its side, metres. */
 export const half = (files, { ranks, file, rank }) => (ceil(files / 4) * file) / 2 + ranks * rank;
 
+/** Does file c stand in the face at the back of the square, where the last rank is the outer one? */
+export const behind = (files, c) => floor(c / ceil(files / 4)) === 2;
+
 /** The same as stand() for a unit that is p of the way into square; also o.turn, which way the man faces. */
 export function square(q, files, { ranks, file, rank }, p, o) {
   const c = q % files,

@@ -7,9 +7,11 @@ import { sides, SUN, time } from '../draw/light.js';
 import { FLAGS } from '../draw/flags.js';
 import { LOOKS } from '../draw/looks.js';
 import { CHANGE, closed, divisions, SQUARE_GLSL, STAND_GLSL } from '../field/shape.js';
+import { block } from '../field/pikes.js';
 import { SETTINGS } from '../field/troops.js';
 
-const COLUMNS = 5, // of the table, for each unit
+const COLUMNS = 6, // of the table, for each unit
+  PIKE = 3.4, // how many times as tall as a musket on the shoulder a pike stands
   CREW = 8, // men by each gun
   GUNS = 10,
   GAP = 13; // metres between guns
@@ -137,6 +139,12 @@ export class Far {
         vec3 stand(vec3 p,inout vec3 n,bool shadow){ vec4 a=unit(0),b=unit(1),e=unit(2),f=unit(3),g=unit(4); float q=float(gl_InstanceID%${each}), seed=fract((q+1.)*.618034+f.w*7.13)*.998+.001, own=fract(seed*917.), loose=b.z==1.?1.:0., l,k, turn=0.;
           if(q>=b.w) return vec3(1e9);
           ${
+            kind === 'foot'
+              ? `vec4 pk=unit(5); float file_=mod(q,b.x), row_=floor(q/b.x); // the pikemen: in the middle, or round the outside of the square (js/field/pikes.js)
+          if(aPaint>4.5&&pk.y>pk.x&&(b.z>1.5?row_==(floor(file_/ceil(b.x/4.-.001))==2.?b.y-1.:0.):file_>=pk.x&&file_<pk.y)){ if(loose>.5) return vec3(1e9); p.y=.1+(p.y-.795)*${PIKE}; p.x-=.1; }`
+              : ''
+          }
+          ${
             kind === 'gun'
               ? `l=(q-${((GUNS - 1) / 2).toFixed(1)})*${GAP}.; k=0.;`
               : kind === 'flag'
@@ -243,6 +251,7 @@ export class Far {
         table[at + 13] = d[4];
         table[at + 14] = d[5];
         table[at + 15] = u.seed;
+        if (kind === 'foot') [table[at + 20], table[at + 21]] = block(u, table[at + 4]);
         const s = this.shape(u, now);
         table[at + 16] = s.n;
         table[at + 17] = s.was;

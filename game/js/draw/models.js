@@ -1,5 +1,6 @@
 // Men and horses. Each vertex knows its bones and which part of the dress it is (looks.js).
 import * as THREE from 'three';
+import { F } from '../content/facts.js';
 // ---------- men ----------
 // Modelled beforehand by sources/models (clothes as solid shapes, heads from the CC0 MakeHuman base mesh) and stored as parts at three levels of detail.
 let MEN = null;
@@ -98,11 +99,20 @@ export function assemble(names, lod, some = CHARGES) {
   return g;
 }
 const RANKER = new Set(['pack', 'pstrap', 'shaft', 'phead']); // what officers and musicians don't carry
+/** The pike is modelled 4.2 m long; F.pikeLength says how long it was. Its heel stays where it is. */
+function long(g) {
+  const { position: p, aBone: b } = g.attributes,
+    k = F.pikeLength / 4.18;
+  for (let i = 0; i < p.count; i++) if (b.getX(i) === 11) p.setZ(i, (p.getZ(i) + 1.3) * k - 1.3);
+  return g;
+}
 /** type: 'musket', 'pike', or 'person': a man with a sword and nothing else. */
 export const soldier = (type, lod, k) =>
-  MEN.kit[type]
-    ? assemble([...MEN.kit[type], ...MEN.variants[k]], lod)
-    : assemble([...MEN.kit.pike.filter(n => !RANKER.has(n)), ...MEN.variants[k]], lod, SWORD);
+  type === 'pike'
+    ? long(assemble([...MEN.kit.pike.filter(n => n !== 'pstrap' && n !== 'pack'), ...MEN.variants[k]], lod))
+    : MEN.kit[type]
+      ? assemble([...MEN.kit[type], ...MEN.variants[k]], lod)
+      : assemble([...MEN.kit.pike.filter(n => !RANKER.has(n)), ...MEN.variants[k]], lod, SWORD);
 /** A horse in harness, without a rider. */
 export const draftHorse = lod =>
   assemble(

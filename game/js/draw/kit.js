@@ -6,6 +6,7 @@ import { C, CLIPS } from '../content/clips.js';
 import { PI } from '../core/maths.js';
 import { merge } from './mesh.js';
 import { LOADING } from './load-poses.js';
+import { ON_FOOT } from '../regiment/shapes.js';
 import { S } from './looks.js';
 import { HAND } from './pose.js';
 
@@ -138,4 +139,47 @@ export class Kit {
     if (!steel && now !== 'bayonet') draw('hilt');
     if (!flint && !DROPPED.has(clip) && !dies[clip]) draw('match');
   }
+}
+
+/** What only pikemen have: the breastplate (Giffart, figs 71 to 85), and the sword when it is drawn against horse (figs 79 and 80). */
+export class Harness {
+  constructor(men) {
+    this.men = men;
+    this.plate = men.tool(handmade([[corselet(), S.steel, 1]]), 3000);
+    this.sword = men.tool(handmade(ON_FOOT.sword()), 1200);
+  }
+  /** After Men.put(), which returns q. s: the unit, i: the man. */
+  put(q, drawn, s, i, row) {
+    if (q === undefined || q > HARNESS * HARNESS) return;
+    const { men } = this,
+      y = men.height(s.px[i], s.pz[i]),
+      draw = k => men.pose(k, 'pike', s.px[i], y, s.pz[i], s.ph[i], s.clip[i], s.ct[i], s.pc[i], s.pt[i], s.bl[i], 0, row, s.seed[i], 0.3, 1); // prettier-ignore
+    draw(this.plate);
+    if (drawn) draw(this.sword);
+  }
+}
+const HARNESS = 160; // metres from the eye
+/** Breast and back in one, from the waist to the collar. */
+function corselet() {
+  const N = 18,
+    // height above the waist, half its breadth, half its depth in front and behind
+    rows = [[-0.07, 0.205, 0.182, 0.17], [-0.02, 0.187, 0.166, 0.155], [0.12, 0.198, 0.186, 0.16], [0.24, 0.186, 0.182, 0.162], [0.35, 0.145, 0.155, 0.15], [0.43, 0.09, 0.115, 0.11]], // prettier-ignore
+    P = [],
+    I = [];
+  for (const [y, w, front, back] of rows)
+    for (let k = 0; k <= N; k++) {
+      const a = (k / N) * 2 * PI;
+      P.push(w * Math.sin(a), y, (Math.cos(a) > 0 ? front : back) * Math.cos(a) + 0.005);
+    }
+  for (let r = 0; r < rows.length - 1; r++)
+    for (let k = 0; k < N; k++) {
+      const a = r * (N + 1) + k,
+        b = a + N + 1;
+      I.push(a, a + 1, b, b, a + 1, b + 1);
+    }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3));
+  g.setIndex(I);
+  g.computeVertexNormals();
+  return g;
 }
