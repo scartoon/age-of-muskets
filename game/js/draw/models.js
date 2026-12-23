@@ -1,6 +1,8 @@
 // Men and horses. Each vertex knows its bones and which part of the dress it is (looks.js).
 import * as THREE from 'three';
 import { F } from '../content/facts.js';
+import { bareHeads } from './bare.js';
+import { S } from './looks.js';
 import { HAND } from './pose.js';
 // ---------- men ----------
 // Modelled beforehand by sources/models (clothes as solid shapes, heads from the CC0 MakeHuman base mesh) and stored as parts at three levels of detail.
@@ -11,6 +13,7 @@ export async function loadMen(base = 'models/') {
   const j = await r.json();
   MEN = { ...j, bin: Uint8Array.from(atob(j.data), c => c.charCodeAt(0)).buffer };
   MEN.data = null;
+  bareHeads(MEN, S);
 }
 export const VARIANTS = () => MEN.variants.length,
   // a rider's head and arms are the foot soldier's: see RIDE

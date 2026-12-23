@@ -74,6 +74,7 @@ const POST = [
   [0.7, -5.4],
   [2, -5.8],
 ];
+export const ROPE = 0.8; // metres from the middle of the gun to the drag ropes, which hook on to the ends of the axle
 export function post(s, g, r, o) {
   const p = g.piece,
     L = p.barrel * 0.62;
@@ -84,17 +85,13 @@ export function post(s, g, r, o) {
   if (r === 0) f = -p.barrel * 0.38;
   if (g.stage === 'clear' && r < 8) a += Math.sign(a) * (r === 2 || r === 3 ? 1.5 : 0.7); // stand clear of the recoil
   if (g.stage === 'up' || g.moving) {
-    if (r === 2 || r === 3) {
-      a = a > 0 ? 1.3 : -1.3;
-      f = 0.75;
-    }
-    if (r === 0) {
-      a = 0.55;
-      f = -1.3;
-    }
-    if (r === 1) {
-      a = -0.55;
-      f = -1.3;
+    // moved by hand: six on the drag ropes, three of which belonged to an English gun of 1694 (Chandler); two at the wheels
+    if (r < 6) {
+      a = (r === 0 || r === 2 || r === 4 ? 1 : -1) * (ROPE + 0.27);
+      f = 1.9 + [2, 2, 0, 0, 1, 1][r] * 1.05;
+    } else if (r < 8) {
+      a = r === 6 ? 0.74 : -0.74;
+      f = -p.wheel - 0.5;
     }
     if (g.moving && r > 7) f = -p.trail - 2.4 - (r - 8) * 0.5;
   }

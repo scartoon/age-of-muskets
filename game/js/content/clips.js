@@ -2,6 +2,7 @@
 // which one a man is doing (sim.clip[i]) and how far through it he is (sim.ct[i], seconds).
 // Each entry: name, seconds, loops. Add new ones at the end of a list, and a pose of the same name in poses.js.
 
+import { ALIVE_CLIPS, ALIVE_RIDES } from '../alive/clips.js';
 import { GUN_CLIPS } from '../cannon/clips.js';
 import { FOOT_CLIPS, HORSE_CLIPS } from '../impact/clips.js';
 import { PIKE_CLIPS } from '../draw/pike-poses.js';
@@ -20,13 +21,13 @@ const foot = [
   ...FOOT_CLIPS, ...GUN_CLIPS,
   ['reloadMatchB', 40, 0], ['reloadFlintB', 34, 0], // with charges from a bandolier
   ['drawBayonet', 5, 0], ['await', 11, 1], ['stoopFire', .8, 0],
-  ...PEOPLE_CLIPS, ...PIKE_CLIPS,
+  ...PEOPLE_CLIPS, ...PIKE_CLIPS, ...ALIVE_CLIPS,
 ];
 // prettier-ignore
 const horse = [
   ['hStand', 4, 1], ['hWalk', 1.2, 1], ['hTrot', .72, 1], ['hGallop', .5, 1], ['hCharge', .5, 1],
   ['hMelee', 1.5, 1], ['hSlash', 1, 0], ['hDie', 1.6, 0], ['hRear', 1.8, 0], 
-  ...HORSE_CLIPS, ['hSalute', 2.5, 0], ...RIDER_CLIPS, ['hHaunch', 2.6, 0],
+  ...HORSE_CLIPS, ['hSalute', 2.5, 0], ...RIDER_CLIPS, ['hHaunch', 2.6, 0], ...ALIVE_RIDES,
 ];
 
 /** Frames a second at which the movements are drawn beforehand. */

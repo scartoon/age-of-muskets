@@ -219,7 +219,7 @@ export const PIECES = {
     turn: 0.22,
     barrel: 1.45,
     calibre: 0.077,
-    bore: 0.98,
+    bore: 1.03,
     wheel: 0.62,
     trail: 1.95,
   }),

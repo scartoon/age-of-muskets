@@ -4,6 +4,7 @@
 import { C, CLIPS } from '../content/clips.js';
 import { F } from '../content/facts.js';
 import { GUNS } from '../content/weapons.js';
+import * as alive from '../alive/alive.js';
 import { atan2, ceil, cos, floor, hypot, max, min, sin, sqrt, wrap } from '../core/maths.js';
 import { Apart, BODY, ground, touch } from './apart.js';
 import { keepOut, OPEN, part } from './obstacles.js';
@@ -571,7 +572,8 @@ export class Troops {
         pike = s.pike?.[i],
         r = s.rank[i],
         moving = s.v[i] > (foot ? 0.25 : 0.3);
-      if (!foot) this.ride(s, i, dt, melee, moving);
+      if (!foot) (u.does && !moving && alive.act(this, s, i, dt)) || this.ride(s, i, dt, melee, moving);
+      else if (u.does && !moving && alive.act(this, s, i, dt));
       else if (pike) pikes.handle(this, s, i, r, dt);
       else if (broken && moving) this.play(s, i, C.flee, dt, max(0.5, s.v[i] / 2.6), true);
       else if (moving) {

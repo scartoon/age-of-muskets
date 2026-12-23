@@ -23,6 +23,12 @@ export const REST = {
   at: [0, 1, 0.3],
   to: [0, 1, 0],
   tip: [0, -1, 0.3], // which way the thing in his right hand points
+  // his hat: 0 on his head, 1 off it; then its middle, from the palm of his right hand (hatHand 1) or from the ground he stands on (0),
+  // and how it is tilted: forward, to the left, sideways
+  hatOff: 0,
+  hatHand: 0,
+  hatAt: [0, 1.77, 0.02],
+  hatTurn: [0, 0, 0],
   cord: [0, 0], // the free end of his match: in the right hand, in the serpentine. What is left of 1: between the fingers of the left
   // Hands. A hand closed round a thing turns until the thing lies through the fist. gl, gr: 1 the thumb towards the thing's front end, -1
   // towards its back end, 0 the hand hangs from the arm as it is. Left out: see flat(). ol, or: how far the fingers are open, 0 to 1.
@@ -59,7 +65,8 @@ export const HAND = {
   cover: 26,
   cock: 29,
   steel: 30,
-  bones: 31,
+  hat: 31, // js/draw/crowd-shader.js hangs the hat on it, and not on the head
+  bones: 32,
   bind: {
     15: HIP,
     20: BREAST,
@@ -87,6 +94,7 @@ export function flat(k) {
     // a hand on the musket has its thumb towards the muzzle; on a staff, and on the ramrod, as comes easiest. [how much it grips, thumb]
     grip = (g, on, thumb) => (g === null ? [on, on * thumb] : [Math.abs(g), g]),
     tipped = k.tip && !p.pin ? 1 : 0;
+  if (p.hatOff && p.hatHand && !p.pin) Object.assign(p, { pin: 1, tip: p.hatAt }); // his hat, by the brim
   return [
     ...p.root,
     ...p.rot,
@@ -108,6 +116,10 @@ export function flat(k) {
     ...V(...p.to).normalize(),
     ...V(...p.tip).normalize(),
     ...p.cord,
+    p.hatOff,
+    p.hatHand,
+    ...p.hatAt,
+    ...p.hatTurn,
     ...grip(p.gl, L[0], p.staff ? 0 : 1),
     ...grip(p.gr, max(R[0], tipped, p.free), (R[0] && !p.staff) || (tipped && !p.free) ? 1 : 0),
     p.ol ?? (L[0] ? (p.staff ? 0 : 0.3) : 0.4),
@@ -198,7 +210,14 @@ function reach(s, S, T, pole, thing, on, thumb, pin) {
     [k, w, bow] = limb(S, T.clone().sub(hold.clone().applyQuaternion(turn)), 0.29, WRIST, pole);
   }
   const place = q => at(q).applyQuaternion(turn).add(w);
-  return { k, w, turn, place, way: q => at(q).normalize().applyQuaternion(turn), held: place(HOLE).lerp(place(PINCH), pin) };
+  return {
+    k,
+    w,
+    turn,
+    place,
+    way: q => at(q).normalize().applyQuaternion(turn),
+    held: place(HOLE).lerp(place(PINCH), pin),
+  };
 }
 export const E = new THREE.Euler();
 export function solveMan(p) {
@@ -222,6 +241,9 @@ export function solveMan(p) {
     to = g(3),
     tip = g(3),
     cord = g(2),
+    [hatOff, hatHand] = g(2),
+    hatAt = g(3),
+    hatTurn = g(3),
     gripL = g(2),
     gripR = g(2),
     open = g(2),
@@ -307,7 +329,12 @@ export function solveMan(p) {
     B[b] = segment(k, e, fw);
   }
   // the moving parts of the lock
-  const part = ({ at, turn }, k, axis) => B[11].clone().multiply(M().makeRotationAxis(axis, turn(k)).setPosition(...at)),
+  const part = ({ at, turn }, k, axis) =>
+      B[11].clone().multiply(
+        M()
+          .makeRotationAxis(axis, turn(k))
+          .setPosition(...at),
+      ),
     crosswise = V(1, 0, 0);
   B[HAND.serpentine] = part(LOCK.serpentine, lock[0], crosswise);
   B[HAND.cover] = part(LOCK.cover, lock[1], V(0, 1, 0));
@@ -334,6 +361,7 @@ export function solveMan(p) {
   B[HAND.right] = B[HAND.hip] = B[HAND.breast] = frame(tipped, right.held);
   B[HAND.left] = frame(left.way(OUT), L);
   B[HAND.end] = frame(points, other);
+  B[HAND.hat] = hatOff > 0.001 ? hat(B[2], right.held, hatOff, hatHand, hatAt, hatTurn) : B[2];
   // wide apart it hangs in a curve, close together in a narrow loop with a round bottom
   const wide = min(1, (other.distanceTo(L) / MATCH) * 1.6);
   HAND.loop.forEach((b, i) => {
@@ -345,6 +373,21 @@ export function solveMan(p) {
     B[b] = frame(V(0, 0, 1), q);
   });
   return B;
+}
+const CROWN = V(0, 0.2, 0.01), // the middle of the hat, from the joint of the head
+  Q = [0, 1].map(() => new THREE.Quaternion()),
+  P = V(0, 0, 0),
+  ONE = V(1, 1, 1);
+/** Where the hat is: between his head and the place given for it. */
+function hat(head, palm, off, hand, at, turn) {
+  head.decompose(P, Q[0], V(0, 0, 0));
+  Q[1].setFromEuler(E.set(...turn, 'YXZ'));
+  const p = CROWN.clone()
+    .applyMatrix4(head)
+    .lerp(V(...at).addScaledVector(palm, hand), off);
+  return M()
+    .compose(p, off > 0.999 ? Q[1] : Q[0].slerp(Q[1], off), ONE)
+    .multiply(M().makeTranslation(-CROWN.x, -CROWN.y, -CROWN.z));
 }
 /** A thing that points along d with its origin at p. */
 function frame(dir, p) {

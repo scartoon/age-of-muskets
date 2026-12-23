@@ -88,18 +88,56 @@ const locks = {
     [rod([[0.004, 0, 0], [-0.001, 0.02, 0.012], [0, 0.043, 0.012], [0, 0.058, -0.004], [0, 0.05, -0.022]], 0.0035), S.steel, HAND.serpentine], // prettier-ignore
     [box(-0.0066, 0.045, -0.029, 0.0025, 0.017, 0.013, 0.7), S.steel, HAND.serpentine],
     [box(0.0066, 0.045, -0.029, 0.0025, 0.017, 0.013, 0.7), S.steel, HAND.serpentine],
-    [rod([[-0.013, 0.05, -0.026], [0.008, 0.05, -0.026]], 0.002, 1), S.steel, HAND.serpentine], // the screw that pinches the match
-    [new THREE.CylinderGeometry(0.007, 0.007, 0.004, 8).rotateZ(PI / 2).translate(-0.001, 0, 0), S.steel, HAND.serpentine],
+    [
+      rod(
+        [
+          [-0.013, 0.05, -0.026],
+          [0.008, 0.05, -0.026],
+        ],
+        0.002,
+        1,
+      ),
+      S.steel,
+      HAND.serpentine,
+    ], // the screw that pinches the match
+    [
+      new THREE.CylinderGeometry(0.007, 0.007, 0.004, 8).rotateZ(PI / 2).translate(-0.001, 0, 0),
+      S.steel,
+      HAND.serpentine,
+    ],
     [box(0.001, 0, -0.016, 0.018, 0.003, 0.03), S.steel, HAND.cover],
     [new THREE.CylinderGeometry(0.003, 0.003, 0.012, 6).translate(0, 0, 0), S.steel, HAND.cover],
   ],
   flintlock: () => [
     [box(LOCKSIDE, -0.001, 0.006, 0.006, 0.028, 0.14), S.steel, 11],
     ...pan(),
-    [rod([[0.004, 0, 0], [0, 0.014, -0.008], [0, 0.03, -0.009], [0, 0.042, -0.001]], 0.0048), S.steel, HAND.cock],
+    [
+      rod(
+        [
+          [0.004, 0, 0],
+          [0, 0.014, -0.008],
+          [0, 0.03, -0.009],
+          [0, 0.042, -0.001],
+        ],
+        0.0048,
+      ),
+      S.steel,
+      HAND.cock,
+    ],
     [box(0, 0.043, 0.006, 0.014, 0.0045, 0.022), S.steel, HAND.cock], // the jaws, a flint in leather between them
     [box(0, 0.057, 0.005, 0.014, 0.0045, 0.02), S.steel, HAND.cock],
-    [rod([[0, 0.042, -0.001], [0, 0.072, -0.001]], 0.0028, 1), S.steel, HAND.cock],
+    [
+      rod(
+        [
+          [0, 0.042, -0.001],
+          [0, 0.072, -0.001],
+        ],
+        0.0028,
+        1,
+      ),
+      S.steel,
+      HAND.cock,
+    ],
     [box(0, 0.05, 0.008, 0.013, 0.0075, 0.02), S.leather, HAND.cock],
     [new THREE.ConeGeometry(0.0085, 0.018, 4).rotateY(PI / 4).scale(1, 1, 0.45).rotateX(PI / 2).translate(0, 0.05, 0.024), S.linen, HAND.cock], // prettier-ignore
     [box(0.001, -0.001, -0.02, 0.018, 0.004, 0.034), S.steel, HAND.steel], // the steel and the lid of the pan in one piece
@@ -123,7 +161,14 @@ const things = {
   bayonet: () => [
     [new THREE.CylinderGeometry(0.015, 0.009, 0.1, 7).rotateX(PI / 2).translate(0, 0, -0.05), S.wood, HAND.right],
     [new THREE.BoxGeometry(0.06, 0.012, 0.012), S.brass, HAND.right],
-    [new THREE.CylinderGeometry(0.004, 0.02, 0.32, 4).scale(1, 1, 0.3).rotateX(PI / 2).translate(0, 0, 0.16), S.steel, HAND.right], // prettier-ignore. Not S.bayonet: that is hidden until it is fixed
+    [
+      new THREE.CylinderGeometry(0.004, 0.02, 0.32, 4)
+        .scale(1, 1, 0.3)
+        .rotateX(PI / 2)
+        .translate(0, 0, 0.16),
+      S.steel,
+      HAND.right,
+    ], // prettier-ignore. Not S.bayonet: that is hidden until it is fixed
   ],
   hilt: () => [
     [new THREE.CylinderGeometry(0.015, 0.009, 0.1, 7).rotateX(PI).translate(0.13, 0.09, 0.17), S.wood, 0],
@@ -142,11 +187,7 @@ const things = {
         // "un charbon dur et pointu": it burns to a hard, pointed coal (Saint-Remy)
         [new THREE.ConeGeometry(0.0052, 0.015, 6).rotateX(PI / 2).translate(0, 0, 0.036), S.ember, bone],
       ];
-    return [
-      ...way.slice(1).map((b, k) => string(way[k], b, 0.005, S.match, 1)),
-      ...tip(HAND.left),
-      ...tip(HAND.end),
-    ];
+    return [...way.slice(1).map((b, k) => string(way[k], b, 0.005, S.match, 1)), ...tip(HAND.left), ...tip(HAND.end)];
   },
 };
 

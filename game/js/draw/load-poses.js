@@ -45,7 +45,15 @@ export const CAST = {
   fr: PORT.fr,
 };
 // Between the two only the left foot moves, and it is lifted.
-const STEP = { ...CAST, w: [0.12, 0.83, 0.16], d: [0.05, 0.98, 0.25], hr: -0.05, hl: 0.35, fl: [0.21, 0.15, -0.08], hd: [0.2, -0.2] };
+const STEP = {
+  ...CAST,
+  w: [0.12, 0.83, 0.16],
+  d: [0.05, 0.98, 0.25],
+  hr: -0.05,
+  hl: 0.35,
+  fl: [0.21, 0.15, -0.08],
+  hd: [0.2, -0.2],
+};
 // The same with the muzzle close before the breast: a charge hangs on a short cord.
 const NEAR = { ...CAST, w: [0.45, 0.6, 0.1], d: [-0.56, 0.78, 0.28], hl: 0.4 };
 
@@ -76,7 +84,15 @@ const part = ({ at, turn }, k, [, up, along]) => {
   const a = turn(k);
   return [at[2] + up * Math.sin(a) + along * Math.cos(a), at[1] + up * Math.cos(a) - along * Math.sin(a), at[0]];
 };
-const jaws = (p, k = 1) => by(p, ...part(LOCK.serpentine, k, LOCK.jaws.map((v, i) => v - LOCK.serpentine.at[i])));
+const jaws = (p, k = 1) =>
+  by(
+    p,
+    ...part(
+      LOCK.serpentine,
+      k,
+      LOCK.jaws.map((v, i) => v - LOCK.serpentine.at[i]),
+    ),
+  );
 const flintAt = (p, k) => by(p, ...part(LOCK.cock, k, [0, 0.06, -0.004]));
 // The states of the lock: serpentine, pan cover, cock, steel. See flat() in pose.js.
 const FIRED = [1, 1, 0, 1],
