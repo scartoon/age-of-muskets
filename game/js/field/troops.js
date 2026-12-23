@@ -9,7 +9,7 @@ import { FLAGS } from '../draw/flags.js';
 import { Apart, BODY, ground, touch } from './apart.js';
 import { keepOut, OPEN, part } from './obstacles.js';
 import { closed, divisions, extent, half, square, stand } from './shape.js';
-import { arms, handle, tell } from './volleys.js';
+import { arms, handle, tell, slant } from './volleys.js';
 import { firer, flashPan, MUZZLE } from '../draw/shot.js';
 import { Kit } from '../draw/kit.js';
 import { LOOKROW } from '../draw/looks.js';
@@ -410,6 +410,7 @@ export class Troops {
             ? s.h + (seed - 0.5) * 1.2
             : s.h +
               aside +
+              (foot ? slant(s, i, this.t) : 0) +
               (u.fall || u.about
                 ? wrap((u.fall ? atan2(u.fall[0] - u.x, u.fall[1] - u.z) : u.about) - s.h)
                 : s.box && d < 4

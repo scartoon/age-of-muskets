@@ -61,13 +61,13 @@ export function tell(s, t, misfire) {
     // the rank whose turn it is; if it is not loaded, the one that is
     const ready = r => {
       let n = 0;
-      for (let f = 0; f < files; f++) if (grid[r * files + f] >= 0 && guns.work[grid[r * files + f]] < 0) n++;
+      for (let f = from; f < to; f++) if (grid[r * files + f] >= 0 && guns.work[grid[r * files + f]] < 0) n++;
       return n;
     };
     let r = form.ranks - 1 - (guns.next++ % form.ranks);
-    if (ready(r) < files * 0.4) for (let k = 0; k < form.ranks; k++) if (ready(k) > ready(r)) r = k;
+    if (ready(r) < (to - from) * 0.4) for (let k = 0; k < form.ranks; k++) if (ready(k) > ready(r)) r = k;
     guns.next = form.ranks - r;
-    for (let f = 0; f < files; f++) {
+    for (let f = from; f < to; f++) {
       call(grid[r * files + f], 0);
       for (let k = 0; k < r; k++) if (grid[k * files + f] >= 0) guns.low[grid[k * files + f]] = due + 1.1;
     }
@@ -90,6 +90,13 @@ export function tell(s, t, misfire) {
     }
   }
   guns.share = min(1, men / max(1, told * (1 - misfire))); // the battle counts pikes and officers, who are not drawn: its smoke is spread over those who fire
+}
+
+/** How far he turns towards an enemy who is not straight ahead: only while he levels and fires, then he stands in his file again. */
+export function slant({ u, guns }, i, t) {
+  return u.slant && !u.box && u.state === 'firing' && guns.pull[i] > 0 && t > guns.pull[i] - VOLLEY.aim - 0.6
+    ? u.slant
+    : 0;
 }
 
 /** One man of a unit that is firing, or has muskets left to load. play and shoot are those of Troops. Returns false if there is nothing for him to do. */
