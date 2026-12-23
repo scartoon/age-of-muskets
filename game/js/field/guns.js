@@ -24,6 +24,43 @@ export const GUN_SETTINGS = {
   piece: u => PIECES[u.side ? 3 : 8], // French 8-pounders and Dutch 3-pounders: which guns stood at Fleurus is not known
 };
 
+const HEAPS = [
+  ['chest', 0.45],
+  ['bucket', 0.17],
+  ['straw', 0.4],
+  ['pile', 0.3],
+  ['rear', 0.6],
+]; // how much ground the stores cover
+
+/** Barrel, carriage and trail as circles: metres right, metres ahead, radius. */
+function solid(p) {
+  const list = [];
+  for (let f = -p.trail; f < p.barrel * 0.62 - 0.1; f += 0.28) list.push([0, f, 0.17]);
+  return list;
+}
+
+/** Nobody climbs over the gun: he goes round the wheel, or behind the trail to the other side. */
+function round(g, m, P) {
+  const s = sin(g.h),
+    c = cos(g.h),
+    own = (x, z) => [(z - g.z) * s - (x - g.x) * c, (x - g.x) * s + (z - g.z) * c],
+    [a, f] = own(m.x, m.z),
+    [A, F] = own(P.x, P.z),
+    end = -g.piece.trail - 0.65,
+    w = g.piece.wheel + 0.3,
+    go = (right, ahead) => ({ x: g.x - c * right + s * ahead, z: g.z + s * right + c * ahead });
+  if (a * A < 0 && max(f, F) > end + 0.2) {
+    const cross = f + ((F - f) * a) / (a - A); // where the straight way meets the gun
+    if (cross > end && cross < g.piece.barrel * 0.62 + 0.4)
+      return f > end + 0.3 ? go((a < 0 ? -1 : 1) * max(0.6, abs(a)), end) : go((A < 0 ? -1 : 1) * 0.7, end);
+  }
+  if (abs(a) < 1.15 && (f - F) * f > 0 && abs(f) > w - 0.25 && f * F < 0)
+    return go((A < 0 ? -1 : 1) * 1.25, (f < 0 ? -1 : 1) * w); // past the wheel
+  if (abs(A) < 1.15 && abs(f) < w && abs(F) > w - 0.25 && abs(a) < 1.4)
+    return go((A < 0 ? -1 : 1) * 1.25, (F < 0 ? -1 : 1) * w);
+  return P;
+}
+
 export class Guns {
   /** troops: Troops, for its men, smoke, ground and dead. most: guns on the whole field. set: anything in GUN_SETTINGS. */
   constructor(troops, scene, { most = 160, ...set } = {}) {
@@ -72,10 +109,14 @@ export class Guns {
     this.near.clear();
   }
 
-  /** Before the picture, between Men.start() and Men.done(). The same arguments as Troops.frame(). */
-  frame(units, t, dt, eye, seen = () => true) {
+  /**
+   * Before the picture, between Men.start() and Men.done(). First move(), with the arguments of Troops.move() and after it: every gun and
+   * gunner takes his step and is told to 'apart'. When Troops.settle() has cleared them from each other's way, show().
+   */
+  move(units, t, dt, eye, seen = () => true) {
     this.t = t;
     this.eye = eye;
+    this.shown = [];
     for (const m of this.parts.values()) for (const q of Object.values(m)) q.count = 0;
     for (const u of units) {
       if (u.type !== 'gun') continue;
@@ -93,6 +134,22 @@ export class Guns {
         this.near.set(u, (s = this.muster(u)));
       }
       this.serve(s, dt);
+      this.stand(s);
+      this.shown.push(s);
+    }
+  }
+
+  show(dt) {
+    const { apart } = this.troops;
+    for (const s of this.shown) {
+      for (const g of s.guns) this.draw(g);
+      if (s.u.state === 'gone') continue;
+      for (const m of s.men) {
+        const p = [apart.x[m.at], apart.z[m.at]];
+        if (s.near.solid.length && (p[0] !== m.x || p[1] !== m.z)) keepOut(s.near, p, 0.4);
+        [m.x, m.z] = p;
+        this.gunner(s, m, dt);
+      }
     }
     for (const m of this.parts.values()) for (const q of Object.values(m)) q.instanceMatrix.needsUpdate = true;
   }
@@ -193,10 +250,27 @@ export class Guns {
       this.place(s, g, k, dt);
       g.moving = s.moving;
       if (s.moving) g.wheel += s.go;
-      this.draw(g);
     });
     if (u.state === 'gone') return;
-    for (const m of s.men) this.gunner(s, m, dt, left);
+    for (const m of s.men) this.step(s, m, dt, left);
+  }
+
+  /** What the guns, their stores and their crews take up. The circles leave free every place where a gunner has work to do. */
+  stand(s) {
+    const { apart } = this.troops;
+    for (const g of s.guns) {
+      const n = sin(g.h),
+        c = cos(g.h),
+        i = apart.body(g.x, g.z, 0),
+        put = (right, ahead, r) => apart.circle(i, -c * right + n * ahead, n * right + c * ahead, r),
+        w = g.piece.wheel;
+      for (const [right, ahead, r] of (g.piece.solid ??= solid(g.piece))) put(right, ahead, r);
+      for (const k of [-1, 1]) for (let a = -1; a < 2; a++) put(k * 0.76, a * (w - 0.24), 0.13);
+      if (g.moving) continue;
+      for (const [k, r] of HEAPS) put(STORES[k][0], STORES[k][1] + g.back, r);
+    }
+    if (s.u.state === 'gone') return;
+    for (const m of s.men) m.at = apart.man(m.x, m.z, 0.8, m.v > 0.4 ? 1 : 0, s.u.side);
   }
 
   /** Where a gun is in its round. It goes on loading if the enemy leaves, and then waits, loaded. */
@@ -370,7 +444,8 @@ export class Guns {
   }
 
   // ---------- the crews ----------
-  gunner(s, m, dt, fled) {
+  /** One step towards the place where he is wanted. */
+  step(s, m, dt, fled) {
     const { u } = s,
       { g, r } = m,
       P = {};
@@ -383,10 +458,12 @@ export class Guns {
       job = this.job(g, r);
       spot(g, job.place, P);
     }
-    const dx = P.x - m.x,
-      dz = P.z - m.z,
+    const far = hypot(P.x - m.x, P.z - m.z),
+      W = fled || g.moving || far > 12 ? P : round(g, m, P),
+      dx = W.x - m.x,
+      dz = W.z - m.z,
       d = hypot(dx, dz);
-    s.late = max(s.late, min(150, d));
+    s.late = max(s.late, min(150, far));
     if (dt > 0) {
       if (d > (s.near.solid.length ? 150 : 90)) {
         const p = [P.x, P.z];
@@ -397,13 +474,24 @@ export class Guns {
           go = min(d * min(1, dt / 0.3), most * dt);
         if (d > 0.01) {
           const p = [m.x + (dx / d) * go, m.z + (dz / d) * go];
-          if (s.near.solid.length) keepOut(s.near, p, 0.4, d > 0.5 ? [P.x, P.z] : null, [m.x, m.z], go);
+          if (s.near.solid.length) keepOut(s.near, p, 0.4, d > 0.5 ? [W.x, W.z] : null, [m.x, m.z], go);
           m.x = p[0];
           m.z = p[1];
         }
         m.v += (go / dt - m.v) * min(1, dt * 6);
       }
     }
+    m.job = job;
+    m.to = W;
+    m.fled = fled;
+  }
+
+  /** What he does there, and his picture. */
+  gunner(s, m, dt) {
+    const { u } = s,
+      { g, job, fled } = m,
+      P = m.to,
+      d = hypot(P.x - m.x, P.z - m.z);
     const [clip, rate, at, face, tool] = this.task(s, m, P, d, fled, job);
     m.h += wrap(face - m.h) * min(1, dt * 5);
     if (clip !== m.clip)

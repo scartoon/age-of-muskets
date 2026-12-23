@@ -6,6 +6,7 @@ import { F } from '../content/facts.js';
 import { GUNS } from '../content/weapons.js';
 import { atan2, ceil, cos, floor, hypot, max, min, sin, sqrt, wrap } from '../core/maths.js';
 import { FLAGS } from '../draw/flags.js';
+import { Apart, BODY, ground, touch } from './apart.js';
 import { keepOut, OPEN, part } from './obstacles.js';
 import { divisions, extent, stand } from './shape.js';
 import { firer, flashPan, MUZZLE } from '../draw/shot.js';
@@ -25,11 +26,18 @@ const GAITS = [
 const PRESENT = CLIPS.foot[C.present].dur,
   FIRE = CLIPS.foot[C.fire].dur;
 
+/** The movement of a horse at this speed, and how fast to play it. */
+export function gait(v) {
+  const [, clip, drawn] = GAITS.find(g => v < g[0]);
+  return [clip, clip === C.hStand ? 1 : v / drawn];
+}
+
 export const SETTINGS = {
   reach: 460, // metres from the camera within which units are drawn as men
   // the order of battle, as in army-command/js/army.js: metres between files and ranks
-  foot: { ranks: 5, file: 0.95, rank: 1.3 },
-  horse: { ranks: 3, file: 1.25, rank: 3.6 },
+  foot: { ranks: 5, file: 0.95, rank: 1.3, long: 0.6 }, // long: from a man's back to his chest, a horse's tail to its nose
+  horse: { ranks: 3, file: 1.25, rank: 3.6, long: 2.6 },
+  gun: { ranks: 1, rank: 9, long: 18 },
   dead: null, // metres within which the fallen are drawn, if further
   firing: 3, // ranks that fire, one after the other
   cycle: 86, // seconds from a man's shot to his next. Set it to 60 / shots a minute of a man in the firing ranks
@@ -49,6 +57,8 @@ export class Troops {
    */
   constructor(men, smoke, height, set = {}) {
     Object.assign(this, { men, smoke, height, set: { ...SETTINGS, ...set } });
+    this.apart = new Apart(); // nobody inside anybody
+    this.about = []; // single riders and carts near the eye: { x, z }
     this.near = new Map(); // units drawn as men at the moment
     this.strength = new Map(); // men each unit had when last looked at
     this.bodies = { n: 0, at: 0, list: [] };
@@ -61,7 +71,17 @@ export class Troops {
 
   /** Before the picture. t, dt: seconds of battle, dt 0 when paused. seen(u): may the player see it? Call men.start() first. */
   frame(units, t, dt, eye, seen = () => true) {
+    this.move(units, t, dt, eye, seen);
+    this.settle(dt);
+    this.show(eye, dt);
+  }
+
+  /** The first part of frame(): everybody takes his step. Others who are on the field may then add themselves to 'apart'. */
+  move(units, t, dt, eye, seen = () => true) {
     this.t = t;
+    this.units = units;
+    this.apart.begin();
+    this.fresh = false; // has a unit just come into view?
     for (const u of units) {
       if (u.type === 'gun') continue;
       const lost = max(0, floor((this.strength.get(u) ?? u.men) - u.men));
@@ -80,12 +100,97 @@ export class Troops {
       if (s) for (let k = 0; k < lost; k++) this.fall(s);
       else this.near.set(u, (s = this.muster(u)));
       this.glide(s, dt);
-      s.div = divisions(u, s.div);
+      const div = divisions(u, s.div);
+      if (div !== s.div) Object.assign(s, { div, breaks: div > s.div });
       this.look(s);
-      this.drill(s, units, dt);
+      this.walk(s, units, dt);
+    }
+    this.crowd(units, eye);
+  }
+
+  /** The second part: whoever stands in another's way gives way. */
+  settle(dt) {
+    const { apart } = this;
+    this.pressed = apart.solve(this.fresh ? 14 : 7);
+    for (const s of this.near.values()) {
+      const { grid, near } = s,
+        back = s.first >= 0;
+      let k = s.first;
+      for (const i of grid) {
+        if (i < 0) continue;
+        if (back) {
+          const x = apart.x[k],
+            z = apart.z[k++];
+          if (near.solid.length && (x !== s.px[i] || z !== s.pz[i])) {
+            const p = [x, z];
+            keepOut(near, p, s.room);
+            s.px[i] = p[0];
+            s.pz[i] = p[1];
+          } else {
+            s.px[i] = x;
+            s.pz[i] = z;
+          }
+        }
+        if (dt > 0) s.v[i] += (min(9, hypot(s.px[i] - s.ox[i], s.pz[i] - s.oz[i]) / dt) - s.v[i]) * min(1, dt * 6);
+      }
+    }
+  }
+
+  /** The third: each goes on with what he is doing, and is drawn. */
+  show(eye, dt) {
+    for (const s of this.near.values()) {
+      this.act(s, dt);
       this.carry(s);
     }
     this.drawBodies(eye, dt);
+  }
+
+  /** Tells 'apart' of the men who might meet somebody. A unit that keeps its ranks on open ground, with nobody near, is left alone. */
+  crowd(units, eye) {
+    const { apart, set } = this,
+      R = set.reach + 60,
+      all = [];
+    for (const u of units)
+      if (u.state !== 'gone' && u.men > 0 && hypot(u.x - eye.x, u.z - eye.z) - u.w / 2 < R)
+        all.push(ground(u, set[u.type]));
+    const down = [];
+    for (const b of this.bodies.list) if ((b.x - eye.x) ** 2 + (b.z - eye.z) ** 2 < R * R) down.push(b);
+    for (const s of this.near.values()) {
+      const { u, foot, grid } = s,
+        own = all.find(g => g.u === u),
+        loose = u.state === 'broken' ? 20 : 0,
+        by = this.about.some(b => own && hypot(b.x - u.x, b.z - u.z) < own.a + own.b + loose + 6),
+        litter = down.some(b => own && hypot(b.x - u.x, b.z - u.z) < own.a + own.b + 3);
+      s.first = -1;
+      if (!(
+        !foot ||
+        by ||
+        litter ||
+        loose ||
+        s.late > 0.7 ||
+        s.near.solid.length ||
+        !own ||
+        all.some(g => g !== own && touch(own, g, 3 + (g.u.state === 'broken' ? 20 : 0)))
+      ))
+        continue;
+      s.first = apart.n;
+      const heavy = foot ? 1 : u.state === 'charging' ? 0.12 : 0.3,
+        fights = u.state === 'melee' ? 4 : 0;
+      for (const i of grid) {
+        if (i < 0) continue;
+        const gives = heavy * (s.off[i] < 0.35 ? 0.4 : 1),
+          busy = (s.off[i] > 0.6 ? 1 : 0) | fights;
+        if (foot) apart.man(s.px[i], s.pz[i], gives, busy, u.side);
+        else apart.horse(s.px[i], s.pz[i], sin(s.ph[i]), cos(s.ph[i]), gives, busy, u.side);
+      }
+    }
+    if (!apart.n) return;
+    for (const b of down) {
+      const i = apart.body(b.x, b.z, 0, 2),
+        l = b.figure === 'horse' ? 0.7 : 0.4,
+        r = b.figure === 'horse' ? BODY.horse : BODY.low;
+      for (let k = -1; k < 2; k += 2) apart.circle(i, sin(b.h) * l * k, cos(b.h) * l * k, r);
+    }
   }
 
   /** Forget everything: a new battle. */
@@ -119,6 +224,11 @@ export class Troops {
         grid: new Int32Array(files * form.ranks).fill(-1), // who stands in each place, by ranks from the front
         px: new Float32Array(n),
         pz: new Float32Array(n),
+        ox: new Float32Array(n), // where he stood before this step
+        oz: new Float32Array(n),
+        off: new Float32Array(n), // how far he is from his place
+        rank: new Uint8Array(n), // counted from the front of the whole
+        first: -1,
         ph: new Float32Array(n),
         v: new Float32Array(n),
         seed: Float32Array.from({ length: n }, (_, i) => (((i + 1) * 0.618034 + u.seed * 7.13) % 1) * 0.998 + 0.001),
@@ -134,6 +244,7 @@ export class Troops {
     const { flags, colours } = this.set;
     if (flags && foot) s.colours = Array.from({ length: FLAGS[colours(u)].count }, (_, k) => flags.make(colours(u), k));
     this.look(s);
+    this.fresh = true;
     for (let i = 0; i < n; i++) {
       s.grid[i] = i;
       const p = this.place(s, i);
@@ -248,19 +359,14 @@ export class Troops {
   }
 
   // ---------- the men ----------
-  drill(s, units, dt) {
+  walk(s, units, dt) {
     const { u, foot, grid } = s,
-      { cycle, firing } = this.set,
-      steel = foot && this.set.bayonets(u),
-      row = LOOKROW[u.look] ?? 0,
       broken = u.state === 'broken',
       melee = u.state === 'melee',
       on = melee ? this.contact(u, units) : 0,
       // men keep up with the unit, and hurry a little when out of place
       top = max(u.speed * 1.35, foot ? (broken ? 3.4 : melee ? 3 : 1.6) : melee ? 5 : 2.6),
       pull = min(1, dt / 0.45);
-    if (foot && u.state === 'firing') s.fire = s.fire < 0 ? cycle : s.fire + dt;
-    else s.fire = -1;
     s.late = 0;
     for (let q = 0; q < grid.length; q++) {
       const i = grid[q];
@@ -272,23 +378,29 @@ export class Troops {
         dz = z - s.pz[i],
         d = hypot(dx, dz);
       if (d > s.late) s.late = min(150, d);
+      s.off[i] = d;
+      s.rank[i] = SPOT.row;
+      s.ox[i] = s.px[i];
+      s.oz[i] = s.pz[i];
       if (dt > 0) {
         if (d > (s.near.solid.length ? 150 : 60)) {
           keepOut(s.near, to, s.room);
           s.px[i] = to[0]; // the battle has jumped, or runs too fast to follow
           s.pz[i] = to[1];
-          s.v[i] = 0;
+          s.ox[i] = to[0];
+          s.oz[i] = to[1];
         } else {
           const ox = s.px[i],
             oz = s.pz[i],
             most = s.near.solid.length ? (d > 9 ? max(foot ? 2.8 : 6, top * 1.25) : top * 1.25) : top, // the way round is longer
-            go = min(d * pull, most * dt),
-            k = d > 0.01 ? go / d : 0,
-            p = [ox + dx * k, oz + dz * k];
+            slack = broken ? min(1, max(0, (d - 1) / 2)) : 1, // in a crowd nobody insists on his place
+            go = min(d * pull, most * dt) * slack,
+            [ex, ez] = d > 1.5 && !broken && !s.near.solid.length ? this.first(s, dx, dz, d) : [dx, dz],
+            k = d > 0.01 ? go / (hypot(ex, ez) || 1) : 0,
+            p = [ox + ex * k, oz + ez * k];
           if (s.near.solid.length) keepOut(s.near, p, s.room, d > 0.5 ? to : null, [ox, oz], go);
           s.px[i] = p[0];
           s.pz[i] = p[1];
-          s.v[i] += (hypot(p[0] - ox, p[1] - oz) / dt - s.v[i]) * min(1, dt * 6);
         }
         // a man who goes round something looks where he is going
         const aside =
@@ -296,7 +408,32 @@ export class Troops {
           face = broken ? s.h + (seed - 0.5) * 1.2 : s.h + aside;
         s.ph[i] += wrap(face - s.ph[i]) * min(1, dt * 3);
       }
-      const r = SPOT.row, // from the front of the whole unit
+    }
+  }
+
+  /** Divisions that follow one another must not walk through each other: they fall back first, then close in. Into line it is the other way about. */
+  first(s, dx, dz, d) {
+    const n = sin(s.h),
+      c = cos(s.h),
+      on = dx * n + dz * c,
+      aside = dx * c - dz * n,
+      [a, b] = s.breaks ? [on, aside * max(0, 1 - Math.abs(on) / 2)] : [on * max(0, 1 - Math.abs(aside) / 2), aside];
+    return hypot(a, b) > 0.1 ? [n * a + c * b, c * a - n * b] : [dx, dz];
+  }
+
+  act(s, dt) {
+    const { u, foot, grid } = s,
+      { cycle, firing } = this.set,
+      steel = foot && this.set.bayonets(u),
+      row = LOOKROW[u.look] ?? 0,
+      broken = u.state === 'broken',
+      melee = u.state === 'melee';
+    if (foot && u.state === 'firing') s.fire = s.fire < 0 ? cycle : s.fire + dt;
+    else s.fire = -1;
+    for (const i of grid) {
+      if (i < 0) continue;
+      const seed = s.seed[i],
+        r = s.rank[i],
         moving = s.v[i] > (foot ? 0.25 : 0.3);
       if (!foot) this.ride(s, i, dt, melee, moving);
       else if (broken) this.play(s, i, C.flee, dt, max(0.5, s.v[i] / 2.6), true);
@@ -401,8 +538,8 @@ export class Troops {
   ride(s, i, dt, melee, moving) {
     const v = s.v[i];
     if (melee && !moving) return void this.play(s, i, C.hMelee, dt, 0.8 + s.seed[i] * 0.4, true);
-    const [, clip, drawn] = GAITS.find(g => v < g[0]);
-    this.play(s, i, clip, dt, clip === C.hStand ? 1 : v / drawn, true);
+    const [clip, rate] = gait(v);
+    this.play(s, i, clip, dt, rate, true);
   }
 
   /** In the map's battle two units fight hand to hand with some ground still between them. How far must these men go to meet? */

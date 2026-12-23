@@ -2,17 +2,21 @@
 // what he is doing. The game's crowd (crowd.js) and the closer view of the command map (js/field/) both draw with it.
 import * as THREE from 'three';
 import { CLIPS, FPS } from '../content/clips.js';
-import { PI, cos, floor, hypot, min, sqrt } from '../core/maths.js';
+import { PI, cos, floor, hypot, max, min, sqrt } from '../core/maths.js';
 import { bakeClips } from './bake.js';
 import { crowdMaterial } from './crowd-shader.js';
 import { palette } from './looks.js';
-import { horseman, soldier, VARIANTS } from './models.js';
+import { draftHorse, horseman, soldier, VARIANTS } from './models.js';
 
 // The levels of detail, nearest first; 'lod' in quality.js says from what distance each is used. To add a flat far-off soldier,
 // add an entry here, a number to CAPS, and a distance there. An entry makes the mesh for a figure ('figure' in js/arms/) and a variant.
-const LEVELS = [0, 1, 2, 3].map(l => (figure, k) => (figure === 'horse' ? horseman(l, k) : soldier(figure, l, k)));
+const LEVELS = [0, 1, 2, 3].map(
+  l => (figure, k) =>
+    figure === 'draft' ? draftHorse(l) : figure === 'horse' ? horseman(l, k) : soldier(figure, l, k),
+);
 const CAPS = [400, 1500, 6000, 1e9]; // most men drawn at each level
-const FIGURES = ['musket', 'pike', 'horse'];
+const FIGURES = ['musket', 'pike', 'horse', 'draft'], // a draft horse has no rider
+  ridden = f => f === 'horse' || f === 'draft';
 
 /** One kind of man at one level of detail: a mesh drawn many times over. */
 class Layer {
@@ -95,15 +99,18 @@ export class Men {
     }
     this.layers = [];
     this.geo ??= Object.fromEntries(
-      FIGURES.map(t => [t, LEVELS.map(make => Array.from({ length: VARIANTS() }, (_, k) => make(t, k)))]),
+      FIGURES.map(t => [
+        t,
+        LEVELS.map(make => Array.from({ length: t === 'draft' ? 1 : VARIANTS() }, (_, k) => make(t, k))),
+      ]),
     );
     this.kind = {}; // figure, level, variant
     for (const t of FIGURES) {
-      const foot = t !== 'horse',
+      const foot = !ridden(t),
         clips = this.clips[foot ? 'foot' : 'horse'];
       this.kind[t] = this.geo[t].map((variants, l) =>
         variants.map(g => {
-          const c = new Layer(g, clips, this.dress, foot, min(CAPS[l], count(t)), l === 0);
+          const c = new Layer(g, clips, this.dress, foot, min(CAPS[l], max(1, count(t))), l === 0);
           this.scene.add(c.mesh);
           this.layers.push(c);
           return c;
@@ -160,7 +167,7 @@ export class Men {
 
   /** Adds one man, or his tool, to a layer. Give a tool the same numbers as the man who holds it. */
   pose(layer, figure, x, y, z, h, clip, t, pclip, pt, blend, flags, row, seed, dirt, size) {
-    const list = CLIPS[figure === 'horse' ? 'horse' : 'foot'],
+    const list = CLIPS[ridden(figure) ? 'horse' : 'foot'],
       L = list[clip],
       P = list[pclip];
     layer.put(

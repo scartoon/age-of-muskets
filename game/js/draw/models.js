@@ -66,6 +66,12 @@ export function assemble(names, lod) {
   return g;
 }
 export const soldier = (type, lod, k) => assemble([...MEN.kit[type], ...MEN.variants[k]], lod);
+/** A horse in harness, without a rider. */
+export const draftHorse = lod =>
+  assemble(
+    ['hide', 'mane', 'tail', 'hoof', 'girt', 'brst', 'crup', 'brid', 'eye'].map(n => 'h_' + n),
+    lod,
+  );
 // A rider wears the same head, sleeves and hands, hung on the horse's skeleton.
 const RIDE = {
   1: [12, 0, 0.12, 0],

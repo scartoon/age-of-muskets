@@ -25,10 +25,11 @@ export const STAGES = [
 const M = 'muzzle',
   T = 'trail',
   GROUND = 'ground';
-const CHEST = [-1.5, -3.75, GROUND],
+const CHEST = [-1.5, -3.69, GROUND],
+  BY_CHEST = [-2.1, -4.0, GROUND],
   BUCKET = [2.2, 1.2, GROUND],
-  STRAW = [1.75, -3.1, GROUND],
-  PILE = [-2.05, 0.55, GROUND],
+  STRAW = [1.75, -3.04, GROUND],
+  PILE = [-2.05, 0.49, GROUND],
   REAR = [0.4, -14.2, GROUND];
 /** Where the stores by each gun lie; js/cannon/shapes.js draws them there. */
 export const STORES = {
@@ -63,7 +64,7 @@ export const DUTIES = [
   [
     ['clear', 0, [1.7, -.9], watch], ['clear', .5, [1.3, 1.0], lever], ['stop', .2, [.75, -.85], thumb], ['powder', .2, [.75, -.85], thumb],
     ['wad', .55, [.75, -.85], act('gPrick', { face: 'vent' })], ['prime', .15, [.75, -.85], act('gPrime', { tool: 'horn', face: 'vent' })],
-    ['up', 0, [.55, -1.3], wheel], ['lay', 0, [.95, -.55], thumb], ['lay', .85, [1.9, -1.1], watch], ['fire', 0, [1.9, -1.1], act('gEars', { face: 'gun' })],
+    ['up', 0, [.55, -1.3], wheel], ['lay', 0, [.75, -.85], thumb], ['lay', .85, [1.9, -1.1], watch], ['fire', 0, [1.9, -1.1], act('gEars', { face: 'gun' })],
   ],
   // 1 second gunner, left: fetches the powder, fills the ladle, then takes the match and fires
   [
@@ -74,17 +75,17 @@ export const DUTIES = [
   ],
   // 2 right of the muzzle: sponge, ladle, rammer; handspike under the wheel
   [
-    ['clear', 0, [2.0, .2, M], ladle], ['stop', 0, BUCKET, act('gDip', { tool: 'sponge', face: 'stores' })], ['sponge', 0, [.5, .25, M], along('gSponge', 'sponge')],
+    ['clear', 0, [2.2, .75, M], ladle], ['stop', 0, BUCKET, act('gDip', { tool: 'sponge', face: 'stores' })], ['sponge', 0, [.5, .25, M], along('gSponge', 'sponge')],
     ['powder', 0, [.5, .25, M], along('gLadle', 'ladle')], ['ram', 0, [.5, .25, M], along('gRam', 'rammer')], ['ball', 0, [.95, .5, M], rammer],
     ['wad', 0, [.5, .25, M], along('gRam4', 'rammer')], ['prime', 0, [1.25, -1.15], spike], ['up', 0, [1.2, -1.0], act('gHeave', { tool: 'spike', rate: 1.2 })],
-    ['lay', 0, BUCKET, act('gDip', { tool: 'sponge', face: 'stores' })], ['lay', .8, [2.0, .2, M], ladle],
+    ['lay', 0, BUCKET, act('gDip', { tool: 'sponge', face: 'stores' })], ['lay', .8, [2.2, .75, M], ladle],
   ],
   // 3 left of the muzzle: rams with him
   [
-    ['clear', 0, [-2.0, .2, M], rammer], ['stop', 0, [-.95, .4, M], rammer], ['sponge', 0, [-.5, .45, M], along('gSpongeL', '')], ['powder', 0, [-1.35, -.2, M], rammer],
+    ['clear', 0, [-2.2, .75, M], rammer], ['stop', 0, [-.95, .4, M], rammer], ['sponge', 0, [-.5, .45, M], along('gSpongeL', '')], ['powder', 0, [-1.35, -.2, M], rammer],
     ['powder', .94, [-.5, .45, M], act('', { face: 'muzzle' })], ['ram', 0, [-.5, .45, M], along('gRamL', '')], ['ball', 0, [-.95, .95, M], act('gWipe', { face: 'muzzle' })],
     ['wad', 0, [-.5, .45, M], along('gRam4L', '')], ['prime', 0, [-1.25, -1.15], spike], ['up', 0, [-1.2, -1.0], act('gHeave', { tool: 'spike', rate: 1.13 })],
-    ['lay', 0, PILE, stoop], ['lay', .7, [-2.0, .2, M], rammer],
+    ['lay', 0, PILE, stoop], ['lay', .7, [-2.2, .75, M], rammer],
   ],
   // 4 trail, right: levers the trail over as the officer signs, then sets the wedge under the breech
   [
@@ -101,7 +102,7 @@ export const DUTIES = [
   // 6 right wheel: wads of straw, one on the powder, one on the ball
   [
     ['clear', 0, [2.3, -.6], watch], ['clear', .8, STRAW, twist], ['powder', .55, [1.15, .85, M], act('gGive', { tool: 'wad', load: 'wad', face: 'muzzle' })],
-    ['ram', .15, STRAW, stoop], ['ram', .55, STRAW, twist], ['ball', .1, [1.15, .95, M], act('gGive', { tool: 'wad', load: 'wad', face: 'muzzle' })], ['wad', .15, [1.6, .45, M], rest],
+    ['ram', .15, STRAW, stoop], ['ram', .55, STRAW, twist], ['ball', .1, [1.15, .95, M], act('gGive', { tool: 'wad', load: 'wad', face: 'muzzle' })], ['wad', .15, [1.6, .85, M], rest],
     ['wad', .7, [1.25, .1], rest], ['up', 0, [1.25, .1], wheel], ['lay', .1, STRAW, stoop], ['lay', .6, STRAW, twist], ['ready', .3, [2.4, -.9], rest],
   ],
   // 7 left wheel: the balls
@@ -123,8 +124,8 @@ export const DUTIES = [
 // 8 goes to and fro in his own time: a load from the rear, now powder for the chest, now shot for the pile. [seconds, place, task]
 const TRIP = [
   [0, REAR, stoop],
-  [14, CHEST, act('gStoop', { load: 'cask', face: 'stores' })],
-  [31, CHEST, act('gWipe')],
+  [14, BY_CHEST, act('gStoop', { load: 'cask', face: 'stores' })],
+  [31, BY_CHEST, act('gWipe')],
   [36, REAR, stoop],
   [50, [-2.7, 0.9, GROUND], act('gStoop', { load: 'ball', face: 'stores' })],
   [68, [-2.7, 0.9, GROUND], act('gStretch')],
