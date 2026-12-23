@@ -1,6 +1,7 @@
 // The movements of horse and rider. js/sound/fight.js times its blows by hSlash.
 import { sin, cos, min, max, PI } from '../core/maths.js';
 import { impactHorsePoses } from '../impact/clips.js';
+import { riderPoses } from '../regiment/clips.js';
 import { E, M, V, lerp, limb, segment } from './pose.js';
 
 export function solveHorse(c) {
@@ -199,3 +200,4 @@ export const HORSE_POSES = {
     };
   },
 };
+Object.assign(HORSE_POSES, riderPoses(HORSE_POSES));

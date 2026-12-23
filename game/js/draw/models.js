@@ -11,8 +11,10 @@ export async function loadMen(base = 'models/') {
   MEN.data = null;
 }
 export const VARIANTS = () => MEN.variants.length,
-  ORIGINS = foot => (foot ? MEN.origins : MEN.horseOrigins);
-const CHARGES = new Set(['bott', 'cord']); // the bandolier's charges, which men with powder flasks don't have: crowd-shader.js
+  // a rider's head and arms are the foot soldier's: see RIDE
+  ORIGINS = foot => (foot ? MEN.origins : MEN.horseOrigins.map((o, b) => (b > 12 && b < 18 ? MEN.origins[b - 11] : o)));
+const CHARGES = new Set(['bott', 'cord']),
+  SWORD = new Set(['scab', 'hilt']); // the bandolier's charges, which men with powder flasks don't have: crowd-shader.js
 const SKIRTS = new Set(['coat', 'waist', 'fl1', 'fl-1']);
 /** The skirts of the coat hang on the thighs as well as the hips, or a man's leg would come through them at each step. */
 function skirts(p, bone, n) {
@@ -36,7 +38,7 @@ function slim(p, n) {
   }
 }
 // Joins parts into one mesh. 'move' maps a foot soldier's bones to another skeleton: { bone: [new bone, dx, dy, dz] }.
-export function assemble(names, lod) {
+export function assemble(names, lod, some = CHARGES) {
   // each name is a part, or [part, move]
   const L = names
     .map(n => (Array.isArray(n) ? n : [n]))
@@ -47,7 +49,7 @@ export function assemble(names, lod) {
       ni,
       move,
       name,
-      off: CHARGES.has(name) ? 200 : 0,
+      off: some.has(name) ? 200 : 0,
       p: new Float32Array(MEN.bin, p, nv * 3),
       n: new Int8Array(MEN.bin, n, nv * 4),
       b: new Uint8Array(MEN.bin, b, nv * 4),
@@ -76,8 +78,10 @@ export function assemble(names, lod) {
       for (let k = v; k < v + nv; k++) {
         const m = move[B[k * 4]];
         if (!m) continue;
-        B[k * 4] = B[k * 4 + 1] = m[0];
-        B[k * 4 + 2] = 0;
+        const other = move[B[k * 4 + 1]]; // his sleeve hangs on the upper arm as well as the lower
+        B[k * 4] = m[0];
+        B[k * 4 + 1] = other ? other[0] : m[0];
+        if (!other) B[k * 4 + 2] = 0;
         P[k * 3] += m[1];
         P[k * 3 + 1] += m[2];
         P[k * 3 + 2] += m[3];
@@ -93,7 +97,12 @@ export function assemble(names, lod) {
   g.setIndex(new THREE.BufferAttribute(T, 1));
   return g;
 }
-export const soldier = (type, lod, k) => assemble([...MEN.kit[type], ...MEN.variants[k]], lod);
+const RANKER = new Set(['pack', 'pstrap', 'shaft', 'phead']); // what officers and musicians don't carry
+/** type: 'musket', 'pike', or 'person': a man with a sword and nothing else. */
+export const soldier = (type, lod, k) =>
+  MEN.kit[type]
+    ? assemble([...MEN.kit[type], ...MEN.variants[k]], lod)
+    : assemble([...MEN.kit.pike.filter(n => !RANKER.has(n)), ...MEN.variants[k]], lod, SWORD);
 /** A horse in harness, without a rider. */
 export const draftHorse = lod =>
   assemble(

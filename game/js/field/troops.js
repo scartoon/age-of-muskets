@@ -5,7 +5,6 @@ import { C, CLIPS } from '../content/clips.js';
 import { F } from '../content/facts.js';
 import { GUNS } from '../content/weapons.js';
 import { atan2, ceil, cos, floor, hypot, max, min, sin, sqrt, wrap } from '../core/maths.js';
-import { FLAGS } from '../draw/flags.js';
 import { Apart, BODY, ground, touch } from './apart.js';
 import { keepOut, OPEN, part } from './obstacles.js';
 import { closed, divisions, extent, half, square, stand } from './shape.js';
@@ -13,6 +12,7 @@ import { arms, handle, tell, slant } from './volleys.js';
 import { firer, flashPan, MUZZLE } from '../draw/shot.js';
 import { Kit } from '../draw/kit.js';
 import { LOOKROW } from '../draw/looks.js';
+import { People } from '../regiment/people.js';
 
 const { random } = Math; // looks only
 const SPOT = {};
@@ -42,8 +42,9 @@ export const SETTINGS = {
   dead: null, // metres within which the fallen are drawn, if further
   misfire: 0.3, // share of pulls that only flash in the pan, as in battle.js
   bayonets: u => !!u.b?.steel,
-  flags: null, // Flags, if battalions should carry their colours
-  colours: u => (u.side ? 'dutch' : 'navarre'), // which of FLAGS a battalion carries
+  flags: null, // Flags, if units should carry their colours
+  colours: u => (u.type === 'horse' ? (u.side ? 'horseA' : 'horseF') : u.side ? 'dutch' : 'navarre'), // which of FLAGS a unit carries
+  people: true, // officers, sergeants, ensigns, drummers: js/regiment/
   solid: null, // Obstacles: houses and trees, which men go round
   onShot: null, // (x, y, z, unit) for each musket fired, for sound
 };
@@ -58,6 +59,7 @@ export class Troops {
     Object.assign(this, { men, smoke, height, set: { ...SETTINGS, ...set } });
     this.kit = new Kit(men);
     this.apart = new Apart(); // nobody inside anybody
+    this.people = this.set.people ? new People(this) : null;
     this.about = []; // single riders and carts near the eye: { x, z }
     this.near = new Map(); // units drawn as men at the moment
     this.strength = new Map(); // men each unit had when last looked at
@@ -100,11 +102,13 @@ export class Troops {
       if (s) for (let k = 0; k < lost; k++) this.fall(s);
       else this.near.set(u, (s = this.muster(u)));
       this.glide(s, dt);
+      this.loosen(s, dt);
       s.box = s.foot ? closed(u, t) : 0;
       const div = divisions(u, s.div);
       if (div !== s.div) Object.assign(s, { div, breaks: div > s.div });
       this.look(s);
       this.walk(s, units, dt);
+      this.people?.walk(s, units, dt);
     }
     this.crowd(units, eye);
   }
@@ -134,6 +138,7 @@ export class Troops {
         }
         if (dt > 0) s.v[i] += (min(9, hypot(s.px[i] - s.ox[i], s.pz[i] - s.oz[i]) / dt) - s.v[i]) * min(1, dt * 6);
       }
+      this.people?.settle(s, back ? k : -1, dt);
     }
   }
 
@@ -141,7 +146,7 @@ export class Troops {
   show(eye, dt) {
     for (const s of this.near.values()) {
       this.act(s, dt);
-      this.carry(s);
+      this.people?.show(s, dt);
     }
     this.drawBodies(eye, dt);
   }
@@ -168,6 +173,7 @@ export class Troops {
         by ||
         litter ||
         loose ||
+        s.mess > 0.05 ||
         s.late > 0.7 ||
         s.near.solid.length ||
         !own ||
@@ -184,6 +190,7 @@ export class Troops {
         if (foot) apart.man(s.px[i], s.pz[i], gives, busy, u.side);
         else apart.horse(s.px[i], s.pz[i], sin(s.ph[i]), cos(s.ph[i]), gives, busy, u.side);
       }
+      this.people?.crowd(s, heavy, fights);
     }
     if (!apart.n) return;
     for (const b of down) {
@@ -219,6 +226,7 @@ export class Troops {
         from: [u.x, u.z, u.h],
         to: [u.x, u.z, u.h],
         gone: 1,
+        mess: u.state === 'broken' ? 1 : 0, // see loosen()
         took: 1,
         since: 0,
         guns: foot ? arms(n, u.state === 'firing') : null,
@@ -240,10 +248,7 @@ export class Troops {
         bl: new Float32Array(n),
         fired: new Uint8Array(n),
         bay: new Uint8Array(n).fill(this.set.bayonets(u) && u.state !== 'firing' ? 1 : 0), // bayonet in the barrel
-        colours: [],
       };
-    const { flags, colours } = this.set;
-    if (flags && foot) s.colours = Array.from({ length: FLAGS[colours(u)].count }, (_, k) => flags.make(colours(u), k));
     this.look(s);
     this.fresh = true;
     for (let i = 0; i < n; i++) {
@@ -256,6 +261,7 @@ export class Troops {
       s.ph[i] = u.h;
       s.ct[i] = random() * 4;
     }
+    this.people?.muster(s);
     return s;
   }
 
@@ -271,16 +277,7 @@ export class Troops {
 
   leave(s) {
     this.near.delete(s.u);
-    for (const f of s.colours) this.men.scene.remove(f.group);
-  }
-
-  /** The colours stand in the middle of the battalion, behind the first ranks. A broken one has lost sight of them. */
-  carry(s) {
-    s.colours.forEach((f, k) => {
-      f.group.visible = s.u.state !== 'broken';
-      const l = part(s.near, (k - (s.colours.length - 1) / 2) * 2.6, 0);
-      this.set.flags.stand(f, 0, s.x - cos(s.h) * l, s.z + sin(s.h) * l, s.h, 0);
-    });
+    this.people?.leave(s);
   }
 
   /** The map's battle moves in steps; between two of them the unit glides. */
@@ -300,14 +297,21 @@ export class Troops {
     s.h = s.from[2] + wrap(s.to[2] - s.from[2]) * s.gone;
   }
 
+  /** How far the ranks have come apart, 0 to 1, where 1 is a broken crowd. It grows and goes in some seconds, so that nobody jumps to a new place. OURS. */
+  loosen(s, dt) {
+    const { u, foot } = s,
+      to = u.state === 'broken' ? 1 : u.state === 'melee' ? (foot ? 0.06 : 0.28) : u.fall ? (foot ? 0.24 : 0.3) : 0;
+    s.mess += (to - s.mess) * min(1, dt / (to > s.mess ? 4 : 12));
+  }
+
   /** Where the man of place q in the grid belongs. on: metres forward of his place. */
   place(s, q, seed = s.seed[s.grid[q]] ?? 0.5, on = 0) {
     const { form, files } = s,
       own = (seed * 917) % 1,
-      loose = s.u.state === 'broken',
+      loose = s.u.state === 'broken' ? 1 : s.mess,
       { right, back } = s.box ? square(q, files, form, s.box, SPOT) : stand(q, files, s.div, form, SPOT),
-      file = right + (seed - 0.5) * (loose ? 14 : 0.22),
-      b = back + (own - 0.5) * (loose ? 34 : 0.24) - on,
+      file = right + (seed - 0.5) * (0.22 + 13.8 * loose),
+      b = back + (own - 0.5) * (0.24 + 33.8 * loose) - on,
       l = s.near.solid.length ? part(s.near, file, -b) : file, // files part before a house and close up behind it
       k = cos(s.h),
       n = sin(s.h);
@@ -317,16 +321,34 @@ export class Troops {
   // ---------- losses ----------
   /** One man of a unit in view falls, most often in front; those behind him in his file step up. */
   fall(s) {
-    const { grid, files, form } = s;
+    const { grid, files, form } = s,
+      hit = s.u.struck, // a cannonball has just gone through here (js/shots.js)
+      file = hit && this.t > hit.t - 1 && this.t < hit.t + 9 ? this.fileAt(s, hit) : -1;
     for (let tries = 0; tries < 20; tries++) {
       const r = min(form.ranks - 1, floor(-Math.log(1 - random()) * 0.9)),
-        q = r * files + floor(random() * files),
+        q =
+          r * files +
+          (file >= 0 && tries < 6 ? min(files - 1, max(0, file + floor(random() * 3) - 1)) : floor(random() * files)),
         i = grid[q];
       if (i < 0) continue;
       this.body(s.u, s.px[i], s.pz[i], s.ph[i], s.seed[i], 0);
+      this.people?.hit(s);
       for (let p = q; p < grid.length; p += files) grid[p] = grid[p + files] ?? -1;
       return;
     }
+  }
+
+  /** The file nearest to a place. */
+  fileAt(s, { x, z }) {
+    let best = -1,
+      d = 12;
+    for (let f = 0; f < s.files; f++) {
+      const i = s.grid[f];
+      if (i < 0) continue;
+      const e = hypot(s.px[i] - x, s.pz[i] - z);
+      if (e < d) [d, best] = [e, f];
+    }
+    return best;
   }
 
   fallUnseen(u) {
@@ -337,7 +359,7 @@ export class Troops {
 
   body(u, x, z, h, seed, t) {
     const horse = u.type === 'horse';
-    this.bodies.list[this.bodies.at++ % BODIES] = {
+    return (this.bodies.list[this.bodies.at++ % BODIES] = {
       figure: horse ? 'horse' : 'musket',
       x,
       z,
@@ -347,7 +369,7 @@ export class Troops {
       row: LOOKROW[u.look] ?? 0,
       seed,
       side: u.side,
-    };
+    });
   }
 
   drawBodies(eye, dt) {
@@ -356,6 +378,7 @@ export class Troops {
       if ((b.x - eye.x) ** 2 + (b.z - eye.z) ** 2 > R) continue;
       b.t += dt;
       this.men.put(b.figure, b.x, b.z, b.h, b.clip, b.t, b.clip, b.t, 0, 2, b.row, b.seed, 0.5, b.side);
+      if (b.thing) this.people.drop(b);
     }
   }
 
@@ -394,7 +417,7 @@ export class Troops {
           const ox = s.px[i],
             oz = s.pz[i],
             most = s.near.solid.length ? (d > 9 ? max(foot ? 2.8 : 6, top * 1.25) : top * 1.25) : top, // the way round is longer
-            slack = broken ? min(1, max(0, (d - 1) / 2)) : 1, // in a crowd nobody insists on his place
+            slack = broken || s.mess > 0.12 ? min(1, max(0, (d - 1) / 2)) : 1, // in a crowd nobody insists on his place
             go = min(d * pull, most * dt) * slack,
             [ex, ez] = d > 1.5 && !broken && !s.box && !s.near.solid.length ? this.first(s, dx, dz, d) : [dx, dz],
             k = d > 0.01 ? go / (hypot(ex, ez) || 1) : 0,
@@ -410,7 +433,12 @@ export class Troops {
             ? s.h + (seed - 0.5) * 1.2
             : s.h +
               aside +
-              (foot ? slant(s, i, this.t) : 0) +
+              // in a fight on horseback everyone turns to his own man
+              (foot
+                ? slant(s, i, this.t)
+                : melee
+                  ? sin(this.t * (0.2 + seed * 0.35) + seed * 40) * min(0.9, s.mess * 4)
+                  : 0) +
               (u.fall || u.about
                 ? wrap((u.fall ? atan2(u.fall[0] - u.x, u.fall[1] - u.z) : u.about) - s.h)
                 : s.box && d < 4

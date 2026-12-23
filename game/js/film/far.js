@@ -150,7 +150,7 @@ export class Far {
           // seen from very far a man would be thinner than a point of the screen, and the line would flicker
           float large=clamp(length(vec3(at.x,groundY(at),at.y)-cameraPosition)*2.2/uView/1.75,1.,2.2); p*=(1.+(seed-.5)*.12)*large;
           ${kind === 'foot' || kind === 'horse' ? `p.y+=abs(sin(uT*(e.w>2.?9.:5.5)+seed*40.))*min(e.w,4.)*${kind === 'horse' ? '.06' : '.03'};` : ''}
-          ${kind === 'flag' ? 'c=1.; s=0.;' : ''}
+          ${kind === 'flag' ? 'c=1.; s=0.; if(b.y<4.&&aPaint>8.5) p.xy=vec2(p.x*.36,3.2-(3.27-p.y)*.36);' : ''} // a standard of horse is small
           p=vec3(c*p.x+s*p.z,p.y,-s*p.x+c*p.z); n=vec3(c*n.x+s*n.z,n.y,-s*n.x+c*n.z); if(shadow){ p.xz-=uSun.xz/max(uSun.y,.25)*max(p.y,0.); p.y=.05*large; }
           int w=int(aPaint+.5); vC=w==0?e.rgb*(.75+.45*own):w==1?f.rgb:w==9?(q<.5?vec3(.82,.79,.7):f.rgb):w==10?vec3(.86,.84,.75):uPaint[w];
           if(w<2) vC=mix(vC,mix(vec3(.11,.27,.68),vec3(.74,.115,.055),g.w)*(.8+.35*own),.8*smoothstep(uSides.x,uSides.y,length(vec3(at.x,groundY(at),at.y)-cameraPosition))*(w==0?1.:.5));
@@ -233,9 +233,7 @@ export class Far {
           form && kind !== 'flag'
             ? u.men
             : kind === 'flag'
-              ? u.type === 'foot'
-                ? FLAGS[u.side ? 'dutch' : 'navarre'].count
-                : 1
+              ? FLAGS[u.type === 'foot' ? (u.side ? 'dutch' : 'navarre') : u.side ? 'horseA' : 'horseF'].count
               : each;
         table[at + 8] = d[0];
         table[at + 9] = d[1];

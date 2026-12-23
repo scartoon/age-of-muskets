@@ -4,6 +4,7 @@
 import { sin, cos, PI } from '../core/maths.js';
 import { gunnerPoses } from '../cannon/clips.js';
 import { impactFootPoses } from '../impact/clips.js';
+import { peoplePoses } from '../regiment/clips.js';
 import { CHARGE, LOADING, PAN, PORT } from './load-poses.js';
 import { REST, flat, track, lerp } from './pose.js';
 
@@ -448,4 +449,4 @@ export const FOOT_POSES = {
     [1, PLEVEL],
   ]),
 };
-Object.assign(FOOT_POSES, gunnerPoses({ track, gait, flat, REST }));
+Object.assign(FOOT_POSES, gunnerPoses({ track, gait, flat, REST }), peoplePoses({ gait, flat, REST }));

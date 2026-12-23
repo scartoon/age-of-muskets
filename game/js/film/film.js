@@ -172,6 +172,7 @@ export class Film {
     this.troops.settle(dt);
     this.troops.show(eye, dt);
     this.guns.show(dt);
+    this.balls?.frame(); // cannonballs in the air and the earth they throw up: the map gives them (balls.js)
     this.between.show();
     men.done();
     this.far.frame(

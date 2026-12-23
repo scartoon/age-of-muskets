@@ -33,6 +33,8 @@ void placeMan(inout vec3 p, inout vec3 n){
   #ifdef FOOT
   if(charges&&(fl&4)!=0) q.xyz=vec3(0.,.9,0.);     // he has powder flasks, no bandolier
   if((plug&&(fl&1)==0)||((fl&2)!=0&&(b==11||b==12))) q.xyz=vec3(0.,.9,0.);
+  #else
+  if((fl&8)!=0&&b==18) q.xyz=vec3(0.,1.2,0.);      // a rider with something else in his right hand
   #endif
   if(slot>99.) slot-=106.;
   float s=1.+(iTint.y-.5)*.12; q.xyz*=s; float bulk=(own(15.1)-.5)*.13; if(b<11||b>11) q.xz*=1.+bulk*.6;
