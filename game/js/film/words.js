@@ -220,6 +220,24 @@ function step(clip, t) {
   return now;
 }
 
+// before and after the battle, all together: js/alive/
+const CRY = ['shouts “Vive le Roy”', 'cheers'];
+const MOMENTS = [
+  [named('prayDown', 'pray', 'pikeDown', 'pikePray'), () => 'He kneels on one knee, his hat off, and prays'],
+  [named('prayUp', 'pikeUp'), () => 'He gets to his feet again after the blessing'],
+  [named('hatUp', 'pikeHatUp'), () => 'He pulls off his hat to cheer'],
+  [named('hatThrow'), side => `He throws his hat in the air and ${CRY[side]}`],
+  [named('hatWave', 'pikeHatWave'), side => `He waves his hat and ${CRY[side]}`],
+  [named('hatOn', 'pikeHatOn'), () => 'He puts his hat back on'],
+  [named('salute'), () => 'He fires his musket into the air. There is no ball in it'],
+  [named('bless'), () => 'He holds up his hand and blesses the regiment'],
+  [named('bare'), () => 'He has taken off his hat for the blessing'],
+  [named('colWave'), side => `He waves the colour high while the regiment ${CRY[side]}`],
+];
+// what he feels then, one sees
+const SHARED = /blessing|and prays|to cheer|and (cheers|shouts)|back on|into the air/;
+const moment = (clip, side) => MOMENTS.find(([clips]) => clips.has(clip))?.[1](side);
+
 function ranks(w, k, { minds, t }) {
   const { s, i, u } = w,
     m = s.mind,
@@ -230,6 +248,10 @@ function ranks(w, k, { minds, t }) {
     if (!minds.runs(s, i)) return 'The others are breaking away around him. He still stands';
     const bare = s.foot && s.bears2;
     return `He runs for his life${bare ? ', and has thrown away his weapon to run faster' : ''}`;
+  }
+  if (u.does) {
+    const does = s.foot ? moment(clip, u.side) : clip === C.hHuzza && `He holds up his sword and ${CRY[u.side]}`;
+    if (does) return does;
   }
   const a = now - m.met[i];
   if (a > 0 && a < 2.2 && m.ducks[i] > 0.12)
@@ -298,6 +320,8 @@ function people(w, k, { people }) {
     beats = s.foot && people.beats().get(u.b ?? u);
   if (u.state === 'broken')
     return p.flag ? 'He tries to bring the colour away safely' : 'He is carried along in the rout';
+  const does = u.does && s.foot && moment(p.clip, u.side);
+  if (does) return does;
   if (p.after) return 'He runs to pick up the fallen colour';
   if (p.task >= 0 && p.push)
     return k === 'sergeant'
@@ -338,9 +362,12 @@ const HOLDS = {
   ladle: 'the powder ladle', sponge: 'the sponge', rammer: 'the rammer', linstock: 'the burning match on its staff', lever: 'a handspike', spike: 'a handspike',
   sack: 'a sack of powder', empty: 'the empty powder sack', fresh: 'a fresh sack of powder', ball: 'a cannonball', shot: 'a cannonball', wad: 'a wad of straw',
 }; // prettier-ignore
-function gunner({ u, p }) {
+function gunner({ u, p }, t) {
   if (p.fled) return u.state === 'broken' ? 'He has left the gun and runs' : 'He keeps away from the gun';
-  if (p.g.moving) return 'They are dragging the gun forward by hand';
+  if (p.g.moving)
+    return u.b?.hauled && t - u.b.hauled < 5
+      ? 'He walks beside the gun while the horses pull it'
+      : 'They are dragging the gun along by hand';
   const has = HOLDS[p.hand?.replace(/T?[RL]$/, '')] ?? HOLDS[p.hand];
   return WORK[p.g.stage] + (has ? `. He has ${has} in his hands` : '');
 }
@@ -411,7 +438,7 @@ export function tell(view, w) {
         : is === 'people'
           ? people(w, k, at)
           : is === 'gunner'
-            ? gunner(w)
+            ? gunner(w, troops.t)
             : is === 'rider'
               ? rider(w, k)
               : is === 'behind'
@@ -427,7 +454,7 @@ export function tell(view, w) {
                         ? 'He was hit in the leg and limps to the rear by himself'
                         : 'He holds his wounded arm and makes for the rear by himself'
                     : fallen(w, k),
-    feels = mood(w, k);
+    feels = SHARED.test(does) ? '' : mood(w, k);
   return {
     title:
       is === 'fallen' && !w.p.stirs

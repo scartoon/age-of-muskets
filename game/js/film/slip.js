@@ -2,6 +2,7 @@
 import { abs, cos, hypot, max, min, round, sin } from '../core/maths.js';
 import { divisions, extent } from '../field/shape.js';
 import { SETTINGS } from '../field/troops.js';
+import { doing } from './doing.js';
 import { follow, manAt, onScreen, place, WHO } from './who.js';
 import { tell } from './words.js';
 
@@ -19,13 +20,6 @@ const SIDES = [
   { name: 'French', ink: 'var(--us, #2f5b94)' },
   { name: 'Allied', ink: 'var(--them, #a8321f)' },
 ];
-const STATES = {
-  steady: 'standing',
-  moving: 'on the march',
-  firing: 'firing',
-  melee: 'fighting hand to hand',
-  broken: 'broken and running',
-};
 
 export class Slip {
   /** view: the Film. */
@@ -34,21 +28,25 @@ export class Slip {
     this.last = this.moved = this.told = 0;
     this.who = this.unit = null;
     const e = (this.el = document.createElement('div')),
-      add = css => {
-        const o = e.appendChild(document.createElement('div'));
+      add = (css, to = e) => {
+        const o = to.appendChild(document.createElement('div'));
         o.style.cssText = css;
         return o;
-      };
+      },
+      head = "font:400 18px/1.15 var(--fell, 'IM Fell DW Pica', Georgia, serif)";
     e.setAttribute('role', 'status');
     e.style.cssText =
       'position:fixed;left:0;top:0;z-index:5;pointer-events:none;visibility:hidden;width:max-content;max-width:min(330px,86vw);padding:6px 12px 8px;' +
       'background:var(--paper, #e9e0c9);color:var(--ink, #241a12);border-left:5px solid;border-radius:2px;' +
       "box-shadow:0 1px 5px #0007;font:500 15px/1.28 var(--gara, 'EB Garamond', Georgia, serif)";
-    this.name = add("font:400 18px/1.15 var(--fell, 'IM Fell DW Pica', Georgia, serif)");
-    this.text = add('');
-    this.about = add('margin-top:4px');
-    this.now = add('margin-top:4px;font-style:italic');
-    this.hint = add('margin-top:5px;font-size:13px;opacity:.72');
+    // the unit, and below it the one man
+    this.troop = ['', '', 'margin-top:4px;font-style:italic', ''].map((css, k) => add(k ? css : head));
+    const man = (this.man = add(''));
+    this.name = add(head, man);
+    this.text = add('', man);
+    this.about = add('margin-top:4px', man);
+    this.now = add('margin-top:4px;font-style:italic', man);
+    this.hint = add('margin-top:5px;font-size:13px;opacity:.72', man);
     // a pen line from the slip to the man, as in the plates of the time
     const svg = (this.pen = document.createElementNS(NS, 'svg'));
     svg.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:4;pointer-events:none;visibility:hidden';
@@ -137,7 +135,17 @@ export class Slip {
       const w = tell(this.view, who);
       if (key !== this.key) this.met = (this.met ?? 0) + 1;
       Object.assign(this, { key, was: who.is, told: now });
-      this.fill(w.title, `${w.of}.`, SIDES[w.side].ink, w.about, w.now);
+      const { u } = who,
+        whole = !!u && u.state !== 'gone' && u.men >= 1;
+      this.unitPart(whole ? u : null);
+      this.man.hidden = false;
+      // a line between the two; if his unit is on the slip, he need not say which it is
+      this.man.style.cssText = whole ? 'margin-top:7px;padding-top:6px;border-top:1px solid #241a1255' : '';
+      set(this.name, w.title);
+      set(this.text, whole ? '' : `${w.of}.`);
+      set(this.about, w.about);
+      set(this.now, w.now);
+      this.el.style.borderColor = this.text.style.color = SIDES[w.side].ink;
       set(this.hint, this.knows || this.met > 6 ? '' : 'Click him, and this stays with him.');
     }
     const { x, z, tall } = place(who),
@@ -162,25 +170,30 @@ export class Slip {
     for (const p of this.lines) p.setAttribute('d', d);
   }
 
-  fill(name, text, ink, about = '', now = '') {
-    set(this.name, name);
-    set(this.text, text);
-    set(this.about, about);
-    set(this.now, now);
-    if (!about) set(this.hint, '');
-    this.el.style.borderColor = this.text.style.color = ink;
+  /** The slip about a whole unit. */
+  write(u) {
+    this.man.hidden = true;
+    this.unitPart(u);
   }
 
-  write(u) {
+  /** Who they are, how many are left, what they are doing and why. */
+  unitPart(u) {
+    const [name, text, now, why] = this.troop;
+    if (!u) return this.troop.forEach(e => set(e, ''));
     const side = SIDES[u.side],
-      // many have no name that we know: 'Squadron, squadron 10'
-      name = u.name.replace(/^(?:Squadron|Battalion|Guns), (.)/, (_, first) => first.toUpperCase()),
-      // what the map's battle says it is about, for the player's own side; what the enemy means to do he has to guess
-      doing = (!u.side && u.why) || (STATES[u.state] ?? u.state),
-      text = `${side.name}. ${round(u.men)} ${u.type === 'gun' ? 'gunners' : u.type === 'horse' ? 'riders' : 'men'}${
-        u.men < u.men0 - 0.5 ? ` left of ${u.men0}` : ''
-      }, ${doing}.`;
-    this.fill(name, text, side.ink);
+      does = doing(u, this.view.B.t, this.view.B);
+    // many have no name that we know: 'Squadron, squadron 10'
+    set(
+      name,
+      u.name.replace(/^(?:Squadron|Battalion|Guns), (.)/, (_, first) => first.toUpperCase()),
+    );
+    set(
+      text,
+      `${side.name}. ${round(u.men)} ${{ gun: 'gunners', horse: 'riders', foot: 'men' }[u.type]}${u.men < u.men0 - 0.5 ? ` left of ${u.men0}` : ''}.`,
+    );
+    set(now, does.what);
+    set(why, does.why);
+    this.el.style.borderColor = text.style.color = side.ink;
   }
 
   /** Where on the screen the air above the unit's middle is. */
