@@ -13,7 +13,7 @@ const { PI, abs, ceil, cos, exp, floor, hypot, max, min, random, sin, sqrt } = M
 export const SEEN = {
   reach: 1100, // metres from the eye within which earth is seen to fly
   near: 160, // and within which every crumb is
-  dot: 0.0023, // a ball is never drawn smaller than this share of its distance, or nobody could follow it
+  dot: 0.0004, // a ball is never drawn smaller than this share of its distance, or nobody could follow it
   trail: 0.03, // seconds of its way that the eye runs together; as long as from one picture to the next when the clock runs faster
   shade: [0.011, 0.62], // the mark on the ground right under a ball, to show how high it flies: its breadth as a share of its distance, and how dark
   high: 1.35, // how high and wide the earth goes, against what looks right for a ball of four kilograms
