@@ -1,12 +1,12 @@
 // Poses each man on the graphics card. A mesh is drawn once for every man of its kind; the card reads his bones for this moment
 // from a texture of clips (bake.js), and gives him his own build, bearing and shades of dress.
 import * as THREE from 'three';
-import { time } from './light.js';
+import { sides, time } from './light.js';
 import { ORIGINS } from './models.js';
 
 const SKIN_HEAD = `
 attribute vec4 aBone; attribute vec4 aCol; attribute vec4 iPos; attribute vec4 iAnim; attribute vec4 iTint;
-uniform sampler2D uClips; uniform float uT; flat varying vec4 vDress; flat varying vec2 vPlain; varying float vLow; varying vec4 vCol; varying vec3 vBind; uniform vec3 uBind[19];
+uniform sampler2D uClips; uniform float uT; uniform vec2 uSides; flat varying vec4 vDress; flat varying vec2 vPlain; varying float vLow; varying vec4 vCol; varying vec3 vBind; uniform vec3 uBind[19];
 mat4 boneRow(int b, int f){ vec4 a=texelFetch(uClips,ivec2(b*3,f),0),c=texelFetch(uClips,ivec2(b*3+1,f),0),d=texelFetch(uClips,ivec2(b*3+2,f),0); return transpose(mat4(a,c,d,vec4(0.,0.,0.,1.))); }
 mat4 boneAt(int b, float f){ int i=int(f); float t=f-float(i); mat4 m=boneRow(b,i); return t<.02?m:m*(1.-t)+boneRow(b,i+1)*t; }
 mat4 poseOf(int b){ mat4 m=boneAt(b,iAnim.x); return iAnim.z>.01 ? m*(1.-iAnim.z)+boneAt(b,iAnim.y)*iAnim.z : m; }
@@ -36,7 +36,7 @@ void placeMan(inout vec3 p, inout vec3 n){
   float s=1.+(iTint.y-.5)*.12; q.xyz*=s; float bulk=(own(15.1)-.5)*.13; if(b<11||b>11) q.xz*=1.+bulk*.6;
   q.x+=q.y*(fract(iTint.y*61.7)-.5)*.045; q.z+=q.y*(fract(iTint.y*83.3)-.5)*.05; vLow=q.y;
   // main.js works out the same lean and turn, so that the smoke leaves this man's own muzzle
-  float hd=iPos.w+(fract(iTint.y*97.1)-.5)*.16, c=cos(hd), d=sin(hd); float large=max(1.,mod(iTint.w,8.)); vPlain=vec2(smoothstep(1.05,1.7,large),step(8.,iTint.w));  // seen from high up: larger than life, in plain blue or red
+  float hd=iPos.w+(fract(iTint.y*97.1)-.5)*.16, c=cos(hd), d=sin(hd); float large=max(1.,mod(iTint.w,8.)); vPlain=vec2(max(smoothstep(1.05,1.7,large),.85*smoothstep(uSides.x,uSides.y,distance(iPos.xyz,cameraPosition))),step(8.,iTint.w));  // seen from high up: larger than life, in plain blue or red
   p=vec3(c*q.x+d*q.z,q.y,-d*q.x+c*q.z)*large+iPos.xyz; n=vec3(c*k.x+d*k.z,k.y,-d*k.x+c*k.z);
   if(!(dot(n,n)>1e-6)) n=vec3(0.,1.,0.);
   vDress=vec4(iTint.x,slot==19.?8.:slot,iTint.y,iTint.z);
@@ -47,6 +47,7 @@ export function crowdMaterial(mat, clips, dress, foot, depth, near) {
   mat.onBeforeCompile = sh => {
     sh.uniforms.uClips = { value: clips };
     sh.uniforms.uT = time;
+    sh.uniforms.uSides = sides;
     sh.uniforms.uBind = { value: ORIGINS(foot).map(o => new THREE.Vector3(...o)) };
     sh.uniforms.uDress = { value: dress };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + SKIN_HEAD);
