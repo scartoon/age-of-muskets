@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { merge } from '../draw/mesh.js';
 import { HAND } from '../draw/pose.js';
 import { S } from '../draw/looks.js';
+import { ROPE } from './crew.js';
 import { reachOf, STORES } from './duties.js';
 
 const { PI, hypot, atan2 } = Math;
@@ -91,6 +92,28 @@ export function carriage(p) {
   ); // axle, stool bed and quoin
   return merge(parts);
 }
+/** The two drag ropes, taut, from the ends of the axle to the men ahead. */
+export const ropes = p =>
+  merge(
+    [-1, 1].map(k => {
+      const long = 4.6,
+        rise = 0.98 - p.wheel;
+      return [
+        new THREE.CylinderGeometry(0.011, 0.011, hypot(long, rise), 6)
+          .rotateX(atan2(long, rise))
+          .translate(k * ROPE, p.wheel + rise / 2, long / 2),
+        '#8d7a52',
+      ];
+    }),
+  );
+/** The peg that stops the vent. Upright in it, or hanging by its cord: Guns.draw(). */
+export const peg = () =>
+  merge([
+    [new THREE.CylinderGeometry(0.009, 0.004, 0.05, 7).translate(0, 0.005, 0), OAK],
+    [new THREE.SphereGeometry(0.013, 7, 5).translate(0, 0.033, 0), OAK],
+  ]);
+/** The touch-hole, from the trunnions: up, along the barrel. */
+export const vent = p => [p.calibre * 1.4 * 1.02 * 1.02, (p.calibre / 2) * 1.4 - p.barrel * 0.38];
 export function wheel(p) {
   const R = p.wheel,
     parts = [
@@ -288,13 +311,13 @@ export const TOOLS = {
     ]),
   ],
   // straight down from the mouth of the sack while he tips it
-  grains: () => [[new THREE.CylinderGeometry(0.02, 0.01, 0.13, 6).rotateX(PI / 2).translate(0, 0, 0.065).rotateX(0.72).translate(0, 0, 0.17), S.powder, HELD]], // prettier-ignore
+  grains: () => [[new THREE.CylinderGeometry(0.014, 0.02, 0.25, 6).rotateX(PI / 2).translate(0, 0, 0.125).rotateX(0.72).translate(0, 0, 0.17), S.powder, HELD]], // prettier-ignore
   // on his belt until he takes it in his right hand
   horn: () => [spout(horn, S.leather, HAND.right), [new THREE.CylinderGeometry(0.004, 0.006, 0.05, 5).rotateX(PI / 2).translate(0, 0, 0.13), S.brass, HAND.right]], // prettier-ignore
   hornWorn: () => [worn(spout(horn, S.leather, 0))],
   pricker: () => [
-    [new THREE.CylinderGeometry(0.003, 0.003, 0.2, 5).rotateX(PI / 2).translate(0, 0.01, 0.1), S.steel, HAND.right],
-    [new THREE.TorusGeometry(0.014, 0.003, 5, 8).translate(0, 0.01, -0.01), S.steel, HAND.right],
+    [new THREE.CylinderGeometry(0.003, 0.003, 0.2, 5).rotateX(PI / 2).translate(0, 0, 0.09), S.steel, HAND.right],
+    [new THREE.TorusGeometry(0.014, 0.003, 5, 8).translate(0, 0, -0.022), S.steel, HAND.right],
   ],
 };
 const horn = [

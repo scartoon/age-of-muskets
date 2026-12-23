@@ -3,7 +3,7 @@
 // Known from him: the first gunner checks the wheel with a lever after the recoil, stops the vent, pricks and primes; the second
 // brings the powder in a leather sack, pours it into the ladle that the first one holds ready, and gives fire; eight blows on the powder,
 // four on the ball; the first pair then take handspikes; the left man of the third pair keeps the match lit and covered, the right
-// one has the wedges. Ours, for want of a source: how long each task takes, where each man walks and where each tool lies, the man
+// one has the wedges. Ours, for want of a source: that the vent is stopped with a peg, how long each task takes, where each man walks and where each tool lies, the man
 // who brings up powder and shot from the rear, and all rest.
 // Nobody has a tool in his hands that he did not take up, and he lays it down before he takes another: see ITEMS, and Guns.step().
 /** Stages of a round in their order. The stage 'stop' and 'sponge' are left out except every tenth round. */
@@ -95,7 +95,7 @@ const rest = act(''), // see restless()
   aside = act('', { face: 'gun' }),
   watch = act('gLook'),
   thumb = act('gVent', { face: 'vent' }),
-  wheel = act('gPush', { rate: 0.7 }),
+  wheel = side => act('gWheel' + side, { rate: 0.7 }),
   has = (tool, face = 'enemy') => act('', { tool, face }),
   heave = (tool, rate, face = 'enemy') => act('gHeave', { tool, rate, face }),
   along = (clip, tool, from = 0, to = 1) => act(clip, { tool, face: 'across', by: [from, to] }),
@@ -128,7 +128,7 @@ export const DUTIES = [
   ],
   // 3 left of the muzzle: the rammer is his
   [
-    ['clear', 0, [-2.0, .1], watch], ['sponge', 0, [-.42, .45, M], along('gSpongeL')], ['powder', .4, [-1.2, .1, M], has('rammer', 'muzzle')],
+    ['clear', 0, [-2.0, .1], watch], ['sponge', 0, [-.42, .45, M], along('gSpongeL')], ['powder', 0, [-1.4, .1, M], rest], ['powder', .4, [-1.2, .1, M], has('rammer', 'muzzle')],
     ['ram', 0, [-.42, .25, M], along('gRamL', 'rammer')], ['ball', 0, [-1.1, .8, M], has('rammer', 'muzzle')],
     ['wad', .1, [-.42, .25, M], along('gRam4L', 'rammer', .1)], ['prime', 0, [-1.0, -1.75], has('spikeL')], ['up', 0, [-1.0, -1.75], heave('spikeL', 1.13)],
     ['lay', 0, [-1.2, -.2, V], act('gLift', { tool: 'spikeL', face: 'breech', rate: 1.1 })], ['ready', 0, [-2.0, .1], rest],
@@ -145,17 +145,17 @@ export const DUTIES = [
     ['ball', .3, [-2.6, -3.0], act('gBlow', { tool: 'linstock' })], ['wad', .3, [-1.35, .35, T], has('spikeTL', 'trail')], ['up', 0, [-.38, -1.2, T], heave('spikeTL', 1.17)],
     ['lay', 0, [-1.35, .35, T], heave('spikeTL', 1.35, 'trail')], ['lay', .55, [-2.4, -.3, T], rest],
   ],
-  // 6 right wheel: wads of straw, one on the powder, one on the ball
+  // 6 right wheel: stops the vent with its peg while the first gunner is at the wheel; wads of straw, one on the powder, one on the ball
   [
-    ['clear', 0, [2.3, -.6], watch], ['powder', .1, [1.1, .95, M], act('', { tool: 'wad', face: 'muzzle' })], ['powder', .93, [.42, .2, M], wad],
+    ['clear', 0, [2.3, -.6], watch], ['clear', .3, [.5, -.18, V], thumb], ['powder', .27, [1.1, .95, M], act('', { tool: 'wad', face: 'muzzle' })], ['powder', .93, [.42, .2, M], wad],
     ['ram', .15, [1.6, .95, M], act('', { tool: 'wad', face: 'muzzle' })], ['ball', .72, [.42, .2, M], wad], ['wad', .3, [1.6, .4], rest],
-    ['up', 0, [1.25, .1], wheel], ['lay', .1, [2.4, -.9], act('gStretch')], ['ready', .3, [2.4, -.9], rest],
+    ['up', 0, [1.13, -.4], wheel('R')], ['lay', .1, [2.4, -.9], act('gStretch')], ['ready', .3, [2.4, -.9], rest],
   ],
   // 7 left wheel: the balls
   [
     ['clear', 0, [-2.3, -.3], watch], ['stop', 0, [-1.9, .1], rest], ['ram', .35, [-1.3, .75, M], act('', { tool: 'ball', face: 'muzzle' })],
     ['ball', 0, [-.42, .12, M], act('gServe', { tool: 'ball', face: 'across', by: [.08, .66], gone: .74 })], ['wad', 0, [-1.6, .1], act('gWipe')],
-    ['up', 0, [-1.25, .1], wheel], ['lay', .1, [-2.4, -.3], act('gStretch')], ['ready', .2, [-2.4, -.5], watch],
+    ['up', 0, [-1.13, -.4], wheel('L')], ['lay', .1, [-2.4, -.3], act('gStretch')], ['ready', .2, [-2.4, -.5], watch],
   ],
   // 8 for every round a ball and a sack of powder from the rear, and the empty sack back
   [

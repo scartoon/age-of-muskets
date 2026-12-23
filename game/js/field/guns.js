@@ -7,11 +7,12 @@ import { post, STEPS } from '../cannon/crew.js';
 import { PIECES } from '../cannon/data.js';
 import { GRIP } from '../cannon/clips.js';
 import { duty, ITEMS, restless, spot, STORES, turned } from '../cannon/duties.js';
-import { barrel, carriage, reserve, stores, TOOLS, wheel } from '../cannon/shapes.js';
+import { barrel, carriage, peg, reserve, ropes, stores, TOOLS, vent, wheel } from '../cannon/shapes.js';
 import { C, CLIPS } from '../content/clips.js';
 import { F } from '../content/facts.js';
 import { PI, abs, atan2, ceil, cos, floor, hypot, max, min, sin, wrap } from '../core/maths.js';
 import { handmade } from '../draw/kit.js';
+import { matchSmoke } from '../draw/match-smoke.js';
 import { LOOKROW } from '../draw/looks.js';
 import { keepOut, OPEN, part } from './obstacles.js';
 
@@ -35,6 +36,8 @@ export const GUN_SETTINGS = {
   piece: u => PIECES[u.side ? 3 : 8], // French 8-pounders and Dutch 3-pounders: which guns stood at Fleurus is not known
 };
 
+// what a man at the touch-hole of a small gun does lower down: see cannon/clips.js
+const SMALL = Object.fromEntries(['gVent', 'gPrick', 'gPrime', 'gFire'].map(k => [C[k], C[k + '3']]));
 const HEAPS = [
   ['chest', 0.25],
   ['bucket', 0.17],
@@ -82,6 +85,12 @@ export class Guns {
     this.material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     this.parts = new Map(); // piece: its meshes, each drawn once a gun
     this.tools = new Map();
+    this.smoke = matchSmoke(
+      troops.men,
+      [{ bone: 11, at: [0.03, 0, 0.725], high: 1, wide: 0.07, thick: 0.75, steps: 16 }],
+      most,
+      160,
+    ); // of the match on the linstock
     for (const p of Object.values(PIECES)) {
       const mesh = (g, n) => {
         const m = new THREE.InstancedMesh(g, this.material, n);
@@ -96,6 +105,8 @@ export class Guns {
         barrel: mesh(barrel(p), most),
         carriage: mesh(carriage(p), most),
         wheel: mesh(wheel(p), most * 2),
+        peg: mesh(peg(p), most),
+        ropes: mesh(ropes(p), most),
         stores: mesh(stores(p), most),
         reserve: mesh(reserve(p), most),
       });
@@ -166,6 +177,7 @@ export class Guns {
     this.look(s);
     for (let k = 0; k < this.set.guns; k++) {
       const g = {
+        u,
         piece,
         back: 0,
         wheel: 0,
@@ -283,7 +295,10 @@ export class Guns {
 
   /** Every tool in its place; and if the crew is seen at work for the first time (busy), each man where he should be, with his. */
   tidy(s, busy) {
-    for (const g of s.guns) g.lies = Object.fromEntries(LYING.map(([k]) => [k, k !== 'empty']));
+    for (const g of s.guns) {
+      g.lies = Object.fromEntries(LYING.map(([k]) => [k, k !== 'empty']));
+      g.stopped = !['prime', 'up', 'lay', 'ready', 'fire', 'clear'].includes(g.stage);
+    }
     for (const m of s.men) {
       m.hand = m.doing = m.spent = null;
       if (!busy) continue;
@@ -493,11 +508,17 @@ export class Guns {
       turn = pitch + (g.wheel % (2 * PI));
     this.put(m.carriage, g.x, y, g.z, g.h, pitch, 0, k);
     this.put(m.barrel, ...at(0, 0, p.bore), g.h, pitch - 0.02, 0, k);
+    const [up, along] = vent(p);
+    if (g.stopped) this.put(m.peg, ...at(along, 0, p.bore + up), g.h, pitch, 0, k);
+    else this.put(m.peg, ...at(along - 0.03, -up - 0.012, p.bore - 0.1), g.h, pitch, 0.2, k); // it hangs from the breech by its cord
     this.put(m.wheel, ...at(0, 0.72, p.wheel), g.h, turn, 0, k);
     this.put(m.wheel, ...at(0, -0.72, p.wheel), g.h, turn, 0, k);
     const X = g.x + s * g.back,
       Z = g.z + c * g.back; // the chest and the balls stay where they are when the gun recoils
-    if (g.moving) return;
+    if (g.moving) {
+      if (this.near.get(g.u)?.men.length) this.put(m.ropes, g.x, y, g.z, g.h, pitch, 0, k);
+      return;
+    }
     this.put(m.stores, X, height(X, Z), Z, g.h, pitch, 0, k);
     const [right, ahead] = STORES.rear,
       rx = X - c * right + s * ahead,
@@ -512,31 +533,18 @@ export class Guns {
       far = hypot(g.x - this.eye.x, g.z - this.eye.z, height(g.x, g.z) - this.eye.y);
     if (far > 200) return;
     const P = {};
-    const one = (item, shape) => {
+    const one = (item, shape, layer = this.tools.get(g.piece)[shape]) => {
       const t = GRIP * CLIPS.foot[C[item.take]].dur;
       spot(g, item.from, P);
       const y = height(P.x, P.z),
         h = turned(g, item.from);
-      men.pose(
-        this.tools.get(g.piece)[shape],
-        'musket',
-        P.x,
-        y,
-        P.z,
-        h,
-        C[item.take],
-        t,
-        C[item.take],
-        t,
-        0,
-        0,
-        0,
-        0,
-        0,
-        size,
-      );
+      men.pose(layer, 'musket', P.x, y, P.z, h, C[item.take], t, C[item.take], t, 0, 0, 0, 0, 0, size);
     };
-    for (const [k, item, shape] of LYING) if (g.lies[k]) one(item, shape);
+    for (const [k, item, shape] of LYING)
+      if (g.lies[k]) {
+        one(item, shape);
+        if (shape === 'linstock') one(item, shape, this.smoke);
+      }
     one(ITEMS.fresh, 'sack'); // there is always one more in the rear
   }
 
@@ -646,7 +654,8 @@ export class Guns {
       { g, job, fled } = m,
       P = m.to,
       d = hypot(P.x - m.x, P.z - m.z);
-    const [clip, rate, at, face, tool, more] = this.task(s, m, P, d, fled, job, dt);
+    let [clip, rate, at, face, tool, more] = this.task(s, m, P, d, fled, job, dt);
+    if (g.piece.barrel < 1.7) clip = SMALL[clip] ?? clip;
     m.h += wrap(face - m.h) * min(1, dt * 5);
     if (clip !== m.clip)
       Object.assign(m, { was: m.clip, wasT: m.t, bl: 1, clip, t: CLIPS.foot[clip].loop && !job ? m.seed * 4 : 0 });
@@ -658,40 +667,24 @@ export class Guns {
     const { men, height, minds } = this.troops,
       foe = u.foe ?? null;
     minds.single(m, dt, { threat: foe, near: foe && u.gap < 300 ? 0.7 : 0.2, shaken: fled ? 1 : 0, work: !!job });
-    men.put('musket', m.x, m.z, m.h, clip, m.t, m.was, m.wasT, m.bl, 6, row, m.seed, 0.6, u.side);
+    men.put('musket', m.x, m.z, m.h, clip, m.t, m.was, m.wasT, m.bl, 14, row, m.seed, 0.6, u.side);
     if (!tool && !more && m.r) return;
     const y = height(m.x, m.z),
       far = hypot(m.x - this.eye.x, m.z - this.eye.z, y - this.eye.y);
     if (far > 200) return; // beyond this nobody can make out a rammer
     const size = men.swell?.(far) ?? 1,
-      show = k =>
-        men.pose(
-          this.tools.get(g.piece)[k],
-          'musket',
-          m.x,
-          y,
-          m.z,
-          m.h,
-          clip,
-          m.t,
-          m.was,
-          m.wasT,
-          m.bl,
-          0,
-          row,
-          m.seed,
-          0,
-          size,
-        );
+      show = (k, layer = this.tools.get(g.piece)[k]) =>
+        men.pose(layer, 'musket', m.x, y, m.z, m.h, clip, m.t, m.was, m.wasT, m.bl, 0, row, m.seed, 0, size);
     if (tool) show(tool);
+    if (tool === 'linstock') show(tool, this.smoke);
     if (more) show(more);
     if (!m.r && more !== 'horn') show('hornWorn');
   }
 
   /** What the drill asks of a man now: { place, act, part }. Whoever is late does not skip his task. */
   job(g, r) {
-    const [, , place, act] = duty(min(r, 9), g.stage, g.part);
-    return { place, act, part: g.part };
+    const [stage, , place, act] = duty(min(r, 9), g.stage, g.part);
+    return { place, act, part: stage === g.stage ? g.part : 1 }; // what belongs to a stage that is over, or was left out, is done
   }
 
   /** How a gunner does it: movement, its speed, how far through it he is if that is set, which way he faces, what he holds. */
@@ -699,9 +692,16 @@ export class Guns {
     const { g, r } = m,
       go = atan2(P.x - m.x, P.z - m.z);
     if (fled) return m.v > 0.4 ? [C.gRun, max(0.5, m.v / 2.6), undefined, go] : [C.gStand, 1, undefined, m.h];
-    if (g.moving) return [r < 8 ? C.gPush : C.gWalk, max(0.35, s.u.speed / 1.1), undefined, g.h];
-    const { act, part } = job,
-      item = m.hand && ITEMS[m.hand],
+    if (g.moving)
+      return [
+        r > 7 ? C.gWalk : r > 5 ? C.gPush : r % 2 ? C.gPullL : C.gPullR,
+        max(0.35, s.u.speed / 1.1),
+        undefined,
+        g.h,
+      ];
+    const { act, part } = job;
+    if (d < 0.3 && act.clip === 'gVent') g.stopped = true;
+    const item = m.hand && ITEMS[m.hand],
       held = item ? (item.shape ?? m.hand) : '';
     if (m.doing) {
       const { t, back, place } = m.doing;
@@ -724,6 +724,7 @@ export class Guns {
       return [C[act.clip], 1, k, to];
     }
     // powder: from the sack into the ladle, and out of the ladle at the bottom of the bore
+    if (act.clip === 'gPrick' && k > 0.3) g.stopped = false; // out with the peg
     if (act.clip === 'gPour' && k > 0.25 && k < 0.8) return [C.gPour, 1, k, to, held, 'grains'];
     const full = (act.clip === 'gFill' && k > 0.35) || (act.clip === 'gLadle' && k < 0.55);
     return [C[act.clip], 1, k, to, full && held ? 'loaded' : held, act.belt && k > 0.15 && k < 0.93 ? act.belt : ''];
@@ -736,7 +737,8 @@ export class Guns {
     if (face === 'across') return g.h + across * (PI / 2);
     let a = [0, 0];
     if (face === 'muzzle') a = [0, L * 0.62];
-    if (face === 'vent' || face === 'breech') a = [0, -L * 0.38];
+    if (face === 'vent') a = [0, vent(g.piece)[1]];
+    if (face === 'breech') a = [0, -L * 0.38];
     if (face === 'trail') a = [0, 0.35 - g.piece.trail];
     if (face === 'wheel') a = [across * 0.72, 0.6];
     if (face === 'spoon') a = [-0.05, 0.42, 'spoon'];

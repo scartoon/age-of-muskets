@@ -1,13 +1,15 @@
 // Writes every frame of every clip into a texture. The graphics card then poses each man, which is what lets the crowd grow.
 import * as THREE from 'three';
 import { FOOT, HORSE } from '../content/clips.js';
-import { solveMan } from './pose.js';
+import { HAND, solveMan } from './pose.js';
 import { FOOT_POSES } from './foot-poses.js';
 import { HORSE_POSES, solveHorse } from './horse-poses.js';
 
-export const TEXW = 66; // 3 texels a bone, up to 22 bones
+export const TEXW = 3 * HAND.bones; // 3 texels a bone
 /** The rows are laid in columns side by side, each this high, because many graphics cards take no texture higher than 8192. A power of two. */
 export const TEXH = 4096;
+/** The first number in the texture's data of a bone at a moment. */
+export const place = (wide, row, bone) => ((row % TEXH) * wide + Math.floor(row / TEXH) * TEXW + bone * 3) * 4;
 
 /** set: 'foot' or 'horse'. */
 export function bakeClips(set) {
@@ -22,8 +24,7 @@ export function bakeClips(set) {
         B = set === 'foot' ? solveMan(FOOT_POSES[c.name](t)) : solveHorse(HORSE_POSES[c.name](t));
       B.forEach((m, b) => {
         const e = m.elements,
-          row = c.at + f,
-          o = ((row % TEXH) * wide + Math.floor(row / TEXH) * TEXW + b * 3) * 4;
+          o = place(wide, c.at + f, b);
         for (let r = 0; r < 3; r++) for (let k = 0; k < 4; k++) data[o + r * 4 + k] = e[k * 4 + r];
       });
     }

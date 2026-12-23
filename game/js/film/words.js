@@ -2,6 +2,7 @@
 // Nobody gets a name that we do not know: of common soldiers at Fleurus no names are on record. Brigades were called after the
 // brigadier who led them. Where the facts come from is in README.md in this folder.
 import { C, CLIPS } from '../content/clips.js';
+import { fusil } from '../draw/kit.js';
 import { LOADING } from '../draw/load-poses.js';
 import { floor } from '../core/maths.js';
 import { VOLLEY } from '../field/volleys.js';
@@ -31,7 +32,7 @@ const ABOUT = {
     ],
   },
   fusil: [
-    'One of the few in his company with a fusil: a flint strikes the spark, so he needs no burning match and loads a little faster.',
+    'One of those in his company with a fusil: a flint strikes the spark, so he needs no burning match and loads a little faster.',
     'His fusil fires with a flint instead of a burning match. In ten years or so the whole army will have them.',
   ],
   pike: [
@@ -144,7 +145,6 @@ const TITLES = {
 const cap = t => t[0].toUpperCase() + t.slice(1);
 const one = (list, seed) => (Array.isArray(list) ? list[floor(((seed * 449) % 1) * list.length)] : list);
 const dragoons = u => /dragon/i.test(u?.name ?? '');
-export const fusilier = seed => (seed * 57) % 1 < 0.12; // as in field/troops.js
 
 /** Which side and which body of troops: 'French. Navarre, first battalion'. */
 export function belongs(u, side = u.side) {
@@ -169,7 +169,7 @@ function kind(w) {
   if (is === 'fallen' && p.kind) return p.kind;
   if (u?.type === 'horse' || p?.figure === 'horse') return dragoons(u) ? 'dragoon' : 'horse';
   if (s?.pike?.[i] || p?.figure === 'pike') return 'pike';
-  return fusilier(seed) ? 'fusil' : 'musket';
+  return fusil(seed, u?.side ?? w.side) ? 'fusil' : 'musket';
 }
 
 function title(w, k) {

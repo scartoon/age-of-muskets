@@ -29,10 +29,25 @@ export const REST = {
   hatHand: 0,
   hatAt: [0, 1.77, 0.02],
   hatTurn: [0, 0, 0],
-  cord: [0, 0], // the free end of his match: in the right hand, in the cock. What is left of 1: between the fingers of the left
+  cord: [0, 0], // the free end of his match: in the right hand, in the serpentine. What is left of 1: between the fingers of the left
+  // Hands. A hand closed round a thing turns until the thing lies through the fist. gl, gr: 1 the thumb towards the thing's front end, -1
+  // towards its back end, 0 the hand hangs from the arm as it is. Left out: see flat(). ol, or: how far the fingers are open, 0 to 1.
+  gl: null,
+  gr: null,
+  ol: null,
+  or: null,
+  pin: 0, // 1: he holds it between thumb and finger, and 'hr' is that place
+  lock: [1, 0, 0.5, 0], // serpentine (0 on the pan, 1 back), pan cover (1 open); of a flintlock the cock (0 down, 1 full), the steel (1 open)
 };
-/** Where the match sits in the cock, from the lock: left, up, along the barrel. */
-export const COCK = [-0.03, 0.082, 0.05];
+/** The moving parts of the two locks, in the musket's own axes: left, up, along the barrel. Each turns about its pivot. Shapes: kit.js. */
+export const LOCK = {
+  // It stands ahead of the pan and falls back on it, towards the firer: Giffart, figs 36, 37 and 40. How far it moves is ours.
+  serpentine: { at: [-0.031, 0.002, 0.082], turn: k => k },
+  jaws: [-0.031, 0.046, 0.052], // where the coal is when it lies on the pan
+  cover: { at: [-0.031, 0.021, 0.042], turn: k => -1.5 * k }, // slides aside about an upright pin
+  cock: { at: [-0.031, 0, -0.028], turn: k => 0.62 - 1.05 * k },
+  steel: { at: [-0.03, 0.022, 0.047], turn: k => 1.15 * k },
+};
 const MATCH = 1.15, // metres of match he carries in the hand: the loop reaches his knee (Giffart, figs 26 to 52)
   HIP = [-0.2, 1.0, 0.03], // where the cords of the powder flasks come from, on a man standing upright
   BREAST = [-0.03, 1.27, 0.17]; // and where a charge hangs from the bandolier
@@ -42,16 +57,44 @@ export const HAND = {
   left: 14,
   hip: 15,
   end: 16,
-  loop: [17, 18, 19],
+  loop: [27, 17, 18, 19, 28],
   breast: 20,
-  hat: 21, // js/draw/crowd-shader.js hangs the hat on it, and not on the head
-  bind: { 15: HIP, 20: BREAST },
+  fist: [21, 22], // left, right: the hand from the wrist, and its four fingers
+  fingers: [23, 24],
+  serpentine: 25,
+  cover: 26,
+  cock: 29,
+  steel: 30,
+  hat: 31, // js/draw/crowd-shader.js hangs the hat on it, and not on the head
+  bones: 32,
+  bind: {
+    15: HIP,
+    20: BREAST,
+    21: [0.185, 0.95, 0],
+    22: [-0.185, 0.95, 0],
+    23: [0.189, 0.865, 0],
+    24: [-0.189, 0.865, 0],
+  },
 };
+// The hand as it is modelled, from the wrist, for the left one; the right one is its mirror image.
+const WRIST = 0.2, // metres below the elbow
+  HOLE = [-0.021, -0.092, 0], // the middle of what a closed fist holds, which lies along z, the thumb in front
+  PINCH = [-0.043, -0.09, 0.038], // where thumb and first finger meet
+  POINT = [-0.45, -0.82, 0.35], // and the way a thing held there points
+  KNUCKLE = [0.004, -0.085, 0],
+  OPEN = 1.05, // radians by which the fingers open
+  BEND = 1; // radians a wrist gives, at most
 export function flat(k) {
   const p = { ...REST, ...k },
     d = V(...p.d).normalize();
   const hand = h =>
     typeof h === 'number' ? [1, h, p.w[0] + d.x * h, p.w[1] + d.y * h, p.w[2] + d.z * h] : [0, 0.2, ...h];
+  const L = hand(p.hl),
+    R = hand(p.hr),
+    // a hand on the musket has its thumb towards the muzzle; on a staff, and on the ramrod, as comes easiest. [how much it grips, thumb]
+    grip = (g, on, thumb) => (g === null ? [on, on * thumb] : [Math.abs(g), g]),
+    tipped = k.tip && !p.pin ? 1 : 0;
+  if (p.hatOff && p.hatHand && !p.pin) Object.assign(p, { pin: 1, tip: p.hatAt }); // his hat, by the brim
   return [
     ...p.root,
     ...p.rot,
@@ -63,8 +106,8 @@ export function flat(k) {
     d.x,
     d.y,
     d.z,
-    ...hand(p.hl),
-    ...hand(p.hr),
+    ...L,
+    ...R,
     ...p.rod,
     p.lie,
     p.elb,
@@ -77,6 +120,12 @@ export function flat(k) {
     p.hatHand,
     ...p.hatAt,
     ...p.hatTurn,
+    ...grip(p.gl, L[0], p.staff ? 0 : 1),
+    ...grip(p.gr, max(R[0], tipped, p.free), (R[0] && !p.staff) || (tipped && !p.free) ? 1 : 0),
+    p.ol ?? (L[0] ? (p.staff ? 0 : 0.3) : 0.4),
+    p.or ?? (R[0] ? (p.staff ? 0 : 0.25) : tipped || p.free || p.pin ? 0 : 0.4),
+    p.pin,
+    ...p.lock,
   ];
 }
 export const mix = (a, b, t) => a.map((v, i) => lerp(v, b[i], t));
@@ -120,7 +169,55 @@ export function limb(a, t, l1, l2, pole) {
   const p = pole.clone().addScaledVector(n, -pole.dot(n)).normalize(),
     k = a.clone().addScaledVector(n, q).addScaledVector(p, h),
     e = a.clone().add(d);
-  return [k, e];
+  return [k, e, p];
+}
+const { acos, atan2 } = Math,
+  clamp = (v, a, b) => max(a, min(b, v)),
+  spin = (axis, a) => new THREE.Quaternion().setFromAxisAngle(axis, a),
+  turnTo = (a, b, most) => {
+    const n = a.clone().cross(b),
+      l = n.length();
+    return l < 1e-5 ? new THREE.Quaternion() : spin(n.divideScalar(l), min(most, acos(clamp(a.dot(b), -1, 1))));
+  };
+/**
+ * An arm that ends in a hand. s: 1 left, -1 right. S: shoulder, T: the place he holds, thing: the way it lies in his fist or, with pin,
+ * points from between his fingers. on, thumb: see grip in flat(). Returns elbow, wrist, how the hand is turned, and places on it.
+ */
+function reach(s, S, T, pole, thing, on, thumb, pin) {
+  const at = q => V(q[0] * s, q[1], q[2]),
+    hold = at(HOLE).lerp(at(PINCH), pin);
+  let [k, w, bow] = limb(S, T, 0.29, 0.27, pole),
+    turn;
+  for (let n = 0; n < 3; n++) {
+    // as it hangs from the arm: the thumb towards the inside of the elbow
+    const y = k.clone().sub(w).normalize(),
+      z = bow.clone().negate();
+    z.addScaledVector(y, -z.dot(y)).normalize();
+    const x = y.clone().cross(z);
+    turn = new THREE.Quaternion().setFromRotationMatrix(M().makeBasis(x, y, z));
+    if (on > 0.001) {
+      // first the forearm rolls, then the wrist bends
+      const easy = z.clone().addScaledVector(x, -s), // half way to palm down
+        dir = thumb + (1 - Math.abs(thumb)) * clamp(thing.dot(easy) * 4, -1, 1),
+        a = thing.clone().multiplyScalar(dir < 0 ? -1 : 1),
+        across = a.clone().addScaledVector(y, -a.dot(y)),
+        roll = atan2(across.dot(x), across.dot(z)) * min(1, across.length() * 3),
+        full = spin(y, roll).multiply(turn);
+      full.premultiply(turnTo(V(0, 0, 1).applyQuaternion(full), a, BEND));
+      turn.slerp(full, on * min(1, Math.abs(dir) * 1.5) * (1 - pin));
+    }
+    if (pin > 0.001) turn.premultiply(turnTo(at(POINT).normalize().applyQuaternion(turn), thing, BEND * pin));
+    [k, w, bow] = limb(S, T.clone().sub(hold.clone().applyQuaternion(turn)), 0.29, WRIST, pole);
+  }
+  const place = q => at(q).applyQuaternion(turn).add(w);
+  return {
+    k,
+    w,
+    turn,
+    place,
+    way: q => at(q).normalize().applyQuaternion(turn),
+    held: place(HOLE).lerp(place(PINCH), pin),
+  };
 }
 export const E = new THREE.Euler();
 export function solveMan(p) {
@@ -146,7 +243,12 @@ export function solveMan(p) {
     cord = g(2),
     [hatOff, hatHand] = g(2),
     hatAt = g(3),
-    hatTurn = g(3);
+    hatTurn = g(3),
+    gripL = g(2),
+    gripR = g(2),
+    open = g(2),
+    pin = g(1)[0],
+    lock = g(4);
   const B = [],
     pel = M()
       .makeRotationFromEuler(E.set(rot[0], rot[1], rot[2], 'YXZ'))
@@ -181,22 +283,35 @@ export function solveMan(p) {
     );
   B[12] = free ? frame(along, end) : M().makeBasis(X, Y, D).setPosition(end);
   const hand = h => V(h[2], h[3], h[4]).lerp(W.clone().addScaledVector(D, h[1]).addScaledVector(Y, -0.02), h[0]);
-  const palm = [],
+  const tipped = V(...tip).normalize(),
+    // what the right hand holds: the musket or a staff, the ramrod, or a thing with a tip
+    inRight = D.clone()
+      .multiplyScalar(hr[0])
+      .addScaledVector(V(...to).normalize(), (1 - hr[0]) * free)
+      .addScaledVector(tipped, (1 - hr[0]) * (1 - free));
+  if (inRight.lengthSq() < 1e-4) inRight.copy(D);
+  inRight.normalize();
+  const hands = [],
     back = V(0, 0, 1).transformDirection(chest),
     side = V(1, 0, 0).transformDirection(chest);
-  for (const [s, h, a, b] of [
-    [1, hl, 3, 4],
-    [-1, hr, 5, 6],
+  for (const [s, h, a, b, thing, [on, thumb], pinch] of [
+    [1, hl, 3, 4, D, gripL, 0],
+    [-1, hr, 5, 6, inRight, gripR, pin],
   ]) {
     const S = V(0.185 * s, 0.37, 0).applyMatrix4(chest),
       pole = V(0, -1, 0)
         .addScaledVector(side, 0.45 * s)
         .addScaledVector(back, -0.35);
     pole.lerp(V(side.x * s, 0.55, side.z * s), elb);
-    const [k, e] = limb(S, hand(h), 0.29, 0.27, pole);
-    B[a] = segment(S, k, back);
-    B[b] = segment(k, e, back);
-    palm.push(e);
+    const i = hands.length,
+      q = reach(s, S, hand(h), pole, thing, on, thumb, pinch);
+    B[a] = segment(S, q.k, back);
+    B[b] = segment(q.k, q.w, back);
+    B[HAND.fist[i]] = M().makeRotationFromQuaternion(q.turn).setPosition(q.w);
+    B[HAND.fingers[i]] = M()
+      .makeRotationFromQuaternion(q.turn.clone().multiply(spin(V(0, 0, 1), s * OPEN * open[i])))
+      .setPosition(q.place(KNUCKLE));
+    hands.push(q);
   }
   const fw = V(0, 0, 1).transformDirection(pel);
   for (const [s, f, a, b] of [
@@ -213,28 +328,48 @@ export function solveMan(p) {
     B[a] = segment(H, k, fw);
     B[b] = segment(k, e, fw);
   }
-  // what he holds, and his match hanging in a loop from the left hand to wherever its other end is
-  const [L, R] = palm,
-    T = V(...tip).normalize(),
-    cock = W.clone().addScaledVector(X, COCK[0]).addScaledVector(Y, COCK[1]).addScaledVector(D, COCK[2]),
-    other = L.clone()
-      .add(V(-0.05, 0, 0.03))
-      .multiplyScalar(1 - cord[0] - cord[1])
-      .addScaledVector(R, cord[0])
-      .addScaledVector(cock, cord[1]),
+  // the moving parts of the lock
+  const part = ({ at, turn }, k, axis) =>
+      B[11].clone().multiply(
+        M()
+          .makeRotationAxis(axis, turn(k))
+          .setPosition(...at),
+      ),
+    crosswise = V(1, 0, 0);
+  B[HAND.serpentine] = part(LOCK.serpentine, lock[0], crosswise);
+  B[HAND.cover] = part(LOCK.cover, lock[1], V(0, 1, 0));
+  B[HAND.cock] = part(LOCK.cock, lock[2], crosswise);
+  B[HAND.steel] = part(LOCK.steel, lock[3], crosswise);
+  // What he holds, and his match hanging in a loop from the left hand to wherever its other end is. In the left hand "un bout entre le
+  // premier et le second doigt, et l'autre entre le troisième et le petit" (fig. 18), the coals on the back of the hand.
+  const [left, right] = hands,
+    OUT = [0.5, -0.45, 0.1],
+    share = 1 - cord[0] - cord[1],
+    L = left.place([0.004, -0.112, 0.021]),
+    jaws = V(...LOCK.jaws.map((v, i) => v - LOCK.serpentine.at[i])).applyMatrix4(B[HAND.serpentine]),
+    other = left
+      .place([0.004, -0.108, -0.02])
+      .multiplyScalar(share)
+      .addScaledVector(right.place(PINCH), cord[0])
+      .addScaledVector(jaws, cord[1]),
+    points = left
+      .way(OUT)
+      .multiplyScalar(share)
+      .addScaledVector(right.way(POINT), cord[0])
+      .addScaledVector(V(0, -0.75, -0.66).transformDirection(B[HAND.serpentine]), cord[1]),
     deep = 0.5 * sqrt(max(0.01, MATCH * MATCH - other.distanceToSquared(L)));
-  B[HAND.right] = B[HAND.hip] = B[HAND.breast] = frame(T, R);
-  B[HAND.left] = frame(V(0, 0, 1), L);
-  B[HAND.end] = frame(V(0, 0, 1), other);
-  B[HAND.hat] = hatOff > 0.001 ? hat(B[2], R, hatOff, hatHand, hatAt, hatTurn) : B[2];
+  B[HAND.right] = B[HAND.hip] = B[HAND.breast] = frame(tipped, right.held);
+  B[HAND.left] = frame(left.way(OUT), L);
+  B[HAND.end] = frame(points, other);
+  B[HAND.hat] = hatOff > 0.001 ? hat(B[2], right.held, hatOff, hatHand, hatAt, hatTurn) : B[2];
   // wide apart it hangs in a curve, close together in a narrow loop with a round bottom
-  const wide = min(1, other.distanceTo(L) / MATCH),
-    spread = 0.03 + 0.22 * wide;
+  const wide = min(1, (other.distanceTo(L) / MATCH) * 1.6);
   HAND.loop.forEach((b, i) => {
-    const t = 0.5 + (i - 1) * spread,
+    const even = (i + 1) / 6,
+      t = lerp([0.06, 0.2, 0.5, 0.8, 0.94][i], even, wide),
       q = L.clone().lerp(other, t);
-    q.y = max(0.03, q.y - deep * (1 - (2 * t - 1) ** 2 - (i === 1 ? 0 : 0.03)));
-    q.x -= (i - 1) * 0.03 * (1 - wide);
+    q.y = max(0.03, q.y - deep * lerp([0.6, 0.94, 1, 0.94, 0.6][i], 1 - (2 * even - 1) ** 2, wide));
+    q.x -= (i - 2) * 0.014 * (1 - wide);
     B[b] = frame(V(0, 0, 1), q);
   });
   return B;
@@ -255,8 +390,9 @@ function hat(head, palm, off, hand, at, turn) {
     .multiply(M().makeTranslation(-CROWN.x, -CROWN.y, -CROWN.z));
 }
 /** A thing that points along d with its origin at p. */
-function frame(d, p) {
-  const up = Math.abs(d.y) > 0.9 ? V(0, 0, 1) : V(0, 1, 0),
+function frame(dir, p) {
+  const d = dir.clone().normalize(),
+    up = Math.abs(d.y) > 0.9 ? V(0, 0, 1) : V(0, 1, 0),
     x = up.cross(d).normalize();
   return M().makeBasis(x, d.clone().cross(x), d).setPosition(p);
 }

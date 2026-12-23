@@ -6,9 +6,9 @@ import { sides, time } from './light.js';
 import { ORIGINS } from './models.js';
 import { HAND } from './pose.js';
 
-const SKIN_HEAD = `
+export const SKIN_HEAD = `
 attribute vec4 aBone; attribute vec4 aCol; attribute vec4 iPos; attribute vec4 iAnim; attribute vec4 iTint; attribute vec4 iMind;
-uniform sampler2D uClips; uniform float uT; uniform vec2 uSides; flat varying vec4 vDress; flat varying vec2 vPlain; varying float vLow; varying vec4 vCol; varying vec3 vBind; uniform vec3 uBind[22];
+uniform sampler2D uClips; uniform float uT; uniform vec2 uSides; flat varying vec4 vDress; flat varying vec2 vPlain; varying float vLow; varying vec4 vCol; varying vec3 vBind; uniform vec3 uBind[${HAND.bones}];
 mat4 boneRow(int b, int f){ int x=b*3+f/${TEXH}*${TEXW}, y=f%${TEXH}; vec4 a=texelFetch(uClips,ivec2(x,y),0),c=texelFetch(uClips,ivec2(x+1,y),0),d=texelFetch(uClips,ivec2(x+2,y),0); return transpose(mat4(a,c,d,vec4(0.,0.,0.,1.))); }
 mat4 boneAt(int b, float f){ int i=int(f); float t=f-float(i); mat4 m=boneRow(b,i); return t<.02?m:m*(1.-t)+boneRow(b,i+1)*t; }
 // On top of any movement: how he stoops and turns to look (bone() in men.js does the same sums). iMind: head to the left, stoop, body to the left, head down
@@ -32,7 +32,7 @@ float own(float k){ return fract(sin(iTint.y*k+k)*43758.5453); }
 void turn(inout vec3 v, float a){ float c=cos(a), s=sin(a); v=vec3(c*v.x+s*v.z,v.y,c*v.z-s*v.x); }
 #ifdef FOOT
 #define HEAD 2
-#define HAT 21
+#define HAT ${HAND.hat}
 #else
 #define HEAD 13
 #define HAT 19
@@ -45,7 +45,7 @@ void placeMan(inout vec3 p, inout vec3 n){
     float look=(own(2.3)-.5)*.5; bool minds=iMind.x!=0.; if(!minds) look+=(own(11.9)-.5)*.9*smoothstep(.55,.95,sin(uT*(.13+.16*own(6.1))+own(1.7)*40.)); else look=look*.4+iMind.x; float down=(own(12.7)-.5)*.16+iMind.w+iMind.y*.35;
     float dc=cos(down),ds=sin(down); p.yz=vec2(dc*p.y-ds*p.z,ds*p.y+dc*p.z); n.yz=vec2(dc*n.y-ds*n.z,ds*n.y+dc*n.z); turn(p,look); turn(n,look);
   }
-  if(part==19&&own(13.3)>.62) p=vec3(0.,.1,0.);    // not everyone still has his knapsack
+  if(part==19&&(own(13.3)>.62||(int(iAnim.w+.5)&8)!=0)) p=vec3(0.,.1,0.);    // not everyone still has his knapsack; gunners lay theirs off to work
  mat4 m=poseOf(hat?HAT:b); vec4 q=m*vec4(p,1.); vec3 k=mat3(m)*n;
   float w2=aBone.z/255.; vCol=aCol; vBind=position+float(b)*.37;
   if(w2>.004){ int c=int(aBone.y+.5); mat4 m2=poseOf(c); vec4 q2=m2*vec4(p+uBind[b]-uBind[c],1.); q=mix(q,q2,w2); k=mix(k,mat3(m2)*n,w2); }
@@ -68,20 +68,24 @@ void placeMan(inout vec3 p, inout vec3 n){
   if(!(dot(n,n)>1e-6)) n=vec3(0.,1.,0.);
   vDress=vec4(iTint.x,slot==19.?8.:slot,iTint.y,iTint.z);
 }`;
+/** What SKIN_HEAD needs to know. */
+export const crowdUniforms = (clips, dress, foot) => ({
+  uClips: { value: clips },
+  uT: time,
+  uSides: sides,
+  uBind: {
+    value: Array.from(
+      { length: HAND.bones },
+      (_, b) => new THREE.Vector3(...((foot && HAND.bind[b]) || ORIGINS(foot)[b] || [0, 0, 0])),
+    ),
+  },
+  uDress: { value: dress },
+});
 /** Makes a material pose the crowd. depth: only for shadows. near: with the weave of the cloth. */
 export function crowdMaterial(mat, clips, dress, foot, depth, near) {
   mat.defines = { ...(mat.defines || {}), ...(foot ? { FOOT: 1 } : {}), ...(near ? { NEAR: 1 } : {}) };
   mat.onBeforeCompile = sh => {
-    sh.uniforms.uClips = { value: clips };
-    sh.uniforms.uT = time;
-    sh.uniforms.uSides = sides;
-    sh.uniforms.uBind = {
-      value: Array.from(
-        { length: 22 },
-        (_, b) => new THREE.Vector3(...((foot && HAND.bind[b]) || ORIGINS(foot)[b] || [0, 0, 0])),
-      ),
-    };
-    sh.uniforms.uDress = { value: dress };
+    Object.assign(sh.uniforms, crowdUniforms(clips, dress, foot));
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + SKIN_HEAD);
     if (depth)
       sh.vertexShader = sh.vertexShader.replace(
@@ -141,7 +145,7 @@ export function crowdMaterial(mat, clips, dress, foot, depth, near) {
         )
         .replace(
           '#include <opaque_fragment>',
-          'if(vPlain.y>1.5){ float edge=1.-abs(dot(normalize(normal),normalize(vViewPosition))); outgoingLight=outgoingLight*1.15+vec3(1.,.8,.42)*(.025+.6*edge*edge*edge*edge); } // the man pointed at\n outgoingLight=clamp(outgoingLight,vec3(0.),vec3(3.)); if(outgoingLight.r!=outgoingLight.r) outgoingLight=vec3(.05); if(int(vDress.y+.5)==21) outgoingLight+=vec3(1.3,.32,.05);\n#include <opaque_fragment>',
+          'if(vPlain.y>1.5){ float edge=1.-abs(dot(normalize(normal),normalize(vViewPosition))); outgoingLight=outgoingLight*1.15+vec3(1.,.8,.42)*(.025+.6*edge*edge*edge*edge); } // the man pointed at\n outgoingLight=clamp(outgoingLight,vec3(0.),vec3(3.)); if(outgoingLight.r!=outgoingLight.r) outgoingLight=vec3(.05); if(int(vDress.y+.5)==21) outgoingLight=outgoingLight*.6+vec3(1.05,.2,.03); // a live coal\n#include <opaque_fragment>',
         );
     }
   };

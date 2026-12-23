@@ -14,7 +14,7 @@ import { closed, divisions, extent, half, square, stand } from './shape.js';
 import { arms, handle, tell, slant } from './volleys.js';
 import * as pikes from './pikes.js';
 import { firer, flashPan, MUZZLE } from '../draw/shot.js';
-import { Harness, Kit } from '../draw/kit.js';
+import { fusil, Harness, Kit } from '../draw/kit.js';
 import { LOOKROW } from '../draw/looks.js';
 import { HURT } from '../minds/hurt.js';
 import { Minds } from '../minds/minds.js';
@@ -32,7 +32,6 @@ const GAITS = [
   [7, C.hGallop, 6.8],
   [1e9, C.hCharge, 7.5],
 ]; // up to this speed, movement, the speed it is drawn for (metres a second)
-const fusil = seed => (seed * 57) % 1 < 0.12; // six fusils to a company of fifty
 
 /** What brought him down, as far as the battle tells: 'ball', 'case', 'stone', 'steel' or 'shot'. */
 const cause = (hit, u) =>
@@ -490,6 +489,8 @@ export class Troops {
             ? [b.clip, b.t, b.was, b.wasT, bl]
             : [b.clip, b.t, b.clip, b.t, 0];
       const q = this.men.put(b.figure, b.x, b.z, h, ...now, b.bears, b.row, b.seed, 0.5, b.side);
+      if (b.figure === 'musket' && !(b.bears & 2))
+        this.kit.lock(q, fusil(b.seed, b.side), b.x, b.z, h, ...now, b.row, b.seed);
       if (b.figure === 'pike') this.arms.worn(q, b.x, b.z, h, ...now, b.row, b.seed);
       if (b.thing) this.people.drop(b);
     }
@@ -613,7 +614,7 @@ export class Troops {
         s.bay[i] = steel ? 1 : 0;
         this.fight(s, i, r, steel, dt);
       } else if (foot && s.bay[i] !== +steel && s.guns.work[i] < 0) this.plug(s, i, steel, dt);
-      else if (foot && handle(this, s, i, r, dt, fusil(seed)));
+      else if (foot && handle(this, s, i, r, dt, fusil(seed, u.side)));
       else this.play(s, i, steel ? C.guard : C.stand, dt, 0.9 + seed * 0.2, true);
       if (s.bl[i] > 0) s.bl[i] = max(0, s.bl[i] - dt * 4.5);
       this.minds.bear(s, i);
@@ -637,7 +638,7 @@ export class Troops {
       else if (foot)
         this.kit.put(
           near,
-          { flint: fusil(seed), charges: u.side, steel: s.bay[i] },
+          { flint: fusil(seed, u.side), charges: u.side, steel: s.bay[i], bare: this.bears(s, i) & 2 },
           s.px[i],
           s.pz[i],
           s.ph[i],
