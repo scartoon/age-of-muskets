@@ -29,3 +29,16 @@ Nobody is given a name we do not know. Of the Allies we do not know which regime
 The rest (what a surgeon, a chaplain or an aide did in general, the boots, the look of a flag) is general knowledge, not looked up for this.
 
 What he feels is ours: it follows from the rules in `minds/`, not from any record of that man.
+
+## The ground wears
+
+`wear.js` keeps, for every square of 5.6 metres, how much has passed over it. `land.js` draws it: corn is trodden flat at once; under many feet, hooves and wheels
+the earth is broken up and really sinks, and within about 80 metres of the eye the mesh itself is uneven. `land.height()` includes the sinking, so men, guns and
+everything else stand on it. The battle never reads it. The map draws strokes from the same numbers (`B.wear`).
+
+| What one sees                                                              | Source                                                                  | Confidence |
+| -------------------------------------------------------------------------- | ----------------------------------------------------------------------- | ---------- |
+| Cannonballs plough furrows and throw up earth; no craters                  | Chandler, p. 183, for the stones and earth; field guns fired solid shot | good       |
+| Horse wears the ground more than foot, ploughland more than meadow or road | ours                                                                    | fair       |
+| It sinks by 2 to 8 cm at most on dry ground, up to 20 when wet (`G.wet`)   | ours                                                                    | guess      |
+| How many must pass before it is broken up                                  | ours                                                                    | guess      |
