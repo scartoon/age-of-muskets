@@ -481,7 +481,8 @@ export class Troops {
             oz = s.pz[i],
             most = s.near.solid.length ? (d > 9 ? max(foot ? 2.8 : 6, top * 1.25) : top * 1.25) : top, // the way round is longer
             slack = s.mess > 0.12 ? min(1, max(0, (d - 1) / 2)) : 1, // in a crowd nobody insists on his place
-            go = min(d * pull, most * dt) * slack,
+            // he takes whole steps, and does not shuffle the last few inches
+            go = (d < 0.05 ? 0 : min(d, max(d * pull, 0.4 * dt), most * dt)) * slack,
             [ex, ez] = d > 1.5 && !s.box && !s.near.solid.length ? this.first(s, dx, dz, d) : [dx, dz],
             k = d > 0.01 ? go / (hypot(ex, ez) || 1) : 0,
             p = [ox + ex * k, oz + ez * k];
@@ -539,7 +540,7 @@ export class Troops {
       else if (broken && moving) this.play(s, i, C.flee, dt, max(0.5, s.v[i] / 2.6), true);
       else if (moving) {
         const run = s.v[i] > 2.1;
-        this.play(s, i, run ? (steel ? C.chargeRun : C.run) : C.walk, dt, run ? s.v[i] / 3 : s.v[i] / 1.35, true);
+        this.play(s, i, run ? (steel ? C.chargeRun : C.run) : C.walk, dt, run ? s.v[i] / 3 : (this.way(s, i) * s.v[i]) / 1.35, true); // prettier-ignore
       } else if (melee) {
         s.bay[i] = steel ? 1 : 0;
         this.fight(s, i, r, steel, dt);
@@ -601,8 +602,13 @@ export class Troops {
     }
     const { dur } = CLIPS[s.foot ? 'foot' : 'horse'][clip];
     s.ct[i] = at ?? s.ct[i] + dt * rate;
-    if (loop) s.ct[i] %= dur;
+    if (loop) s.ct[i] = ((s.ct[i] % dur) + dur) % dur;
     return s.ct[i] >= dur;
+  }
+
+  /** 1 if he walks forward, -1 if he steps back with his face to the front. */
+  way(s, i) {
+    return (s.px[i] - s.ox[i]) * sin(s.ph[i]) + (s.pz[i] - s.oz[i]) * cos(s.ph[i]) < 0 ? -1 : 1;
   }
 
   /** Fixes his bayonet or takes it out. */
