@@ -85,6 +85,8 @@ const breathe =
       ch: [(p.ch || REST.ch)[0] + a * 2 * sin(t * 2 * PI), (p.ch || REST.ch)[1], 0],
       hd: [(p.hd || [0, 0])[0], (p.hd || [0, 0])[1] + 0.22 * sin(t * 2 * PI) * sin(t * PI)],
     });
+// his hat comes off as he goes down, and lies where it rolled: x to his left, z ahead
+const off = (x, z, y = 0.06, turn = [2.9, 0, 0.15]) => ({ hatOff: 1, hatAt: [x, y, z], hatTurn: turn });
 const hitB = {
   ch: [-0.25, 0.3, 0],
   hd: [-0.4, 0],
@@ -227,6 +229,7 @@ export const FOOT_POSES = {
     [
       0.55,
       dead({
+        ...off(0.5, -1.0, 0.4, [1.2, 0.8, 0]),
         root: [-0.12, 0.24, -0.18],
         rot: [-1.1, -0.4, 0.3],
         hl: [0.4, 0.1, -0.5],
@@ -237,6 +240,7 @@ export const FOOT_POSES = {
     [
       1,
       dead({
+        ...off(0.72, -1.25),
         root: [-0.12, 0.14, -0.22],
         rot: [-1.5, -0.4, 0.25],
         hl: [0.4, 0.05, -0.6],
@@ -252,6 +256,7 @@ export const FOOT_POSES = {
     return flat({
       ...REST,
       ...dead({
+        ...off(0.72, -1.25), // where dieBack left it
         root: [0, 0.13, -0.5],
         rot: [-1.55 + 0.05 * k, 0.2 + 0.06 * s, 0.08 * s],
         ch: [0.12 * k, 0, 0],
@@ -366,8 +371,26 @@ export const FOOT_POSES = {
         hr: [-0.12, 0.78, 0.22],
       },
     ],
-    [0.78, dead({ root: [0, 0.15, -0.26], rot: [-1.35, 0.15, 0.05], hl: [0.5, 0.08, -0.6], hr: [-0.1, 0.3, -0.3] })],
-    [1, dead({ root: [0, 0.13, -0.28], rot: [-1.55, 0.2, 0], hl: [0.58, 0.05, -0.7], hr: [-0.12, 0.27, -0.32] })],
+    [
+      0.78,
+      dead({
+        ...off(0.12, -1.2, 0.22, [1.6, 0.4, 0]),
+        root: [0, 0.15, -0.26],
+        rot: [-1.35, 0.15, 0.05],
+        hl: [0.5, 0.08, -0.6],
+        hr: [-0.1, 0.3, -0.3],
+      }),
+    ],
+    [
+      1,
+      dead({
+        ...off(0.3, -1.42),
+        root: [0, 0.13, -0.28],
+        rot: [-1.55, 0.2, 0],
+        hl: [0.58, 0.05, -0.7],
+        hr: [-0.12, 0.27, -0.32],
+      }),
+    ],
   ]),
   dieFront: track([
     [0, RECOVER],
@@ -375,6 +398,7 @@ export const FOOT_POSES = {
     [
       0.75,
       dead({
+        ...off(-0.2, 1.25, 0.3, [2, 0, 0]),
         root: [0, 0.16, 0.35],
         rot: [1.45, -0.3, 0],
         hl: [0.35, 0.06, 1.1],
@@ -385,6 +409,7 @@ export const FOOT_POSES = {
     [
       1,
       dead({
+        ...off(-0.34, 1.6),
         root: [0, 0.13, 0.35],
         rot: [1.52, -0.3, 0],
         hl: [0.35, 0.05, 1.1],
@@ -436,5 +461,5 @@ Object.assign(
   gunnerPoses({ ...STAFF, REST }),
   peoplePoses({ gait, flat, REST }),
   pikePoses({ ...STAFF, REST }),
-  alivePoses({ track, flat, REST }),
+  alivePoses({ track, gait, flat, REST }),
 );

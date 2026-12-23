@@ -151,12 +151,11 @@ export const soldier = (type, lod, k) =>
     : MEN.kit[type]
       ? assemble([...MEN.kit[type].filter(n => n !== 'lock'), ...MEN.variants[k]], lod) // its lock: kit.js
       : assemble([...MEN.kit.pike.filter(n => !RANKER.has(n)), ...MEN.variants[k]], lod, SWORD);
+const HARNESS = ['hide', 'mane', 'tail', 'hoof', 'girt', 'brst', 'crup', 'brid', 'eye'].map(n => 'h_' + n);
 /** A horse in harness, without a rider. */
-export const draftHorse = lod =>
-  assemble(
-    ['hide', 'mane', 'tail', 'hoof', 'girt', 'brst', 'crup', 'brid', 'eye'].map(n => 'h_' + n),
-    lod,
-  );
+export const draftHorse = lod => assemble(HARNESS, lod);
+/** A cavalry horse with an empty saddle. */
+export const looseHorse = lod => assemble([...HARNESS, 'h_hous', 'h_edge', 'h_sadl', 'h_hols'], lod);
 // A rider wears the same head, sleeves and hands, hung on the horse's skeleton.
 const RIDE = {
   1: [12, 0, 0.12, 0],
