@@ -48,6 +48,9 @@ const HEAPS = [
   ['rear', 0.25],
 ]; // how much ground the stores cover
 
+/** Where they stand while the gun is turned far round: four at the trail with handspikes, two at the wheels, the others out of the way. Metres right, metres ahead. */
+const SHIFT = [[0.75, -2.1], [-0.75, -2.1], [0.75, -1.3], [-0.75, -1.3], [1.15, -0.2], [-1.15, -0.2], [3, -1], [-3, -1], [3, -2.4], [-3, -2.4], [3, -3.8], [-3, -3.8]]; // prettier-ignore
+
 /** Barrel, carriage and trail as circles: metres right, metres ahead, radius. */
 function solid(p) {
   const list = [];
@@ -261,9 +264,8 @@ export class Guns {
       } else if (d > 0) keepOut(s.near, p, room);
     } else keepOut(s.near, p, room);
     g.stood = p;
-    g.x = p[0] - sin(s.h) * g.back;
-    g.z = p[1] - cos(s.h) * g.back;
-    g.h = s.h;
+    g.x = p[0] - sin(g.h) * g.back;
+    g.z = p[1] - cos(g.h) * g.back;
   }
 
   serve(s, dt) {
@@ -293,8 +295,9 @@ export class Guns {
     this.look(s);
     s.guns.forEach((g, k) => {
       if (!left) this.load(s, g, dt, u.state === 'firing' && s.men.some(m => m.g === g), this.set.guns - 1 - k);
+      if (!left) this.turn(s, g, this.set.guns - 1 - k, dt);
       this.place(s, g, k, dt);
-      g.moving = s.moving;
+      g.moving = s.moving || g.shifts;
       g.about = s.about ?? 0;
       if (s.moving) g.wheel += g.about > 0.5 ? -s.go : s.go;
       if (!left) this.teams.move(s, g, dt);
@@ -305,13 +308,37 @@ export class Guns {
     for (const m of s.men) this.step(s, m, dt, left);
   }
 
+  /** It points where the battle has it point (js/guns.js, turn()): turned on its wheels, by the trail. If that is far, everything lying about it is cleared away first. */
+  turn(s, g, i, dt) {
+    const to = s.moving ? s.h : (s.u.turned?.[i] ?? s.h),
+      off = wrap(to - g.h),
+      far = abs(wrap(to - (g.base ?? to))),
+      go = s.fresh || dt > 5 ? off : off * min(1, dt / 0.4);
+    g.h += go;
+    g.pivot = (g.pivot ?? 0) + (go * 0.72) / g.piece.wheel;
+    const up = s.moving || !s.u.tilt ? null : s.u.tilt[i];
+    g.tilt = up === null ? null : (g.tilt ?? up) + (up - (g.tilt ?? up)) * min(1, dt / 0.6);
+    if (s.moving || s.fresh || dt > 5 || g.base === undefined) {
+      g.base = g.h;
+      g.shifts = false;
+    } else if (!g.shifts && far > 0.12) {
+      g.shifts = true;
+      this.tidy(s, false, g);
+    } else if (g.shifts && abs(off) < 0.004) {
+      g.shifts = false;
+      g.base = g.h;
+    }
+  }
+
   /** Every tool in its place; and if the crew is seen at work for the first time (busy), each man where he should be, with his. */
-  tidy(s, busy) {
+  tidy(s, busy, only = null) {
     for (const g of s.guns) {
+      if (only && g !== only) continue;
       g.lies = Object.fromEntries(LYING.map(([k]) => [k, k !== 'empty']));
       g.stopped = !['prime', 'up', 'lay', 'ready', 'fire', 'clear'].includes(g.stage);
     }
     for (const m of s.men) {
+      if (only && m.g !== only) continue;
       m.hand = m.doing = m.spent = null;
       if (!busy) continue;
       const { place, act } = this.job(m.g, m.r);
@@ -420,7 +447,7 @@ export class Guns {
       out = p.barrel * 0.62,
       x = g.x + X * out,
       z = g.z + Z * out,
-      y = ground + p.bore,
+      y = ground + p.bore + (g.tilt ? sin(g.tilt) * out : 0),
       area = F.solids * F.extinction * F.airborne * p.charge,
       reach = F.jet * (p.charge / 11.5) ** 0.25;
     // the vent spits straight up a moment before
@@ -521,7 +548,9 @@ export class Guns {
         y + (up - ahead * sin(pitch)) * k,
         g.z + (c * ahead * cos(pitch) - s * left) * k,
       ],
-      turn = pitch + (g.wheel % (2 * PI));
+      turn = pitch + (g.wheel % (2 * PI)),
+      spin = (g.pivot ?? 0) % (2 * PI),
+      raised = g.moving || g.tilt == null ? pitch - 0.02 : max(pitch - 0.24, min(pitch + 0.1, -g.tilt));
     this.put(
       m.carriage,
       g.x - s * p.wheel * sin(tip) * k,
@@ -532,23 +561,26 @@ export class Guns {
       0,
       k,
     ); // it tips about the axle
-    this.put(m.barrel, ...at((p.bore - p.wheel) * sin(tip), 0, p.bore), h, pitch - 0.02, 0, k);
+    this.put(m.barrel, ...at((p.bore - p.wheel) * sin(tip), 0, p.bore), h, raised, 0, k);
     const [up, along] = vent(p);
     if (g.stopped) this.put(m.peg, ...at(along, 0, p.bore + up), h, pitch, 0, k);
     else this.put(m.peg, ...at(along - 0.03, -up - 0.012, p.bore - 0.1), h, pitch, 0.2, k); // it hangs from the breech by its cord
-    this.put(m.wheel, ...at(0, 0.72, p.wheel), h, turn, 0, k);
-    this.put(m.wheel, ...at(0, -0.72, p.wheel), h, turn, 0, k);
+    this.put(m.wheel, ...at(0, 0.72, p.wheel), h, turn - spin, 0, k);
+    this.put(m.wheel, ...at(0, -0.72, p.wheel), h, turn + spin, 0, k);
     const X = g.x + s * g.back,
       Z = g.z + c * g.back; // the chest and the balls stay where they are when the gun recoils
     if (g.moving) {
-      if (!about && this.near.get(g.u)?.men.length) this.put(m.ropes, g.x, y, g.z, g.h, pitch, 0, k);
+      if (!about && !g.shifts && this.near.get(g.u)?.men.length) this.put(m.ropes, g.x, y, g.z, g.h, pitch, 0, k);
       return;
     }
-    this.put(m.stores, X, height(X, Z), Z, g.h, pitch, 0, k);
+    const b = g.base ?? g.h,
+      n = sin(b),
+      e = cos(b);
+    this.put(m.stores, X, height(X, Z), Z, b, pitch, 0, k);
     const [right, ahead] = STORES.rear,
-      rx = X - c * right + s * ahead,
-      rz = Z + s * right + c * ahead;
-    this.put(m.reserve, rx, height(rx, rz), rz, g.h, 0, 0, k);
+      rx = X - e * right + n * ahead,
+      rz = Z + n * right + e * ahead;
+    this.put(m.reserve, rx, height(rx, rz), rz, b, 0, 0, k);
     this.lying(g, k);
   }
 
@@ -637,6 +669,9 @@ export class Guns {
         ahead = 2.6 - floor(r / 2) * 1.5;
       P.x = g.x - cos(g.h) * right + sin(g.h) * ahead;
       P.z = g.z + sin(g.h) * right + cos(g.h) * ahead;
+    } else if (g.shifts) {
+      const [right, ahead] = SHIFT[r % SHIFT.length];
+      spot(g, [right, ahead < -1 ? ahead - g.piece.trail + 2.4 : ahead], P);
     } else if (g.moving) post(null, g, r, P);
     else {
       job = this.job(g, r);
@@ -730,6 +765,11 @@ export class Guns {
         undefined,
         m.v > 0.3 && d > 1 ? go : g.h,
       ];
+    if (g.shifts) {
+      if (d > 0.5) return [C.gWalk, max(0.5, m.v / 1.35), undefined, go];
+      if (r < 4) return [C.gHeave, 0.9, undefined, g.h + (r % 2 ? 1 : -1) * 0.5, 'spike'];
+      return r < 6 ? [r % 2 ? C.gWheelL : C.gWheelR, 0.7, undefined, g.h] : [C.gStand, 1, undefined, g.h];
+    }
     if (g.moving)
       return [
         r > 7 ? C.gWalk : r > 5 ? C.gPush : r % 2 ? C.gPullL : C.gPullR,
