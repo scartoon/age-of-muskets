@@ -228,7 +228,18 @@ export class Guns {
       reach = F.jet * (p.charge / 11.5) ** 0.25;
     // the vent spits straight up a moment before
     for (let k = 0; k < 3; k++)
-      smoke.puff(g.x - X * p.barrel * 0.33, y + 0.12 + k * 0.3, g.z - Z * p.barrel * 0.33, g.h, t + k * 0.02, 2, 1.6);
+      smoke.puff(
+        g.x - X * p.barrel * 0.33,
+        y + 0.12 + k * 0.3,
+        g.z - Z * p.barrel * 0.33,
+        g.h,
+        t + k * 0.02,
+        2,
+        1.6,
+        0,
+        3.9,
+        true,
+      );
     smoke.puff(g.x - X * p.barrel * 0.33, y + 0.15, g.z - Z * p.barrel * 0.33, g.h, t, 3);
     const clouds = ceil((area * 0.9) / 90),
       parcels = min(44, ceil(area / 45));
@@ -244,6 +255,7 @@ export class Guns {
         (area * 0.9) / clouds,
         1,
         reach * (0.5 + 0.75 * random()) * (1 - abs(off) * 0.4),
+        true,
       );
     }
     // so much smoke shows to its very edge, so each parcel of the jet starts part way along and swells half as wide

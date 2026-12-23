@@ -1,13 +1,21 @@
 // Banks of powder smoke over a whole battlefield. The map's battle keeps one sheet of numbers, grams over each square metre; here it is
 // given depth, broken into billows and looked through step by step, in the light and colours of the shots' own smoke (draw/smoke.js).
 import * as THREE from 'three';
+import { max, min } from '../core/maths.js';
 import { HAZE, SUN } from '../draw/light.js';
 
 export class Vapour {
   /** sheet: { bytes, N, L, ox, oz, version } from the map's smoke.js. */
   constructor(sheet, land) {
     this.sheet = sheet;
-    const t = (this.tex = new THREE.DataTexture(sheet.bytes, sheet.N, sheet.N, THREE.RedFormat));
+    // The sheet is reckoned afresh every few seconds. The picture passes gently from one reckoning to the next, or whole banks would
+    // start into view at once: red is the sheet as it was, green as it is.
+    this.bytes = new Uint8Array(sheet.N * sheet.N * 2);
+    for (let i = 0; i < sheet.bytes.length; i++) this.bytes[i * 2] = this.bytes[i * 2 + 1] = sheet.bytes[i];
+    this.version = sheet.version;
+    this.since = -1e9;
+    this.span = 3;
+    const t = (this.tex = new THREE.DataTexture(this.bytes, sheet.N, sheet.N, THREE.RGFormat));
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.magFilter = t.minFilter = THREE.LinearFilter;
     t.needsUpdate = true;
@@ -27,6 +35,7 @@ export class Vapour {
     this.u = {
       ...land.uniforms,
       uS: { value: t },
+      uMix: { value: 1 },
       uN: { value: grain },
       uDepth: { value: null },
       uEye: v(),
@@ -51,8 +60,8 @@ export class Vapour {
       depthWrite: false,
       uniforms: this.u,
       vertexShader: 'varying vec2 q; void main(){ q=position.xy; gl_Position=vec4(position.xy,0.,1.); }',
-      fragmentShader: `precision highp sampler3D; varying vec2 q; uniform sampler2D uS,uDepth; uniform sampler3D uN; uniform vec3 uEye,uF,uR,uU,uSun,uHaze; uniform vec2 uA,uO,uNF; uniform float uL,uT,uTop,uLight,uAir,uNear,uRoof; ${land.glsl}
-      float sheet(vec2 p){ float v=texture2D(uS,(p-uO)/uL).r*3.45; return v*v; }
+      fragmentShader: `precision highp sampler3D; varying vec2 q; uniform sampler2D uS,uDepth; uniform sampler3D uN; uniform vec3 uEye,uF,uR,uU,uSun,uHaze; uniform vec2 uA,uO,uNF; uniform float uMix,uL,uT,uTop,uLight,uAir,uNear,uRoof; ${land.glsl}
+      float sheet(vec2 p){ vec2 s=texture2D(uS,(p-uO)/uL).rg; float v=mix(s.r,s.g,uMix)*3.45; return v*v; }
       float thick(vec3 p){ float a=sheet(p.xz); if(a<.01) return 0.; float h=(p.y-groundY(p.xz))/uTop; if(h>1.6||h<-.2) return 0.; vec3 w=vec3(p.x-uO.x,p.y*1.6-uT*.16,p.z-uO.y); float n=texture(uN,w*.0021).r*.42+texture(uN,w*.0063).r*.33+texture(uN,w*.019).r*.17+texture(uN,w*.057).r*.08; float b=smoothstep(.0,.3,n-.47-h*.13+min(a*2.5,2.5)*.085); return a*b*(1.-smoothstep(.75,1.5,h)); }
       // steps grow with distance, from where the ray comes down to the highest smoke there can be
       void main(){ vec3 r=normalize(uF+uR*q.x*uA.x+uU*q.y*uA.y); float z=texture2D(uDepth,q*.5+.5).r, lin=uNF.x*uNF.y/(uNF.y-z*(uNF.y-uNF.x)), D=min(lin/dot(r,uF),9000.); float roof=uRoof+uTop*1.6, t0=uEye.y>roof?(r.y<-.0005?(roof-uEye.y)/r.y:1e9):6.; if(uEye.y<roof&&r.y>.0005) D=min(D,(roof-uEye.y)/r.y); if(t0>=D){ gl_FragColor=vec4(0.); return; }
@@ -94,8 +103,18 @@ export class Vapour {
     const { u, sheet } = this;
     if (this.version !== sheet.version) {
       this.version = sheet.version;
+      const { bytes } = this,
+        k = u.uMix.value,
+        away = t - this.since > 10; // nobody was looking
+      for (let i = 0, j = 0; i < sheet.bytes.length; i++, j += 2) {
+        bytes[j] = away ? sheet.bytes[i] : bytes[j] + (bytes[j + 1] - bytes[j]) * k;
+        bytes[j + 1] = sheet.bytes[i];
+      }
       this.tex.needsUpdate = true;
+      this.span = away ? 3 : max(0.5, t - this.since);
+      this.since = t;
     }
+    u.uMix.value = min(1, max(0, (t - this.since) / this.span));
     u.uO.value.set(sheet.ox, sheet.oz);
     u.uT.value = t;
     u.uTop.value = top;
