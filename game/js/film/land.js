@@ -36,7 +36,7 @@ const NOISE =
   'float h2(vec2 p){p=fract(p*vec2(.12334,.45621));p+=dot(p,p+45.32);return fract(p.x*p.y*91.7);} float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}';
 // Broken earth. humps: what the mesh itself can show, from -.5 to .5. prints: hoofs, heels and clods, in metres, for the light alone.
 const ROUGH = `float humps(vec2 p){ return (ns(p*.8+3.)-.5)*.55+(ns(p*1.6+9.)-.5)*.45; }
-  float prints(vec2 p){ return -.03*smoothstep(.52,.72,ns(p*3.3))-.018*smoothstep(.5,.68,ns(p*6.1+17.))+.016*ns(p*11.)+.01*ns(p*23.); }`;
+  float prints(vec2 p){ vec2 q=p+.12*vec2(ns(p*4.),ns(p*4.+50.)); return -.02*smoothstep(.6,.78,ns(q*6.3))-.012*smoothstep(.58,.75,ns(q*10.7+17.))+.012*ns(p*3.1)+.012*ns(p*17.)+.008*ns(p*37.); }`;
 
 export class Land {
   constructor(G) {
@@ -189,7 +189,7 @@ export class Land {
           float near=1.-smoothstep(25.,140.,d), mid=1.-smoothstep(300.,1500.,d); c*=mix(.9+.2*n1,.8+.4*n1,1.-smoothstep(200.,900.,d)); c*=mix(1.,.55+.9*mix(n3,n4,.5),near*.8); c*=mix(1.,.86+.28*n2,mid);
           float turn=floor(cr.g*37.)*2.4; vec2 rw=vec2(cos(turn),sin(turn)); /* the plough's lands show from afar, the rows of corn close to */ float row=.5+.5*sin(dot(w,rw)*4.5), rig=.5+.5*sin(dot(w,rw)*.9+n1*2.); c*=mix(1.,.82+.3*row,tall*(1.-smoothstep(30.,110.,d))); c*=mix(1.,.86+.24*rig,(1.-smoothstep(.12,.25,cr.a)*(1.-tall))*(1.-smoothstep(.12,.7,px))*.7);
           c=mix(c,c*vec3(1.18,1.02,.7),n1*.35*(1.-tall)); c*=.82+.36*ns(w*.013+7.); c*=.9+.2*ns(w*.0041+3.); vec2 way=texture2D(uWays,w/uSize+.5).rg*FAR+(n2-.5)*1.1+(n3-.5)*.5; float soft=max(.35,px); c=mix(c,vec3(COLOUR_ROAD)*(.82+.2*n2+.16*n3)*(1.-.2*exp(-pow((way.x-.9)*2.5,2.))*near),1.-smoothstep(3.1-soft,3.1+soft,way.x)); c=mix(c,vec3(COLOUR_WATER)*(.85+.3*n2),1.-smoothstep(2.2-soft,2.2+soft,way.y)); c=mix(c,mix(c*vec3(.86,.82,.78),vec3(.25,.19,.12),.4*n3+.15),tr*.75);
-          if(broken>.01){ float fine=1.-smoothstep(12.,70.,d); pit=vec3(prints(w),prints(w+vec2(.03,0.)),prints(w+vec2(0.,.03))); vec3 soil=mix(vec3(.205,.15,.09),c*.72,.35)*(.78+.3*n2+.22*n3); soil=mix(soil,vec3(.42,.33,.15),smoothstep(.66,.8,n4)*tall*.6*near); soil*=mix(1.,.62+.5*smoothstep(-.03,.012,pit.x),fine); c=mix(c,soil,broken*.9*step(4.,way.y)); pit*=broken*fine; }
+          if(broken>.01){ float fine=1.-smoothstep(12.,70.,d); pit=vec3(prints(w),prints(w+vec2(.03,0.)),prints(w+vec2(0.,.03))); vec3 soil=mix(vec3(.205,.15,.09),c*.72,.35)*(.78+.3*n2+.22*n3); soil=mix(soil,vec3(.42,.33,.15),smoothstep(.66,.82,ns(w*vec2(26.,70.)))*tall*.6*near); soil*=mix(1.,.8+.27*smoothstep(-.012,.014,pit.x)+.16*(ns(w*41.)-.5),fine); c=mix(c,soil,broken*.9*step(4.,way.y)); pit*=broken*fine; }
           diffuseColor.rgb=c;`
             .replace('FAR', FAR.toFixed(1))
             .replace('COLOUR_ROAD', ROAD.slice(0, 3))
