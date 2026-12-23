@@ -1,0 +1,296 @@
+// What a battalion, a squadron or a battery is doing at this moment, and why: for the slip of paper beside it, close by and on the map.
+// It only reads the battle. The reasons come from what the battle itself goes by: u.state, u.does (js/happenings.js), and u.why, in which
+// each commander keeps his own reason (js/wits.js). Of the enemy only what can be seen is told; what he means to do one has to guess.
+// Imports nothing, so that the map can use it as well.
+
+const NOUN = { foot: 'battalion', horse: 'squadron', gun: 'battery' };
+
+/** u.why: [what they do, why; true if it also shows with the enemy]. #: battalion, squadron or battery. */
+const REASONS = {
+  // foot
+  'in square against cavalry': [
+    'They stand in a hollow square, with bayonets and pikes on every side',
+    'Enemy horsemen are near and nobody guards their flanks. A square has no flank or back that can be ridden into',
+    true,
+  ],
+  'going in with the bayonet': [
+    'They go straight at the enemy with the bayonet',
+    'A line that keeps coming often makes the other side give way before the two touch',
+    true,
+  ],
+  'stepping up to fire': ['They step closer to the enemy', 'Beyond some eighty yards a musket hits very little'],
+  'closing with the enemy': [
+    'They advance on the enemy',
+    'They have orders to attack, and must be close for their fire to tell',
+  ],
+  'wheeling to face them': [
+    'The whole line is wheeling round',
+    'The enemy they fire at is no longer straight in front of them',
+  ],
+  'turning on the enemy beside it': [
+    'They turn to face the nearest enemy',
+    'He has come up beside them, where they cannot fire at him',
+  ],
+  'friends are in its line of fire': ['They hold their fire', 'Their own side stands between them and the enemy'],
+  'keeping their cavalry off': [
+    'They stand facing the enemy horsemen, muskets loaded',
+    'Horses will hardly ride into steady infantry, but they will into men who turn their backs',
+  ],
+  'others are before it: it stands ready behind them': [
+    'They stand ready behind the troops in front',
+    'There is no room for them at the front yet. They take over when those in front tire or fall back',
+  ],
+  'holding its ground, as ordered': [
+    'They stand and hold their ground',
+    'Those are their orders. Leaving would open a hole in the line',
+  ],
+  // horse
+  'shaken: it stays back and gets its breath': [
+    'They hang back behind the others',
+    'They have been badly shaken. In this state they would not ride home, so they wait until they have their nerve back',
+  ],
+  'shaken, and getting its breath': [
+    'They stand and get their breath back',
+    'The last fight has shaken them, and the horses are blown',
+  ],
+  'shaken, and riding off to form again': [
+    'They ride out of reach of the enemy',
+    'They are shaken, and can only put their ranks in order where nobody can charge them',
+  ],
+  'wheeling to charge': [
+    'They wheel to face an enemy',
+    'He is within reach, and a squadron can only charge straight ahead',
+  ],
+  'another squadron has him: ready to help': [
+    'They stand ready with their swords drawn',
+    'Another squadron is already riding at that enemy. They will help if it is thrown back',
+  ],
+  'friends are before it: waiting for room to charge': [
+    'They wait to charge',
+    'Their own side is in the way, and would be ridden down',
+  ],
+  'moving out to find room to charge': [
+    'They ride out to the side',
+    'Their own side stands in front. They need clear ground to charge',
+  ],
+  'riding round to their open end': [
+    'They ride round the end of the enemy line',
+    'Steady infantry is too strong in front. From the side only a few muskets can fire at them',
+  ],
+  'riding round to shut them in': [
+    'They ride round to the far side of the enemy',
+    'Surrounded infantry cannot get away',
+  ],
+  'out of musket shot, waiting for your order': [
+    'They wait just out of musket shot',
+    'Nearer they would lose men for nothing. They need your order to attack',
+  ],
+  'out of musket shot, waiting until their foot wavers': [
+    'They wait just out of musket shot',
+    'Riding at steady infantry seldom succeeds. They charge when it begins to waver',
+  ],
+  'watching their cavalry': [
+    'They stand and watch the enemy cavalry',
+    'Whoever is caught standing still or from the side loses, so they keep facing it',
+  ],
+  'charging their outpost': [
+    'They charge a single enemy squadron',
+    'It is alone out there, and they think they can beat it',
+  ],
+  'out in front, watching the enemy': [
+    'They keep watch out in front of the army',
+    'Somebody must see in time what the enemy does',
+  ],
+  'riding out to watch the enemy': [
+    'They ride out in front of the army',
+    'Somebody must see in time what the enemy does',
+  ],
+  'riding back out of cannon shot': [
+    'They ride back',
+    'Cannon have found their range, and out here they can do nothing about it',
+  ],
+  'riding back before the enemy': [
+    'They ride back to their own line',
+    'More of the enemy are coming than one squadron can meet',
+  ],
+  // guns
+  'its gunners have gone back to the foot': [
+    'The guns stand silent, and the gunners have run back to the infantry',
+    'The enemy came too close, and gunners have nothing to fight hand to hand with. They come back when it is safe',
+    true,
+  ],
+  'no mark within range': ['The gunners wait', 'No enemy is in range, and powder and ball have to last all day'],
+  'friends are before the muzzles': ['They have stopped firing', 'Their own side stands in front of the muzzles'],
+  'turning the guns': ['They turn the guns round by hand', 'The enemy is no longer in front of them'],
+  // everybody
+  'moved a little, out of the line of their cannon': [
+    'They have moved a little to the side',
+    'Cannon had found their range. Standing somewhere else costs nothing here, and saves lives',
+  ],
+  'in the second line, ready to go up': [
+    'They wait in the second line',
+    'They are kept fresh, to relieve the first line or to stop the enemy if he breaks through',
+  ],
+  'no enemy within reach': ['They stand and wait', 'No enemy is near enough to fight yet'],
+  'putting its ranks in order': [
+    'They are putting their ranks in order',
+    'The last fight has mixed them up. In a crowd they can neither fire together nor hold off a charge',
+  ],
+  'beaten, and going back to form again': [
+    'They fall back, but they still hold together',
+    'They have lost this fight. Farther back they mean to form their ranks and stand again',
+  ],
+  'going up to the enemy': [
+    'They advance to attack',
+    'They keep to a slow, even step, for a line that hurries falls apart',
+  ],
+  'going to its place': ['They march to a new place in the line', 'That is where they are needed'],
+  'on the march': [
+    'They march to their place in a long column',
+    'A column keeps to the road and turns easily. They spread out into a line only when they are there',
+  ],
+};
+
+/** Said of men who stand where they are. */
+const STILL = /^(They (stand|wait|hold|hang back|keep watch|have moved|have stopped|are putting)|The gun)/;
+
+const ago = (q, t, s) => t >= q && t - q < s;
+
+/** What they all do together at a great moment: u.does. */
+function moment(u, t, B) {
+  const { kind, short } = u.does,
+    won = B?.scenes?.some(s => s.key === 'salvo'),
+    cry = u.side
+      ? 'They cheer and wave their hats'
+      : 'They shout “Vive le Roy”, long live the King, and wave their hats';
+  if (kind === 'bless')
+    return u.type === 'horse'
+      ? ['They sit still on their horses', 'The chaplains are blessing the regiments before the battle']
+      : [
+          'They kneel with their hats off while the chaplain blesses them',
+          'This is done all along the French line before the fighting starts. Some of them will not live to see the evening',
+        ];
+  if (kind === 'salvo') return ['They all fire into the air at once', 'It is a salute: the battle is won'];
+  if (short)
+    return B?.colours?.some(q => q.by === u.id && ago(q.t, t, 14))
+      ? ['They cheer', 'They have just taken an enemy flag, a great honour for a regiment']
+      : ['They cheer', 'The enemy in front of them has just broken and run'];
+  if (u.type === 'horse')
+    return [
+      u.side
+        ? 'They cheer and hold up their swords'
+        : 'They shout “Vive le Roy”, long live the King, and hold up their swords',
+      won ? 'The battle is won' : 'The battle is about to begin, and they show that they are ready for it',
+    ];
+  return won
+    ? [`${cry}. Many throw them in the air`, 'The battle is won, and they are alive']
+    : [`${cry}. Many throw them in the air`, 'They have been blessed, and the battle is about to begin. It is their way of showing that they are eager to fight']; // prettier-ignore
+}
+
+function find(u, t, B) {
+  const { state, type, side, does } = u,
+    foot = type === 'foot',
+    gun = type === 'gun',
+    own = !side;
+  if (state === 'broken' || state === 'gone')
+    return gun
+      ? ['The gunners have left their guns and run', 'The enemy was upon them']
+      : [
+          `They ${foot ? 'run' : 'gallop away'} for their lives, each man for himself`,
+          'They have lost more men, and seen more fear around them, than they could bear. Some may gather again farther back',
+        ];
+  // he goes before them some time earlier, and not all are on their knees at once
+  if (does?.kind === 'bless' && foot && t > does.t - 16 && t < does.t + 4)
+    return [
+      'The chaplain stands before them to give his blessing',
+      'This is done all along the French line before the fighting starts',
+    ];
+  if (does && t >= does.t && t < does.until + 2 && state !== 'melee') return moment(u, t, B);
+  if (state === 'melee' && !foot && u.foe?.type === 'foot')
+    return [
+      'They cut at the infantry from the saddle',
+      'They have broken into the ranks. Now they must finish it before their horses are brought down',
+    ];
+  if (state === 'melee')
+    return foot
+      ? [
+          'They fight hand to hand',
+          'Neither side gave way when they came together. It seldom lasts long, for one side soon breaks',
+        ]
+      : [
+          'They fight sword in hand, horse against horse',
+          'The two sides have ridden into each other. The one that keeps its ranks longer will win',
+        ];
+  if (state === 'charging')
+    return foot
+      ? REASONS['going in with the bayonet']
+      : [
+          'They charge, sword in hand',
+          'They start slowly to stay knee to knee, and gallop only at the end, so that they hit all together',
+        ];
+  if (u.box && !u.box.back) return REASONS['in square against cavalry'];
+  if (state === 'reforming')
+    return u.fall ? REASONS['beaten, and going back to form again'] : REASONS['putting its ranks in order'];
+  if (gun && u.b?.goal && u.b.order !== 'march') {
+    const { hauled, goal } = u.b;
+    if (t - (hauled ?? -1e9) < 5)
+      return t < goal.off
+        ? ['They are hitching the guns to their horses', 'They have far to go, too far to push the guns by hand']
+        : ['Horses pull the guns to a new place', own ? 'They are needed there more than here' : ''];
+    return ['They push the guns along by hand', 'It is not far enough to be worth fetching the horses'];
+  }
+  if (state === 'firing') {
+    if (gun)
+      return [
+        'They fire at the enemy as fast as they can load and aim',
+        'Every ball that goes through a line shakes the men around the gap',
+      ];
+    return side
+      ? ['They fire by platoons, one small group after another', 'In this way some of their muskets are always loaded']
+      : ['They fire by ranks, one row of men after another', 'In this way some of their muskets are always loaded'];
+  }
+  const reason = REASONS[u.why],
+    moves = state === 'moving',
+    go = foot || gun ? 'march' : 'ride';
+  if (reason && (own || reason[2] || (u.why === 'on the march' && u.trail))) {
+    const [what, why] = reason;
+    // the reason holds for some seconds, but one sees at once whether they walk or stand
+    if (u.why === 'in square against cavalry')
+      // u.fix: Waldeck's last battalions, which drew up in one great square
+      return u.fix && !u.box
+        ? [
+            `They ${moves ? 'march as' : 'form'} one side of a great square of several battalions`,
+            'Enemy horsemen are near. A square has no flank or back that can be ridden into',
+          ]
+        : [moves ? 'They march in a hollow square' : what, why];
+    if (moves && STILL.test(what))
+      return u.why === 'no enemy within reach'
+        ? [`They ${go} to their place in the line`, '']
+        : [`They ${go} a little way, to stand where they should`, why];
+    if (!moves && !STILL.test(what)) return ['They have halted for a moment', ''];
+    return [foot || gun ? what : what.replace('They march', 'They ride'), why];
+  }
+  if (moves) return [own ? 'They are on the move' : `They ${go} towards a new place`, ''];
+  return gun ? ['The gunners stand by their guns', ''] : ['They stand in their ranks and wait', ''];
+}
+
+/** { what, why }: two plain sentences, the second one empty if there is nothing to explain. t: battle time. B: the Battle. */
+export function doing(u, t, B) {
+  const [what, why] = find(u, t, B),
+    // what one sees them suffer, whatever else they do
+    hard =
+      u.stung > 0.012 && !/broken|gone|melee/.test(u.state) && u.type !== 'gun' && !/^They (cheer|shout)/.test(what);
+  return {
+    what: what + '.',
+    why: [
+      why,
+      hard &&
+        (u.fear?.kind === 'cannon'
+          ? `Cannonballs are tearing gaps in the ${NOUN[u.type]}, and men step up to fill them`
+          : 'They are losing men fast'),
+    ]
+      .filter(Boolean)
+      .map(q => q + '.')
+      .join(' '),
+  };
+}
