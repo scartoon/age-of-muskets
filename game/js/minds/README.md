@@ -23,5 +23,8 @@ What a unit tells its men, all optional but the first three: `morale` (breaks at
 | Fear and flight begin in the rear ranks                                                                  | Ardant du Picq, _Battle Studies_, about 1870, of battles in general | later writer                               |
 | The soldier must hold back his fear and wait; control is the officers' work                              | Lynn, _Giant of the Grand Siècle_                                   | good                                       |
 
+Hand to hand (`pick`, `closes`, `blow`) each man turns to the enemy nearest to him, the first two ranks come within a bayonet's reach, and a man
+strikes only when he can reach; the other starts back. How long and how close such fights were is not in our sources: ours.
+
 Ours, by estimate: every number in `HAPPENS`, `MIND`, `WAY` and `HURT`; how courage is spread among men; that one in three hit in the leg can
 limp; how often a horse rears; that some of the running look over their shoulders, although La Colonie's men did not.
