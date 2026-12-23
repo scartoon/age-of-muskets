@@ -2,13 +2,14 @@
 // card works out where each stands from his unit's line in a small table, so sixty thousand of them cost the processor next to nothing.
 // Close to, Troops and Guns (js/field/) draw the same men properly; they stand in the same places, so the change hardly shows.
 import * as THREE from 'three';
-import { ceil, floor, max } from '../core/maths.js';
+import { ceil, floor, max, min } from '../core/maths.js';
 import { SUN, time } from '../draw/light.js';
 import { FLAGS } from '../draw/flags.js';
 import { LOOKS } from '../draw/looks.js';
+import { CHANGE, divisions, STAND_GLSL } from '../field/shape.js';
 import { SETTINGS } from '../field/troops.js';
 
-const COLUMNS = 4, // of the table, for each unit
+const COLUMNS = 5, // of the table, for each unit
   CREW = 8, // men by each gun
   GUNS = 10,
   GAP = 13; // metres between guns
@@ -98,6 +99,7 @@ export class Far {
   constructor(land, scene, units) {
     this.paint = PAINT.map(p => new THREE.Color(p || '#000'));
     this.view = { value: 1000 };
+    this.shapes = new WeakMap();
     this.land = land;
     this.scene = scene;
     this.ball = new THREE.Sphere();
@@ -130,9 +132,9 @@ export class Far {
         }),
       );
     const { file, rank } = SETTINGS[kind === 'horse' ? 'horse' : 'foot'];
-    const place = `${land.glsl} attribute float aPaint; uniform highp sampler2D uUnits; uniform float uT,uView; flat varying vec3 vC; varying vec2 vAt;
+    const place = `${land.glsl} ${STAND_GLSL} attribute float aPaint; uniform highp sampler2D uUnits; uniform float uT,uView; flat varying vec3 vC; varying vec2 vAt;
         vec4 unit(int k){ return texelFetch(uUnits,ivec2(k,gl_InstanceID/${each}),0); } uniform vec3 uPaint[11]; uniform vec3 uSun;
-        vec3 stand(vec3 p,inout vec3 n,bool shadow){ vec4 a=unit(0),b=unit(1),e=unit(2),f=unit(3); float q=float(gl_InstanceID%${each}), seed=fract((q+1.)*.618034+f.w*7.13)*.998+.001, own=fract(seed*917.), loose=step(.5,b.z), l,k;
+        vec3 stand(vec3 p,inout vec3 n,bool shadow){ vec4 a=unit(0),b=unit(1),e=unit(2),f=unit(3),g=unit(4); float q=float(gl_InstanceID%${each}), seed=fract((q+1.)*.618034+f.w*7.13)*.998+.001, own=fract(seed*917.), loose=step(.5,b.z), l,k;
           if(q>=b.w) return vec3(1e9);
           ${
             kind === 'gun'
@@ -140,9 +142,9 @@ export class Far {
               : kind === 'flag'
                 ? 'if(loose>.5) return vec3(1e9); l=(q-(b.w-1.)*.5)*2.6; k=0.;'
                 : kind === 'crew'
-                  ? `float g=floor(q/${CREW}.); l=(g-${((GUNS - 1) / 2).toFixed(1)})*${GAP}.+(seed-.5)*5.2; k=-(own-.35)*5.; float busy=uT*(.22+.3*own)+seed*40.; l+=sin(busy)*.9; k+=cos(busy*.8)*1.3; p.y*=1.-.35*smoothstep(.6,.9,sin(busy*1.7)); // to and fro, stooping now and then
+                  ? `float gun=floor(q/${CREW}.); l=(gun-${((GUNS - 1) / 2).toFixed(1)})*${GAP}.+(seed-.5)*5.2; k=-(own-.35)*5.; float busy=uT*(.22+.3*own)+seed*40.; l+=sin(busy)*.9; k+=cos(busy*.8)*1.3; p.y*=1.-.35*smoothstep(.6,.9,sin(busy*1.7)); // to and fro, stooping now and then
                     `
-                  : `l=(mod(q,b.x)-(b.x-1.)*.5)*${file.toFixed(2)}+(seed-.5)*mix(.22,14.,loose); k=(floor(q/b.x)-(b.y-1.)*.5)*${rank.toFixed(2)}+(own-.5)*mix(.24,34.,loose); k=-k;`
+                  : `vec2 spot=mix(inShape(q,b.x,g.y,b.y,${file.toFixed(2)},${rank.toFixed(2)}),inShape(q,b.x,g.x,b.y,${file.toFixed(2)},${rank.toFixed(2)}),clamp(g.z*1.4-own*.4,0.,1.)); l=spot.x+(seed-.5)*mix(.22,14.,loose); k=-spot.y-(own-.5)*mix(.24,34.,loose);`
           }
           float h=a.z+(own-.5)*mix(.12,1.2,loose), c=cos(h), s=sin(h), C=cos(a.z), S=sin(a.z); vec2 at=vec2(a.x-C*l+S*k,a.y+S*l+C*k); vAt=at;
           // seen from very far a man would be thinner than a point of the screen, and the line would flicker
@@ -194,8 +196,17 @@ export class Far {
     return { kind, units, each, table, t, dress, meshes: [make(false), make(true)] };
   }
 
-  /** near(u): is this unit drawn properly? seen(u): may the player see it? view: screen points to the metre, one metre from the eye. */
-  frame(cam, near, seen, view) {
+  /** Its divisions, those it had before, and since when. Men drawn close by have walked there already. */
+  shape(u, now) {
+    let s = this.shapes.get(u);
+    if (!s) this.shapes.set(u, (s = { n: divisions(u), was: divisions(u), since: -1e9 }));
+    const n = divisions(u, s.n);
+    if (n !== s.n) Object.assign(s, { was: s.n, n, since: now });
+    return s;
+  }
+
+  /** now: seconds of battle. near(u): is this unit drawn properly? seen(u): may the player see it? view: screen points to the metre, one metre from the eye. */
+  frame(cam, near, seen, view, now = 0) {
     this.view.value = view;
     this.frustum.setFromProjectionMatrix(this.m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     for (const { kind, units, each, table, t, dress, meshes } of this.kinds) {
@@ -203,7 +214,7 @@ export class Far {
       for (const u of units) {
         if (u.state === 'gone' || !(u.men > 0) || near(u) || !seen(u)) continue;
         this.ball.center.set(u.x, this.land.height(u.x, u.z), u.z);
-        this.ball.radius = u.w / 2 + 25;
+        this.ball.radius = max(u.w, u.full ?? 0) / 2 + 25;
         if (!this.frustum.intersectsSphere(this.ball)) continue;
         const at = n++ * COLUMNS * 4,
           form = SETTINGS[u.type],
@@ -231,6 +242,10 @@ export class Far {
         table[at + 13] = d[4];
         table[at + 14] = d[5];
         table[at + 15] = u.seed;
+        const s = this.shape(u, now);
+        table[at + 16] = s.n;
+        table[at + 17] = s.was;
+        table[at + 18] = min(1, (now - s.since) / CHANGE);
       }
       if (n) t.needsUpdate = true;
       for (const m of meshes) {

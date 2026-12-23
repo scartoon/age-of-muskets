@@ -246,7 +246,7 @@ export class Land {
       any = true;
       const jumped = d > 3000, // moved to a new place before the battle
         steps = jumped ? 1 : max(1, ceil(d / 4)),
-        [back, front] = u.type === 'gun' ? [-18, 6] : [-3, 3], // gunners go to and fro as far as their powder
+        [back, front] = u.type === 'gun' ? [-18, 6] : [(-3 * (u.full ?? u.w)) / u.w, (3 * (u.full ?? u.w)) / u.w], // gunners go to and fro as far as their powder
         files = max(1, ceil(u.w / 4));
       for (let i = 1; i <= steps; i++)
         for (let b = back; b <= front; b += 3)

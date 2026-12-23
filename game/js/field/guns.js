@@ -150,7 +150,8 @@ export class Guns {
 
   place(s, g, k, dt = 0) {
     // the gun itself goes round a house, no faster than it can be dragged; then it stands as far back as it has recoiled
-    const off = part(s.near, (k - (this.set.guns - 1) / 2) * this.set.gap, -2.4),
+    const gap = this.set.gap * (s.u.full ? min(1, s.u.w / s.u.full) : 1),
+      off = part(s.near, (k - (this.set.guns - 1) / 2) * gap, -2.4),
       x = s.x - cos(s.h) * off - sin(s.h) * 2.4,
       z = s.z + sin(s.h) * off - cos(s.h) * 2.4,
       room = 1.3;

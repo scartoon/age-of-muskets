@@ -7,10 +7,12 @@ import { GUNS } from '../content/weapons.js';
 import { atan2, ceil, cos, floor, hypot, max, min, sin, sqrt, wrap } from '../core/maths.js';
 import { FLAGS } from '../draw/flags.js';
 import { keepOut, OPEN, part } from './obstacles.js';
+import { divisions, extent, stand } from './shape.js';
 import { firer, flashPan, MUZZLE } from '../draw/shot.js';
 import { LOOKROW } from '../draw/looks.js';
 
 const { random } = Math; // looks only
+const SPOT = {};
 const BODIES = 12000; // most dead and wounded kept on the field; the oldest go first
 const FOOT_FALLS = [C.dieBack, C.dieFront, C.dieSide, C.dieKnees, C.dieDrop];
 const GAITS = [
@@ -42,6 +44,7 @@ export const SETTINGS = {
 export class Troops {
   /**
    * men: Men, smoke: Smoke, height(x, z): the ground. set: anything in SETTINGS.
+   * full: its front in line; where w is less it stands in divisions behind one another (shape.js).
    * A unit needs: id, x, z, h, w, men, men0, type 'foot' or 'horse', side, look, state, speed, seed (0 to 1).
    */
   constructor(men, smoke, height, set = {}) {
@@ -77,6 +80,7 @@ export class Troops {
       if (s) for (let k = 0; k < lost; k++) this.fall(s);
       else this.near.set(u, (s = this.muster(u)));
       this.glide(s, dt);
+      s.div = divisions(u, s.div);
       this.look(s);
       this.drill(s, units, dt);
       this.carry(s);
@@ -102,6 +106,7 @@ export class Troops {
         foot,
         form,
         files,
+        div: divisions(u),
         x: u.x,
         z: u.z,
         h: u.h,
@@ -146,19 +151,10 @@ export class Troops {
   look(s) {
     const { solid } = this.set,
       { u, form, files } = s,
+      [wide, deep] = extent(files, s.div, form),
       loose = u.state === 'broken' ? 17 : 0;
     s.room = s.foot ? 0.4 : 0.9; // metres from a man's or a horse's middle to its side, and a little more
-    s.near = solid
-      ? solid.near(
-          s.x,
-          s.z,
-          s.h,
-          (files * form.file) / 2 + loose,
-          (form.ranks * form.rank) / 2 + 2 + loose,
-          s.room,
-          s.late ?? 0,
-        )
-      : OPEN;
+    s.near = solid ? solid.near(s.x, s.z, s.h, wide + loose, deep + 2 + loose, s.room, s.late ?? 0) : OPEN;
   }
 
   leave(s) {
@@ -197,8 +193,9 @@ export class Troops {
     const { form, files } = s,
       own = (seed * 917) % 1,
       loose = s.u.state === 'broken',
-      file = ((q % files) - (files - 1) / 2) * form.file + (seed - 0.5) * (loose ? 14 : 0.22),
-      b = (floor(q / files) - (form.ranks - 1) / 2) * form.rank + (own - 0.5) * (loose ? 34 : 0.24) - on,
+      { right, back } = stand(q, files, s.div, form, SPOT),
+      file = right + (seed - 0.5) * (loose ? 14 : 0.22),
+      b = back + (own - 0.5) * (loose ? 34 : 0.24) - on,
       l = s.near.solid.length ? part(s.near, file, -b) : file, // files part before a house and close up behind it
       k = cos(s.h),
       n = sin(s.h);
@@ -252,7 +249,7 @@ export class Troops {
 
   // ---------- the men ----------
   drill(s, units, dt) {
-    const { u, foot, grid, files } = s,
+    const { u, foot, grid } = s,
       { cycle, firing } = this.set,
       steel = foot && this.set.bayonets(u),
       row = LOOKROW[u.look] ?? 0,
@@ -299,7 +296,7 @@ export class Troops {
           face = broken ? s.h + (seed - 0.5) * 1.2 : s.h + aside;
         s.ph[i] += wrap(face - s.ph[i]) * min(1, dt * 3);
       }
-      const r = floor(q / files),
+      const r = SPOT.row, // from the front of the whole unit
         moving = s.v[i] > (foot ? 0.25 : 0.3);
       if (!foot) this.ride(s, i, dt, melee, moving);
       else if (broken) this.play(s, i, C.flee, dt, max(0.5, s.v[i] / 2.6), true);

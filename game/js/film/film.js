@@ -167,6 +167,7 @@ export class Film {
       u => this.troops.has(u) || this.guns.has(u),
       seen,
       (this.h / 2 / Math.tan((cam.fov * PI) / 360)) * this.r.getPixelRatio(),
+      B.t,
     );
     this.vapour.frame(c, cam, B.t, 18 + min(1, max(0, (d - 400) / 1800)) * 14, air);
     const s = smoke.mesh.material.uniforms;
