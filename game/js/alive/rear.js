@@ -27,6 +27,13 @@ export class Rear {
   clear() {
     this.at = [null, null]; // for each army: { x, z, h, looks, near }
     this.looked = -1e9;
+    this.shown = []; // for slip.js
+    this.people = new Map();
+  }
+  /** The same man has the same entry every time, so that one can go on pointing at him. */
+  note(key, x, z, more) {
+    if (!this.people.has(key)) this.people.set(key, {});
+    this.shown.push(Object.assign(this.people.get(key), { x, z }, more));
   }
 
   /** The place is chosen when there are wounded for it, and then stays. */
@@ -77,6 +84,7 @@ export class Rear {
 
   show(units, t, eye) {
     this.look(units, t);
+    this.shown.length = 0;
     const { men, set } = this.troops;
     this.at.forEach((at, side) => {
       if (!at || hypot(at.x - eye.x, at.z - eye.z) > set.reach) return;
@@ -88,7 +96,9 @@ export class Rear {
           seed = own(i, 3) * 0.99 + 0.005,
           row = at.looks[floor(own(i, 4) * at.looks.length)],
           h = at.h + (own(i, 5) - 0.5) * 0.7;
-        if (own(i, 6) < 0.34) put('musket', x, z, h, 'sits', loop('sits', seed, 0.8), row, seed, 2);
+        const sits = own(i, 6) < 0.34;
+        this.note(`${side} ${i}`, x, z, { kind: 'tended', side, seed, lies: !sits, now: sits ? 'He sits and waits for a surgeon' : 'He lies among the other wounded' }); // prettier-ignore
+        if (sits) put('musket', x, z, h, 'sits', loop('sits', seed, 0.8), row, seed, 2);
         else put('musket', x, z, h, 'lieHurt', loop('lieHurt', seed, 0.35 + 0.3 * seed), row, seed, 2);
       }
       const n = max(1, min(REAR.surgeons, Math.ceil(at.n / 7))),
@@ -99,6 +109,7 @@ export class Rear {
           [x, z] = this.spot(at, i),
           seed = own(k, 9) * 0.99 + 0.005,
           h = at.h + (own(i, 5) - 0.5) * 0.7 + Math.PI / 2;
+        this.note(`${side} s${k}`, x - sin(h) * 0.85, z - cos(h) * 0.85, { kind: 'surgeon', side, seed, now: 'He is on his knees beside a wounded man and looks after him' }); // prettier-ignore
         put('person', x - sin(h) * 0.85, z - cos(h) * 0.85, h, 'tends', loop('tends', seed), row, seed, 4);
       }
     });

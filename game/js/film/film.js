@@ -19,6 +19,8 @@ import { Land } from './land.js';
 import { Slip } from './slip.js';
 import { Town } from './town.js';
 import { Glints } from './glints.js';
+import { Dust } from '../alive/dust.js';
+import { Train } from '../alive/train.js';
 import { Vapour } from './vapour.js';
 
 export const FILM = {
@@ -73,13 +75,17 @@ export class Film {
     this.smoke.begin();
     this.vapour = new Vapour(B.smoke, this.land);
     this.men = new Men(this.scene, this.height);
-    this.men.begin(f => (f === 'pike' ? 3000 : f === 'draft' ? 40 : f === 'loose' ? 60 : f === 'horse' ? 5000 : 14000));
+    this.men.begin(f =>
+      f === 'pike' ? 3000 : f === 'draft' ? 200 : f === 'loose' ? 60 : f === 'horse' ? 5000 : 14000,
+    );
     this.troops = new Troops(this.men, this.smoke, this.height, {
       reach: FILM.reach,
       dead: FILM.dead,
       solid: this.solid,
       flags: new Flags(this),
     });
+    this.dust = new Dust(this); // behind troops on the march
+    this.train = new Train(this); // the baggage behind each army
     this.guns = new Guns(this.troops, this.scene, { reach: FILM.reach });
     this.between = new Between(this.troops, this.scene, B); // officers, messengers, carts
     this.glints = new Glints(B, this.smoke.fire, this.height, u => this.troops.has(u) || this.guns.has(u));
@@ -176,6 +182,8 @@ export class Film {
     this.guns.show(dt);
     this.balls?.frame(); // cannonballs in the air and the earth they throw up: the map gives them (balls.js)
     this.between.show();
+    this.train.frame(B.train, B.units, B.t, eye);
+    this.dust.frame(B.units, B.t, eye);
     men.done();
     this.far.frame(
       cam,
