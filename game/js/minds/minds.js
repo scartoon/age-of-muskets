@@ -23,7 +23,7 @@ export const MIND = {
   hiss: 5, // balls that pass close for each that hits: far fewer than there were, or everybody would duck all the time. OURS
   wavers: 0.42, // fear at which a man begins to edge back
   back: 2.7, // metres that the most frightened man of the last rank goes back
-  held: [7, 18], // seconds for which a sergeant's push keeps him in his place
+  held: [3, 11], // seconds for which a sergeant's push keeps him in his place
 };
 
 const AIMS = new Set(['present', 'fire', 'kneelPresent', 'kneelFire', 'stoopPresent', 'stoopFire', 'pikeLevel', 'pikeBrace', 'pikeThrust', 'thrust', 'club'].map(n => C[n])), // prettier-ignore
@@ -207,8 +207,7 @@ export class Minds {
       { threat } = m,
       ranks = s.form.ranks;
     if (!(dt > 0)) return;
-    const ease = min(1, dt * 7),
-      slow = min(1, dt * 1.6);
+    const ease = min(1, dt * 7);
     m.uneasy = 0;
     for (const i of s.grid) {
       if (i < 0) continue;
@@ -260,7 +259,8 @@ export class Minds {
           (0.45 + ((seed * 509) % 1)) *
           MIND.back *
           (s.box || melee ? 0.35 : 1);
-      m.back[i] += (back - m.back[i]) * (back < m.back[i] ? min(1, dt * 2.5) : slow * 0.4);
+      // in steps, now one man and now another, not all of them sliding together
+      if (abs(back - m.back[i]) > 0.38 + 0.3 * ((seed * 61) % 1) || (!back && m.back[i])) m.back[i] = back;
       if (m.back[i] > m.uneasy) m.uneasy = m.back[i];
     }
     // the enemy is at our backs?
@@ -376,8 +376,8 @@ export class Minds {
     const { mind: m } = s,
       t = this.troops.t - m.t0;
     for (const i of s.grid)
-      if (i >= 0 && hypot(s.px[i] - x, s.pz[i] - z) < 2.4) {
-        m.held[i] = t + MIND.held[0] + (MIND.held[1] - MIND.held[0]) * random();
+      if (i >= 0 && hypot(s.px[i] - x, s.pz[i] - z) < 1.7) {
+        m.held[i] = t + MIND.held[0] + (MIND.held[1] - MIND.held[0]) * random() * (1.2 - m.shaken);
         m.hold[i] = 0;
         m.shock[i] *= 0.4;
       }

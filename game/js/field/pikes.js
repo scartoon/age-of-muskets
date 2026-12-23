@@ -141,7 +141,14 @@ export function handle(troops, s, i, r, dt) {
   } else if (low > 0) troops.play(s, i, s.how[i], dt, 1, false, low * CLIPS.foot[s.how[i]].dur);
   else if (go) {
     const slope = (s.calm || s.div > 1) && !s.boxed; // on the march it lies on the shoulder; near the enemy it is carried upright
-    troops.play(s, i, v > 2.1 ? C.pikeFlee : slope ? C.pikeSlope : C.pikeWalk, dt, v > 2.1 ? v / 3 : v / 1.35, true);
+    troops.play(
+      s,
+      i,
+      v > 2.1 ? C.pikeFlee : slope ? C.pikeSlope : C.pikeWalk,
+      dt,
+      v > 2.1 ? v / 3 : (troops.way(s, i) * v) / 1.35,
+      true,
+    );
   } else troops.play(s, i, s.calm && s.idle > 20 + seed * 3 ? C.pikeRest : C.pikeStand, dt, rate, true);
 }
 
