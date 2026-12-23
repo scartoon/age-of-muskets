@@ -5,6 +5,8 @@ import { C, CLIPS } from '../content/clips.js';
 import { F } from '../content/facts.js';
 import { GUNS } from '../content/weapons.js';
 import * as alive from '../alive/alive.js';
+import { Loose, LOOSE } from '../alive/loose.js';
+import { Rear } from '../alive/rear.js';
 import { atan2, ceil, cos, floor, hypot, max, min, sin, sqrt, wrap } from '../core/maths.js';
 import { Apart, BODY, ground, touch } from './apart.js';
 import { keepOut, OPEN, part } from './obstacles.js';
@@ -71,6 +73,8 @@ export class Troops {
     this.apart = new Apart(); // nobody inside anybody
     this.people = this.set.people ? new People(this) : null;
     this.minds = new Minds(this); // what each of them notices and feels
+    this.loose = new Loose(this.minds); // horses without riders
+    this.rear = new Rear(this); // where the surgeons work
     this.about = []; // single riders and carts near the eye: { x, z }
     this.near = new Map(); // units drawn as men at the moment
     this.strength = new Map(); // men each unit had when last looked at
@@ -132,6 +136,7 @@ export class Troops {
     }
     this.minds.notice();
     this.minds.hurt.move(dt);
+    this.loose.move(dt);
     this.crowd(units, eye);
   }
 
@@ -163,6 +168,7 @@ export class Troops {
       this.people?.settle(s, back ? k : -1, dt);
     }
     this.minds.hurt.settle(apart);
+    this.loose.settle(apart);
   }
 
   /** The third: each goes on with what he is doing, and is drawn. */
@@ -173,6 +179,8 @@ export class Troops {
     }
     this.men.bear();
     this.minds.hurt.show(dt);
+    this.loose.show(dt, gait);
+    this.rear.show(this.units, this.t, eye);
     this.drawBodies(eye, dt);
   }
 
@@ -190,7 +198,7 @@ export class Troops {
       const { u, foot, grid } = s,
         own = all.find(g => g.u === u),
         loose = u.state === 'broken' ? 20 : 0,
-        by = [...this.about, ...this.minds.hurt.list].some(
+        by = [...this.about, ...this.minds.hurt.list, ...this.loose.shown].some(
           b => own && hypot(b.x - u.x, b.z - u.z) < own.a + own.b + loose + 6,
         ),
         litter = down.some(b => own && hypot(b.x - u.x, b.z - u.z) < own.a + own.b + 3);
@@ -221,6 +229,7 @@ export class Troops {
       this.people?.crowd(s, heavy, fights);
     }
     this.minds.hurt.crowd(apart);
+    this.loose.crowd(apart);
     if (!apart.n) return;
     for (const b of down) {
       const i = apart.body(b.x, b.z, 0, 2),
@@ -234,6 +243,8 @@ export class Troops {
   clear() {
     for (const s of this.near.values()) this.leave(s);
     this.strength.clear();
+    this.loose.list = [];
+    this.rear.clear();
     this.bodies = { n: 0, at: 0, list: [] };
   }
 
@@ -380,6 +391,7 @@ export class Troops {
         Object.assign(b, { was: s.clip[i], wasT: s.ct[i], bears: this.bears(s, i) });
         goesDown(b, hit, { h: s.ph[i], v: s.v[i], lives, solid: this.set.solid });
         Object.assign(b, { by: cause(hit, s.u), lives });
+        if (!s.foot && !ball && random() < LOOSE.share) this.unhorse(b, s.mind.threat);
       }
       this.minds.lost(s, s.px[i], s.pz[i], ball);
       this.people?.hit(s, ball ? hit : null);
@@ -420,12 +432,30 @@ export class Troops {
     return best;
   }
 
+  /** Only the rider was struck: he lies there, and his horse runs off without him. */
+  unhorse(b, from, unseen = false) {
+    this.loose.add(b.u, b.x, b.z, b.h, b.seed, b.row, from, unseen);
+    const falls = FOOT_FALLS[floor(random() * FOOT_FALLS.length)];
+    Object.assign(b, {
+      figure: 'person',
+      clip: falls,
+      was: falls,
+      wasT: 0,
+      slide: null,
+      bears: 2,
+      t: unseen ? 9 : 0.5,
+    });
+    b.x += cos(b.h) * 0.9;
+    b.z -= sin(b.h) * 0.9;
+  }
+
   fallUnseen(u) {
     const hit = this.struck(u);
     if (hit) return void this.body(u, hit.x, hit.z, u.h, random(), 9);
     const l = (random() - 0.5) * u.w,
       b = (random() - 0.5) * 6;
-    this.body(u, u.x - cos(u.h) * l - sin(u.h) * b, u.z + sin(u.h) * l - cos(u.h) * b, u.h, random(), 9);
+    const o = this.body(u, u.x - cos(u.h) * l - sin(u.h) * b, u.z + sin(u.h) * l - cos(u.h) * b, u.h, random(), 9);
+    if (u.type === 'horse' && random() < LOOSE.share) this.unhorse(o, null, true);
   }
 
   body(u, x, z, h, seed, t) {

@@ -1,6 +1,7 @@
 // Poses each man on the graphics card. A mesh is drawn once for every man of its kind; the card reads his bones for this moment
 // from a texture of clips (bake.js), and gives him his own build, bearing and shades of dress.
 import * as THREE from 'three';
+import { TEXH, TEXW } from './bake.js';
 import { sides, time } from './light.js';
 import { ORIGINS } from './models.js';
 import { HAND } from './pose.js';
@@ -8,7 +9,7 @@ import { HAND } from './pose.js';
 const SKIN_HEAD = `
 attribute vec4 aBone; attribute vec4 aCol; attribute vec4 iPos; attribute vec4 iAnim; attribute vec4 iTint; attribute vec4 iMind;
 uniform sampler2D uClips; uniform float uT; uniform vec2 uSides; flat varying vec4 vDress; flat varying vec2 vPlain; varying float vLow; varying vec4 vCol; varying vec3 vBind; uniform vec3 uBind[22];
-mat4 boneRow(int b, int f){ vec4 a=texelFetch(uClips,ivec2(b*3,f),0),c=texelFetch(uClips,ivec2(b*3+1,f),0),d=texelFetch(uClips,ivec2(b*3+2,f),0); return transpose(mat4(a,c,d,vec4(0.,0.,0.,1.))); }
+mat4 boneRow(int b, int f){ int x=b*3+f/${TEXH}*${TEXW}, y=f%${TEXH}; vec4 a=texelFetch(uClips,ivec2(x,y),0),c=texelFetch(uClips,ivec2(x+1,y),0),d=texelFetch(uClips,ivec2(x+2,y),0); return transpose(mat4(a,c,d,vec4(0.,0.,0.,1.))); }
 mat4 boneAt(int b, float f){ int i=int(f); float t=f-float(i); mat4 m=boneRow(b,i); return t<.02?m:m*(1.-t)+boneRow(b,i+1)*t; }
 // On top of any movement: how he stoops and turns to look (bone() in men.js does the same sums). iMind: head to the left, stoop, body to the left, head down
 mat4 about(vec3 o, float yaw, float bend, float drop){ float c=cos(yaw),s=sin(yaw),k=cos(bend),n=sin(bend); mat3 r=mat3(c,0.,-s, s*n,k,c*n, s*k,-n,c*k); mat4 m=mat4(r); m[3]=vec4(o-r*o-vec3(0.,drop,0.),1.); return m; }

@@ -6,18 +6,24 @@ import { PI, abs, cos, floor, hypot, max, min, sin, sqrt } from '../core/maths.j
 import { bakeClips } from './bake.js';
 import { crowdMaterial } from './crowd-shader.js';
 import { palette } from './looks.js';
-import { draftHorse, horseman, soldier, VARIANTS } from './models.js';
+import { draftHorse, horseman, looseHorse, soldier, VARIANTS } from './models.js';
 
 // The levels of detail, nearest first; 'lod' in quality.js says from what distance each is used. To add a flat far-off soldier,
 // add an entry here, a number to CAPS, and a distance there. An entry makes the mesh for a figure ('figure' in js/arms/) and a variant.
 const LEVELS = [0, 1, 2, 3].map(
   l => (figure, k) =>
-    figure === 'draft' ? draftHorse(l) : figure === 'horse' ? horseman(l, k) : soldier(figure, l, k),
+    figure === 'draft'
+      ? draftHorse(l)
+      : figure === 'loose'
+        ? looseHorse(l)
+        : figure === 'horse'
+          ? horseman(l, k)
+          : soldier(figure, l, k),
 );
 const CAPS = [400, 1500, 6000, 1e9], // most men drawn at each level
   PEOPLE = 1500; // and most officers and musicians of each variant
-const FIGURES = ['musket', 'pike', 'person', 'horse', 'draft'], // person: no musket. A draft horse has no rider
-  ridden = f => f === 'horse' || f === 'draft';
+const FIGURES = ['musket', 'pike', 'person', 'horse', 'draft', 'loose'], // person: no musket. A draft horse has no rider, a loose one has lost him
+  ridden = f => f === 'horse' || f === 'draft' || f === 'loose';
 
 const LEAN = new THREE.Matrix4(),
   TURN = new THREE.Matrix4(),
@@ -134,7 +140,9 @@ export class Men {
     this.geo ??= Object.fromEntries(
       FIGURES.map(t => [
         t,
-        LEVELS.map(make => Array.from({ length: t === 'draft' ? 1 : VARIANTS() }, (_, k) => make(t, k))),
+        LEVELS.map(make =>
+          Array.from({ length: t === 'draft' || t === 'loose' ? 1 : VARIANTS() }, (_, k) => make(t, k)),
+        ),
       ]),
     );
     this.kind = {}; // figure, level, variant
