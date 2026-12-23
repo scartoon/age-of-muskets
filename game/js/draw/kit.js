@@ -157,6 +157,12 @@ export class Harness {
     draw(this.plate);
     if (drawn) draw(this.sword);
   }
+  /** The breastplate of one who has fallen. The numbers are those given to Men.put(), which returns q. */
+  worn(q, x, z, h, clip, t, pclip, pt, blend, row, seed) {
+    if (q === undefined || q > HARNESS * HARNESS) return;
+    const { men } = this;
+    men.pose(this.plate, 'pike', x, men.height(x, z), z, h, clip, t, pclip, pt, blend, 0, row, seed, 0.5, 1);
+  }
 }
 const HARNESS = 160; // metres from the eye
 /** Breast and back in one, from the waist to the collar. */

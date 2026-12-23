@@ -199,5 +199,32 @@ export const HORSE_POSES = {
       sw: DOWN,
     };
   },
+  // Struck in the quarters: they give way at once, he sits, still up on his forelegs with his head high, and then goes over on his side.
+  hHaunch: t => {
+    const ease = u => u * u * (3 - 2 * u),
+      a = ease(min(1, t / 0.2)), // the quarters are down
+      b = ease(min(1, max(0, (t - 0.5) / 0.4))), // he goes over
+      tries = sin(min(1, max(0, (t - 0.2) / 0.35)) * PI * 2) * (1 - b) * a;
+    return {
+      y: lerp(lerp(1.2, 0.84, a), 0.38, b),
+      pitch: -0.52 * a * (1 - b) - 0.05 * tries,
+      roll: 1.45 * b,
+      neck: lerp(lerp(0.55, 0.3, a), 1.25, b) - 0.12 * tries,
+      head: lerp(lerp(0.75, 1, a), 0.6, b),
+      tail: 0.1,
+      legs: [
+        [lerp(0.12 * a - 0.12 * tries, -0.4, b), lerp(0.1 * a, 0.5, b)],
+        [lerp(0.35 * a + 0.12 * tries, -0.1, b), lerp(0.05 * a, 0.8, b)],
+        [lerp(-0.75 * a, 0.3, b), lerp(1.75 * a, 0.3, b)],
+        [lerp(-0.6 * a, 0.1, b), lerp(1.65 * a, 0.5, b)],
+      ],
+      lean: 0.42 * a * (1 - b),
+      fall: b * 0.8,
+      tilt: 0.5 * b,
+      hl: [0.07, 0.2, 0.42],
+      hr: [-0.3, 0.3, 0.3],
+      sw: DOWN,
+    };
+  },
 };
 Object.assign(HORSE_POSES, riderPoses(HORSE_POSES));
