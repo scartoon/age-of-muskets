@@ -68,3 +68,6 @@ step with the rate of fire in battle.js), misfires, who carries bayonets, colour
 - `land.js` ground, roads, streams, corn, trodden paths. `growth.js` trees and hedges. `town.js` villages. `vapour.js` banks of smoke. `far.js` everyone more than 340 m away, placed by the graphics card.
 - Heights and men are at true scale. Beyond about 1,000 m men are drawn up to 2.2 times too large, or they would flicker.
 - The sun stands where it stood on 1 July at the hour of the battle. Weather, wind, hedge plants and house colours are guesses.
+
+Houses and trees: give `Troops` a setting `solid` (`Obstacles` in `obstacles.js`, filled with `add()`), and files part before
+anything in their way and close up again behind it; nobody is ever drawn inside. `film/` fills it from its own buildings and trees.

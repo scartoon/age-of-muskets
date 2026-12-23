@@ -10,7 +10,8 @@ const FULL = [tree(false, 11), tree(false, 29), tree(false, 47)],
 const BUSH = 2; // the third shape is a hedge's
 
 export class Growth {
-  constructor({ G, height }, scene) {
+  /** solid: Obstacles, which are told of every trunk. A hedge is low and full of gaps: men push through it. */
+  constructor({ G, height }, scene, solid) {
     const leaf = leaves(),
       paint = treePaint(leaf, 1.5),
       shade = treeShade(leaf),
@@ -19,6 +20,7 @@ export class Growth {
         const key = `${floor(x / SQUARE)},${floor(z / SQUARE)},${shape}`;
         if (!squares.has(key)) squares.set(key, []);
         squares.get(key).push([x, height(x, z) - sink, z, wide, tall]);
+        if (shape !== BUSH) solid.add(x, z, 0, 0.3 * wide, 0.3 * wide, true);
       };
     let s = 5;
     const R = () => (s = (s * 16807) % 2147483647) / 2147483647;
