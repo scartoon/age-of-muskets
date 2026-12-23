@@ -8,6 +8,7 @@ export const ALIVE_CLIPS = [
   ['hatUp', 1.1, 0], ['hatWave', 1.3, 1], ['hatThrow', 2.6, 0], ['hatOn', 1.3, 0],
   ['pikeHatUp', 1.1, 0], ['pikeHatWave', 1.3, 1], ['pikeHatOn', 1.3, 0],
   ['colWave', 2.8, 1], ['bless', 4.6, 1], ['bare', 5, 1], ['salute', 5, 0],
+  ['helps', 1.5, 1], ['helped', 1.5, 1], ['tends', 3, 1], ['sits', 5, 1],
 ]; // prettier-ignore
 export const ALIVE_RIDES = [['hHuzza', 1.2, 1]];
 
@@ -15,7 +16,7 @@ export const SALUTE = 0.5; // how far through 'salute' the musket goes off
 const { sin, cos, PI } = Math,
   TURN = 2 * PI;
 
-export function alivePoses({ track, flat, REST }) {
+export function alivePoses({ track, gait, flat, REST }) {
   // the hat in the right hand, held by its brim: 'at' from the palm, 'turn' about his left side, up and ahead
   const inHand = (at, turn) => ({ hatOff: 1, hatHand: 1, hatAt: at, hatTurn: turn }),
     flying = (at, turn) => ({ hatOff: 1, hatHand: 0, hatAt: at, hatTurn: turn }),
@@ -139,6 +140,39 @@ export function alivePoses({ track, flat, REST }) {
       [0.76, { ...REST, ...AIR, w: [-0.04, 1.2, 0.3], d: [0.1, 0.95, 0.3] }],
       [1, REST],
     ]),
+    // one leads a wounded comrade to the rear: his left arm round him, and the other's right arm over his shoulder. OURS
+    helps: gait({ empty: 1, hl: [0.46, 1.2, -0.02], hr: [-0.24, 0.84, 0.08], ch: [0.08, -0.12, -0.05], hd: [0.05, 0.3] }, 0.24, 0.07, 0.03, 0.02, 0), // prettier-ignore
+    helped: gait({ empty: 1, hr: [-0.52, 1.42, 0.04], hl: [0.02, 1.02, 0.2], ch: [0.3, 0.05, 0.16], hd: [0.2, 0.1], root: [0, 0.89, 0] }, 0.2, 0.04, 0.05, 0.06, 0), // prettier-ignore
+    // the surgeon on his knees, both hands at the wound
+    tends: t => {
+      const a = sin(t * TURN),
+        b = sin(t * TURN * 2 + 1);
+      return flat({
+        ...REST,
+        root: [0, 0.5, -0.04],
+        fl: [0.15, 0.09, -0.42],
+        fr: [-0.15, 0.09, -0.42],
+        ch: [0.62 + 0.03 * b, 0.06 * a, 0],
+        hd: [0.3, 0.08 * a],
+        hl: [0.12 + 0.05 * a, 0.36 + 0.03 * b, 0.62],
+        hr: [-0.1, 0.38 + 0.05 * a, 0.58 + 0.06 * b],
+      });
+    },
+    // one who sits on the ground, his arms about his knee
+    sits: t => {
+      const k = 0.5 - 0.5 * cos(t * TURN);
+      return flat({
+        ...REST,
+        root: [0, 0.13, 0],
+        rot: [-0.12, 0, 0],
+        ch: [0.42 + 0.05 * k, 0, 0],
+        hd: [0.25 + 0.12 * k, 0.12 * sin(t * TURN)],
+        fl: [0.14, 0.07, 0.5],
+        fr: [-0.12, 0.07, 0.78],
+        hl: [0.12, 0.46, 0.4],
+        hr: [0.02, 0.44, 0.42],
+      });
+    },
     // the ensign sweeps the colour over his head, both hands on the staff, from one side to the other
     colWave: t => {
       const a = t * TURN,
