@@ -1,6 +1,7 @@
 // Batteries for the closer view of the command map: the pieces, their crews at the steps of Saint-Remy's drill, and their smoke.
 // Like troops.js it only shows what the map's battle says: a battery fires, moves, stands or has fled.
 import * as THREE from 'three';
+import { round as way } from '../minds/way.js';
 import { post, STEPS } from '../cannon/crew.js';
 import { PIECES } from '../cannon/data.js';
 import { GRIP } from '../cannon/clips.js';
@@ -154,6 +155,7 @@ export class Guns {
         this.gunner(s, m, dt);
       }
     }
+    this.troops.men.bear();
     for (const m of this.parts.values()) for (const q of Object.values(m)) q.instanceMatrix.needsUpdate = true;
   }
 
@@ -589,7 +591,7 @@ export class Guns {
       spot(g, m.errand?.place ?? job.place, P);
     }
     const far = hypot(P.x - m.x, P.z - m.z),
-      W = fled || g.moving || far > 12 ? P : round(g, m, P),
+      W = fled && far > 6 ? this.away(m, P, far) : fled || g.moving || far > 12 ? P : round(g, m, P),
       dx = W.x - m.x,
       dz = W.z - m.z,
       d = hypot(dx, dz);
@@ -617,6 +619,12 @@ export class Guns {
     if (job && m.errand) this.handle(s, m, dt, far);
   }
 
+  /** He runs round whoever stands in order between him and safety. */
+  away(m, P, far) {
+    const [x, z] = way(this.troops.minds.formed, null, m.x, m.z, (P.x - m.x) / far, (P.z - m.z) / far, m.seed);
+    return { x: m.x + x * far, z: m.z + z * far };
+  }
+
   /** What he does there, and his picture. */
   gunner(s, m, dt) {
     const { u } = s,
@@ -632,7 +640,9 @@ export class Guns {
     if (loop) m.t %= dur;
     m.bl = max(0, m.bl - dt * 4.5);
     const row = LOOKROW[u.side ? 'gunD' : 'gunF'];
-    const { men, height } = this.troops;
+    const { men, height, minds } = this.troops,
+      foe = u.foe ?? null;
+    minds.single(m, dt, { threat: foe, near: foe && u.gap < 300 ? 0.7 : 0.2, shaken: fled ? 1 : 0, work: !!job });
     men.put('musket', m.x, m.z, m.h, clip, m.t, m.was, m.wasT, m.bl, 6, row, m.seed, 0.6, u.side);
     if (!tool && !more && m.r) return;
     const y = height(m.x, m.z),

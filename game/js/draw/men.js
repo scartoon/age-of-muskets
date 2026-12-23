@@ -2,7 +2,7 @@
 // what he is doing. The game's crowd (crowd.js) and the closer view of the command map (js/field/) both draw with it.
 import * as THREE from 'three';
 import { CLIPS, FPS } from '../content/clips.js';
-import { PI, cos, floor, hypot, max, min, sqrt } from '../core/maths.js';
+import { PI, abs, cos, floor, hypot, max, min, sin, sqrt } from '../core/maths.js';
 import { bakeClips } from './bake.js';
 import { crowdMaterial } from './crowd-shader.js';
 import { palette } from './looks.js';
@@ -20,7 +20,15 @@ const FIGURES = ['musket', 'pike', 'person', 'horse', 'draft'], // person: no mu
   ridden = f => f === 'horse' || f === 'draft';
 
 const LEAN = new THREE.Matrix4(),
-  TURN = new THREE.Matrix4();
+  TURN = new THREE.Matrix4(),
+  BOW = new THREE.Matrix4();
+
+/** The same as about() in crowd-shader.js: a turn and a bow round a point y above the ground and z ahead, and a step down. */
+const about = (y, z, yaw, bend, drop) => {
+  const [c, s, k, n] = [cos(yaw), sin(yaw), cos(bend), sin(bend)],
+    B = [-s * n * y - s * k * z, y - k * y + n * z - drop, z - c * n * y - c * k * z];
+  return BOW.set(c, s * n, s * k, B[0], 0, k, -n, B[1], -s, c * n, c * k, B[2], 0, 0, 0, 1);
+};
 
 /** One kind of man at one level of detail: a mesh drawn many times over. */
 class Layer {
@@ -28,7 +36,7 @@ class Layer {
     const g = (this.g = new THREE.InstancedBufferGeometry());
     for (const k of ['position', 'normal', 'aBone', 'aCol']) g.setAttribute(k, geo.attributes[k]);
     g.setIndex(geo.index);
-    this.a = ['iPos', 'iAnim', 'iTint'].map(k => {
+    this.a = ['iPos', 'iAnim', 'iTint', 'iMind'].map(k => {
       const b = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(THREE.DynamicDrawUsage);
       g.setAttribute(k, b);
       return b;
@@ -56,10 +64,13 @@ class Layer {
     this.n = 0;
     this.cap = cap;
   }
-  put(x, y, z, h, fa, fb, bl, fl, row, seed, dirt, size) {
+  put(x, y, z, h, fa, fb, bl, fl, row, seed, dirt, size, mind) {
     if (this.n >= this.cap) return;
     const o = this.n++ * 4,
-      [p, a, t] = [this.a[0].array, this.a[1].array, this.a[2].array];
+      p = this.a[0].array,
+      a = this.a[1].array,
+      t = this.a[2].array,
+      m = this.a[3].array;
     p[o] = x;
     p[o + 1] = y;
     p[o + 2] = z;
@@ -72,6 +83,10 @@ class Layer {
     t[o + 1] = seed;
     t[o + 2] = dirt;
     t[o + 3] = size;
+    m[o] = mind[0];
+    m[o + 1] = mind[1];
+    m[o + 2] = mind[2];
+    m[o + 3] = mind[3];
   }
   done() {
     this.g.instanceCount = this.n;
@@ -93,6 +108,19 @@ export class Men {
     this.clips = { foot: bakeClips('foot'), horse: bakeClips('horse') };
     this.layers = [];
     this.shown = 0;
+    this.mind = [0, 0, 0, 0];
+  }
+
+  /**
+   * How the men that follow bear themselves, on top of whatever movement they are in, until this is called again: where he looks (radians to
+   * his left), how low he stoops (0 to 1), how far his body turns with it (a horse: its neck), and how far his head is bent down.
+   */
+  bear(look = 0, stoop = 0, turn = 0, down = 0) {
+    const { mind } = this;
+    mind[0] = look;
+    mind[1] = stoop;
+    mind[2] = turn;
+    mind[3] = down;
   }
 
   /** Makes room. count(figure): the most men of a figure that can be in view at once. */
@@ -195,6 +223,7 @@ export class Men {
       seed,
       dirt,
       size,
+      this.mind,
     );
   }
 
@@ -221,6 +250,10 @@ export class Men {
           for (let r = 0; r < 3; r++)
             for (let k = 0; k < 4; k++) e[k * 4 + r] += w * data[(i * width + b * 3 + r) * 4 + k];
     e[15] = 1;
+    const [, stoop, turn] = this.mind;
+    if (set === 'foot' && (stoop > 0.01 || abs(turn) > 0.01))
+      to.premultiply(about(0.97, 0, turn, stoop * 0.62, stoop * 0.12));
+    else if (set === 'horse' && b > 11 && stoop > 0.01) to.premultiply(about(1.62, -0.02, 0, stoop * 0.7, 0));
     const s = 1 + (seed - 0.5) * 0.12,
       a = h + own(97.1) * 0.16;
     LEAN.set(s, s * own(61.7) * 0.045, 0, 0, 0, s, 0, 0, 0, s * own(83.3) * 0.05, s, 0, 0, 0, 0, 1);

@@ -9,6 +9,7 @@ import { FLAGS } from '../draw/flags.js';
 import { LOOKROW } from '../draw/looks.js';
 import { keepOut, part } from '../field/obstacles.js';
 import { half, square, stand } from '../field/shape.js';
+import { run } from '../minds/way.js';
 import { ON_FOOT, ON_HORSE } from './shapes.js';
 
 const { random } = Math; // looks only
@@ -19,7 +20,8 @@ export const PEOPLE = {
   // when drums beat: the same rules as MapDrums in the map's js/map-music.js, so that one sees who is heard
   share: 0.35, // of a brigade's battalions must be on the march
   attack: 600, // metres from the enemy at which an attack beats faster
-  trumpets: () => false, // (unit): is its trumpet, or its kettledrum, to be heard now? The map has no sound for them yet
+  trumpets: () => false, // (unit): is its trumpet to be heard now? The map has no sound for it yet
+  kettles: () => false, // (unit): and its kettledrum? The map sets this
 };
 const ROYAL = /\broi\b|royal|reine|dauphin|gardes|navarre|champagne|picardie|cravates/i; // regiments in the king's livery: our reading of their names
 
@@ -241,10 +243,25 @@ export class People {
       broken = u.state === 'broken',
       melee = u.state === 'melee',
       on = melee ? this.troops.contact(u, units) : 0,
-      top = max(u.speed * 1.35, foot ? (broken ? 3.4 : 2.1) : melee ? 5 : 2.6);
+      top = max(u.speed * 1.35, foot ? 2.1 : melee ? 5 : 2.6);
     this.watch(s);
     for (const p of s.crew) {
-      const to = p.after ? [p.after.at.x, p.after.at.z, 0] : this.place(s, p, on),
+      if (broken) {
+        // they run with the men, the officers last
+        if (hypot(p.x - s.x, p.z - s.z) > u.w / 2 + 90) {
+          [p.x, p.z] = this.place(s, p, 0); // the battle has jumped
+          p.ran = '';
+        }
+        p.ox = p.x;
+        p.oz = p.z;
+        p.off = 1;
+        if (p.ran !== s.mind.state) Object.assign(p, { ran: s.mind.state, fx: p.x - s.x, fz: p.z - s.z, go: this.troops.t + 1 + (p.kind === 'officer' || p.flag ? 3 : 2) * p.seed }); // prettier-ignore
+        if (dt > 0 && this.troops.t > p.go) run(this.troops.minds, s, p, dt);
+        continue;
+      }
+      p.ran = '';
+      const task = p.after ? null : this.duty(s, p),
+        to = p.after ? [p.after.at.x, p.after.at.z, 0] : (task ?? this.place(s, p, on)),
         dx = to[0] - p.x,
         dz = to[1] - p.z,
         d = hypot(dx, dz);
@@ -257,7 +274,7 @@ export class People {
         [p.x, p.z] = to;
         [p.ox, p.oz] = to;
       } else if (d > 0.01) {
-        const slack = broken || s.mess > 0.12 ? min(1, max(0, (d - 1) / 2)) : 1,
+        const slack = !task && s.mess > 0.12 ? min(1, max(0, (d - 1) / 2)) : 1,
           go = min(d * min(1, dt / 0.45), (d > 9 ? top * 1.25 : top) * dt) * slack,
           at = [p.x + (dx / d) * go, p.z + (dz / d) * go];
         if (s.near.solid.length) keepOut(s.near, at, s.room, d > 0.5 ? to : null, [p.x, p.z], go);
@@ -265,12 +282,41 @@ export class People {
       }
       const away = u.fall || u.about ? wrap((u.fall ? atan2(u.fall[0] - u.x, u.fall[1] - u.z) : u.about) - s.h) : 0,
         // who has some way to go looks where he is going
-        face =
-          p.v > 0.5 && d > 1.2 && !broken
-            ? atan2(dx, dz)
-            : s.h + (broken ? (p.seed - 0.5) * 1.2 : 0) + (broken ? 0 : away || to[2]);
+        face = p.v > 0.5 && d > 1.2 ? atan2(dx, dz) : s.h + (away || to[2]);
       p.h += wrap(face - p.h) * min(1, dt * 3.5);
     }
+  }
+
+  /**
+   * Sergeants, and the officers behind the ranks, see to the files nearest to them: where men edge back they go and push them into their
+   * places. Returns where to stand for that, or null.
+   */
+  duty(s, p) {
+    const { t, minds } = this.troops,
+      behind = p.role.back > 0 && (p.kind === 'sergeant' || p.kind === 'officer');
+    if (!s.foot || !behind || s.box || s.div > 1 || p.flag) return null;
+    if (p.task === undefined || (p.task < 0 && t > (p.sees ?? 0))) {
+      p.sees = t + 0.8 + 1.4 * random();
+      p.task = minds.weakest(s, p.role.c, p.kind === 'sergeant' ? 7 : 11, i =>
+        s.crew.some(o => o !== p && o.task >= 0 && hypot(s.px[o.task] - s.px[i], s.pz[o.task] - s.pz[i]) < 2),
+      );
+      p.push = 0;
+      p.sent = t;
+    }
+    const i = p.task;
+    if (!(i >= 0)) return null;
+    if ((p.push && t > p.push) || t - p.sent > 9 || !s.grid.includes(i)) {
+      p.task = -1;
+      return null;
+    }
+    const n = sin(s.h),
+      c = cos(s.h),
+      at = [s.px[i] - n * 0.75, s.pz[i] - c * 0.75, 0];
+    if (!p.push && hypot(at[0] - p.x, at[1] - p.z) < 0.55) {
+      p.push = t + 2 + 1.5 * random();
+      minds.steady(s, s.px[i], s.pz[i]);
+    }
+    return at;
   }
 
   /** After the men of the unit in 'apart', in the same order in which settle() takes them back. */
@@ -389,6 +435,7 @@ export class People {
       return s.calm && s.div < 2 // in a column there is no room for it behind him
         ? pick('colShoulder', 'colMarch', 'colHipRun')
         : pick('colHip', 'colHipWalk', 'colHipRun');
+    if (p.task >= 0 && p.push && !run) return [C[kind === 'sergeant' ? 'armPush' : 'armUrge'], 1];
     if (kind === 'officer' || kind === 'sergeant') return pick('armPlant', 'armTrail', 'armRun');
     const plays = beat && u.state === 'moving';
     if (kind === 'drummer') {
@@ -407,7 +454,8 @@ export class People {
       rate = [0.85 + p.seed * 0.3, p.v, p.v / 3.8, p.v / 6.8, p.v / 7.5][base],
       name = ['hStand', 'hWalk', 'hTrot', 'hGallop', 'hCharge'][base];
     let hands = p.kind === 'cornet' && (!p.flag || p.after) ? '' : (RIDES[p.kind] ?? '');
-    if (hands && hands !== 'S' && PEOPLE.trumpets(s.u)) hands = hands === 'R' ? 'T' : 'D';
+    if (hands === 'R' && PEOPLE.trumpets(s.u)) hands = 'T';
+    if (hands === 'K' && PEOPLE.kettles(s.u)) hands = 'D';
     return [C[name + hands], rate, hands];
   }
 
@@ -430,6 +478,7 @@ export class People {
       }
       p.t = (p.t + dt * rate) % list[clip].dur;
       if (p.bl > 0) p.bl = max(0, p.bl - dt * 3.5);
+      troops.minds.person(s, p, dt);
       const own = [p.clip, p.t, p.was, p.wasT, p.bl],
         q = men.put(
           figure,
