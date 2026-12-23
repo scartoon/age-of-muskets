@@ -12,7 +12,7 @@ export const DUST = {
   wide: 8, // metres of its front for each cloud
   long: 45, // metres of a column
   life: [20, 48], // seconds
-  foot: 0.13, // how thick, for foot, for horse at a walk, and for each metre a second above it
+  foot: 0.09, // how thick, for foot, for horse at a walk, and for each metre a second above it
   walk: 0.2,
   faster: 0.035,
   colour: [0.42, 0.325, 0.2],
