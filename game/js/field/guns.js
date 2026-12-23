@@ -463,7 +463,7 @@ export class Guns {
         m.seed,
         0,
       );
-      b.bears = 2;
+      Object.assign(b, { u, kind: 'gunner', bears: 2 });
       goesDown(b, hit, { h: m.h });
       // those who wait behind take the empty places
       const next = s.men.filter(o => o.g === m.g && o.r > m.r).sort((a, b) => b.r - a.r)[0];

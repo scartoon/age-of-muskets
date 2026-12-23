@@ -60,7 +60,7 @@ void placeMan(inout vec3 p, inout vec3 n){
   float s=1.+(iTint.y-.5)*.12; q.xyz*=s; float bulk=(own(15.1)-.5)*.13; if(b<11||b>11) q.xz*=1.+bulk*.6;
   q.x+=q.y*(fract(iTint.y*61.7)-.5)*.045; q.z+=q.y*(fract(iTint.y*83.3)-.5)*.05; vLow=q.y;
   // main.js works out the same lean and turn, so that the smoke leaves this man's own muzzle
-  float hd=iPos.w+(fract(iTint.y*97.1)-.5)*.16, c=cos(hd), d=sin(hd); float large=max(1.,mod(iTint.w,8.)); vPlain=vec2(max(smoothstep(1.05,1.7,large),.85*smoothstep(uSides.x,uSides.y,distance(iPos.xyz,cameraPosition))),step(8.,iTint.w));  // seen from high up: larger than life, in plain blue or red
+  float hd=iPos.w+(fract(iTint.y*97.1)-.5)*.16, c=cos(hd), d=sin(hd); float large=max(1.,mod(iTint.w,8.)); vPlain=vec2(max(smoothstep(1.05,1.7,large),.85*smoothstep(uSides.x,uSides.y,distance(iPos.xyz,cameraPosition))),step(8.,mod(iTint.w,16.))+2.*step(16.,iTint.w));  // seen from high up: larger than life, in plain blue or red
   p=vec3(c*q.x+d*q.z,q.y,-d*q.x+c*q.z)*large+iPos.xyz; n=vec3(c*k.x+d*k.z,k.y,-d*k.x+c*k.z);
   if(!(dot(n,n)>1e-6)) n=vec3(0.,1.,0.);
   vDress=vec4(iTint.x,slot==19.?8.:slot,iTint.y,iTint.z);
@@ -102,7 +102,7 @@ export function crowdMaterial(mat, clips, dress, foot, depth, near) {
           `int sl=int(vDress.y+.5); vec3 dc=texelFetch(uDress,ivec2(sl,int(vDress.x+.5)),0).rgb; dc*=dc; float sd=vDress.z;
           float q1=hs(sd*91.+float(sl)), q2=hs(sd*29.+7.*float(sl));
           if(sl==0){ dc*=.72+.46*q1; dc=mix(dc,dc*vec3(1.16,1.,.78),q2*.7); }                       // faded, darker or browner cloth
-          if(sl==0||sl==16) dc=mix(dc,mix(vec3(.11,.27,.68),vec3(.74,.115,.055),vPlain.y)*(.8+.35*q1),vPlain.x*(sl==0?.9:.5));
+          if(sl==0||sl==16) dc=mix(dc,mix(vec3(.11,.27,.68),vec3(.74,.115,.055),mod(vPlain.y,2.))*(.8+.35*q1),vPlain.x*(sl==0?.9:.5));
           if(sl==1) dc*=.7+.5*q1;
           if(sl==2) dc=q2<.45?dc*(.75+.4*q1):q2<.7?vec3(.16,.11,.07)*(.7+.6*q1):q2<.88?vec3(.3,.27,.22)*(.7+.5*q1):vec3(.09,.09,.1);
           if(sl==3) dc=q2<.55?dc*(.8+.4*q1):q2<.8?vec3(.42,.39,.32)*(.7+.4*q1):vec3(.13,.11,.1);
@@ -138,7 +138,7 @@ export function crowdMaterial(mat, clips, dress, foot, depth, near) {
         )
         .replace(
           '#include <opaque_fragment>',
-          'outgoingLight=clamp(outgoingLight,vec3(0.),vec3(3.)); if(outgoingLight.r!=outgoingLight.r) outgoingLight=vec3(.05); if(int(vDress.y+.5)==21) outgoingLight+=vec3(1.3,.32,.05);\n#include <opaque_fragment>',
+          'if(vPlain.y>1.5){ float edge=1.-abs(dot(normalize(normal),normalize(vViewPosition))); outgoingLight=outgoingLight*1.15+vec3(1.,.8,.42)*(.025+.6*edge*edge*edge*edge); } // the man pointed at\n outgoingLight=clamp(outgoingLight,vec3(0.),vec3(3.)); if(outgoingLight.r!=outgoingLight.r) outgoingLight=vec3(.05); if(int(vDress.y+.5)==21) outgoingLight+=vec3(1.3,.32,.05);\n#include <opaque_fragment>',
         );
     }
   };
