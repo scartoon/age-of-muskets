@@ -9,7 +9,9 @@ import { FLAGS } from '../draw/flags.js';
 import { Apart, BODY, ground, touch } from './apart.js';
 import { keepOut, OPEN, part } from './obstacles.js';
 import { closed, divisions, extent, half, square, stand } from './shape.js';
+import { arms, handle, tell } from './volleys.js';
 import { firer, flashPan, MUZZLE } from '../draw/shot.js';
+import { Kit } from '../draw/kit.js';
 import { LOOKROW } from '../draw/looks.js';
 
 const { random } = Math; // looks only
@@ -23,8 +25,7 @@ const GAITS = [
   [7, C.hGallop, 6.8],
   [1e9, C.hCharge, 7.5],
 ]; // up to this speed, movement, the speed it is drawn for (metres a second)
-const PRESENT = CLIPS.foot[C.present].dur,
-  FIRE = CLIPS.foot[C.fire].dur;
+const fusil = seed => (seed * 57) % 1 < 0.12; // six fusils to a company of fifty
 
 /** The movement of a horse at this speed, and how fast to play it. */
 export function gait(v) {
@@ -39,9 +40,7 @@ export const SETTINGS = {
   horse: { ranks: 3, file: 1.25, rank: 3.6, long: 2.6 },
   gun: { ranks: 1, rank: 9, long: 18 },
   dead: null, // metres within which the fallen are drawn, if further
-  firing: 3, // ranks that fire, one after the other
-  cycle: 86, // seconds from a man's shot to his next. Set it to 60 / shots a minute of a man in the firing ranks
-  misfire: 0.15, // share of pulls that only flash in the pan. Our estimate for a dry day
+  misfire: 0.3, // share of pulls that only flash in the pan, as in battle.js
   bayonets: u => !!u.b?.steel,
   flags: null, // Flags, if battalions should carry their colours
   colours: u => (u.side ? 'dutch' : 'navarre'), // which of FLAGS a battalion carries
@@ -57,6 +56,7 @@ export class Troops {
    */
   constructor(men, smoke, height, set = {}) {
     Object.assign(this, { men, smoke, height, set: { ...SETTINGS, ...set } });
+    this.kit = new Kit(men);
     this.apart = new Apart(); // nobody inside anybody
     this.about = []; // single riders and carts near the eye: { x, z }
     this.near = new Map(); // units drawn as men at the moment
@@ -221,7 +221,7 @@ export class Troops {
         gone: 1,
         took: 1,
         since: 0,
-        fire: u.state === 'firing' ? (1 + random()) * this.set.cycle : -1,
+        guns: foot ? arms(n, u.state === 'firing') : null,
         grid: new Int32Array(files * form.ranks).fill(-1), // who stands in each place, by ranks from the front
         px: new Float32Array(n),
         pz: new Float32Array(n),
@@ -238,8 +238,8 @@ export class Troops {
         pc: new Uint8Array(n),
         pt: new Float32Array(n),
         bl: new Float32Array(n),
-        shot: new Int32Array(n).fill(-1), // the last round he has pulled his trigger for
         fired: new Uint8Array(n),
+        bay: new Uint8Array(n).fill(this.set.bayonets(u) && u.state !== 'firing' ? 1 : 0), // bayonet in the barrel
         colours: [],
       };
     const { flags, colours } = this.set;
@@ -428,13 +428,11 @@ export class Troops {
 
   act(s, dt) {
     const { u, foot, grid } = s,
-      { cycle, firing } = this.set,
-      steel = foot && this.set.bayonets(u),
+      steel = foot && this.set.bayonets(u) && u.state !== 'firing', // plugged into the barrel: nobody fires with it
       row = LOOKROW[u.look] ?? 0,
       broken = u.state === 'broken',
       melee = u.state === 'melee';
-    if (foot && u.state === 'firing') s.fire = s.fire < 0 ? cycle : s.fire + dt;
-    else s.fire = -1;
+    if (foot && u.state === 'firing') tell(s, this.t, this.set.misfire);
     for (const i of grid) {
       if (i < 0) continue;
       const seed = s.seed[i],
@@ -445,11 +443,14 @@ export class Troops {
       else if (moving) {
         const run = s.v[i] > 2.1;
         this.play(s, i, run ? (steel ? C.chargeRun : C.run) : C.walk, dt, run ? s.v[i] / 3 : s.v[i] / 1.35, true);
-      } else if (melee) this.fight(s, i, r, steel, dt);
-      else if (s.fire >= 0 && r < firing) this.fireDrill(s, i, r, dt);
-      else this.play(s, i, u.state === 'firing' ? C.ready : steel ? C.guard : C.stand, dt, 0.9 + seed * 0.2, true);
+      } else if (melee) {
+        s.bay[i] = steel ? 1 : 0;
+        this.fight(s, i, r, steel, dt);
+      } else if (foot && s.bay[i] !== +steel && s.guns.work[i] < 0) this.plug(s, i, steel, dt);
+      else if (foot && handle(this, s, i, r, dt, fusil(seed)));
+      else this.play(s, i, steel ? C.guard : C.stand, dt, 0.9 + seed * 0.2, true);
       if (s.bl[i] > 0) s.bl[i] = max(0, s.bl[i] - dt * 4.5);
-      this.men.put(
+      const near = this.men.put(
         foot ? 'musket' : 'horse',
         s.px[i],
         s.pz[i],
@@ -459,12 +460,28 @@ export class Troops {
         s.pc[i],
         s.pt[i],
         s.bl[i],
-        steel ? 1 : 0,
+        foot ? s.bay[i] + (broken && (seed * 389) % 1 < 0.4 ? 2 : 0) + (u.side ? 0 : 4) : 0, // some throw their arms away
         row,
         seed,
         min(1, s.fired[i] / 9),
         u.side,
       );
+      if (foot)
+        this.kit.put(
+          near,
+          { flint: fusil(seed), charges: u.side, steel: s.bay[i] },
+          s.px[i],
+          s.pz[i],
+          s.ph[i],
+          s.clip[i],
+          s.ct[i],
+          s.pc[i],
+          s.pt[i],
+          s.bl[i],
+          row,
+          seed,
+          min(1, s.fired[i] / 9),
+        );
     }
   }
 
@@ -483,49 +500,24 @@ export class Troops {
     return s.ct[i] >= dur;
   }
 
-  /** Each rank in turn presents and fires while those in front of it kneel, then loads until its turn comes again. */
-  fireDrill(s, i, r, dt) {
-    const { cycle, firing, misfire } = this.set,
-      seed = s.seed[i],
-      own = (seed * 331) % 1,
-      turn = k => s.fire - (k * cycle) / firing, // since the first cue of rank k
-      since = turn(r) - own * 0.5,
-      round = floor(since / cycle),
-      g = since - round * cycle;
-    if (round >= 1 && g < PRESENT + FIRE) {
-      if (g < PRESENT) return void this.play(s, i, C.present, dt, 1, false, g);
-      if (s.shot[i] !== round && g < PRESENT + 0.5) {
-        s.shot[i] = round;
-        this.shoot(s, i, random() < misfire);
-      }
-      return void this.play(s, i, C.fire, dt, 1, false, g - PRESENT);
-    }
-    for (let k = r + 1; k < firing; k++) {
-      const c = turn(k) + 1.3;
-      if (c >= cycle && c % cycle < PRESENT + FIRE + 1.6)
-        return void this.play(s, i, C.kneel, dt, 1, false, min(0.7, (c % cycle) * 0.8));
-    }
-    const slow = (seed * 57) % 1,
-      flint = slow < 0.12, // six fusils to a company of fifty
-      clip = flint ? C.reloadFlint : C.reloadMatch,
-      { dur } = CLIPS.foot[clip],
-      takes = min(dur * (0.88 + 0.24 * own), cycle - 6);
-    const l = g - PRESENT - FIRE;
-    if (round >= 1 && l < takes) this.play(s, i, clip, dt, 1, false, (l / takes) * dur);
-    else this.play(s, i, C.ready, dt, 0.9 + seed * 0.2, true);
+  /** Fixes his bayonet or takes it out. */
+  plug(s, i, steel, dt) {
+    const name = steel ? 'fixBayonet' : 'drawBayonet';
+    if (this.play(s, i, C[name], dt, 0.7 + 0.4 * s.seed[i], false)) s.bay[i] = +steel;
   }
 
-  shoot(s, i, fails) {
+  /** fails: only the priming burns. low: he kneels. */
+  shoot(s, i, fails, low, flint) {
     const { smoke, t } = this,
-      gun = GUNS[s.u.side ? 'allied' : 'french'][0],
+      gun = GUNS[s.u.side ? 'allied' : 'french'][flint ? 1 : 0],
       x = s.px[i],
       z = s.pz[i],
-      m = firer(s.seed[i], x, z, s.ph[i], this.height(x, z), false);
+      m = firer(s.seed[i], x, z, s.ph[i], this.height(x, z), low);
     flashPan(smoke, m, t, gun.pan);
     if (fails) return;
     s.fired[i] = min(200, s.fired[i] + 1);
     const p = m.at(...MUZZLE);
-    smoke.shot(...p, m.h, t + F.lockDelay * 1.2 * (0.5 + random()), gun.muzzle, gun.jet);
+    smoke.shot(...p, m.h, t + F.lockDelay * (flint ? 0.7 : 1.2) * (0.5 + random()), gun.muzzle * s.guns.share, gun.jet);
     this.set.onShot?.(...p, s.u);
   }
 

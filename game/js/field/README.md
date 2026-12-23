@@ -38,17 +38,16 @@ on top of the haze sheet: thin the haze (`uFade`) near the camera, or the same s
 
 `id, x, z, h, w, men, men0, type 'foot' | 'horse' | 'gun', side, look, state, speed, seed`, as in battle.js. Units are only read, never changed.
 
-| state                 | what the men do                                                                                                               |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| steady, moving        | stand, or walk, trot or gallop at the speed they really move                                                                  |
-| firing                | three ranks fire in turn, those in front kneeling, then load for a minute (matchlock) or 40 seconds (one man in eight, fusil) |
-| charging              | gallop                                                                                                                        |
-| melee                 | both sides close the last metres and strike                                                                                   |
-| broken                | run, scattered; the colours vanish                                                                                            |
-| any, when `men` drops | that many fall, mostly in front, and stay where they fell; the men behind step up                                             |
+| state                 | what the men do                                                                                                                                                                                                                                                                   |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| steady, moving        | stand, or walk, trot or gallop at the speed they really move                                                                                                                                                                                                                      |
+| firing                | the French fire by ranks, those in front kneeling, the Allies by platoons: they level, aim for about 2.5 seconds and fire together at the moment of the shot in `B.shots` (`u.due`, `u.volley`; see volleys.js). Then each man loads at his own pace, 35 to 40 seconds, and waits |
+| charging              | gallop                                                                                                                                                                                                                                                                            |
+| melee                 | both sides close the last metres and strike                                                                                                                                                                                                                                       |
+| broken                | run, scattered; the colours vanish                                                                                                                                                                                                                                                |
+| any, when `men` drops | that many fall, mostly in front, and stay where they fell; the men behind step up                                                                                                                                                                                                 |
 
-Settings (`SETTINGS` in troops.js, or the last argument): reach, ranks and spacing, `cycle` (seconds between a man's shots: keep it in
-step with the rate of fire in battle.js), misfires, who carries bayonets, colours, and `onShot(x, y, z, unit)` for sound.
+Settings (`SETTINGS` in troops.js, or the last argument): reach, ranks and spacing, misfires (`VOLLEY` in volleys.js has the times between the words of command), who carries bayonets, colours, and `onShot(x, y, z, unit)` for sound.
 
 ## Good to know
 
@@ -56,9 +55,10 @@ step with the rate of fire in battle.js), misfires, who carries bayonets, colour
 - Tested in that view with 64,000 men: up to 25 units and 10,000 men near the camera take 1 to 4 ms of processor time a picture, on a
   machine with no graphics card. Not yet tried on a real one.
 - Bodies: at most 12,000, oldest go first. Units that lose men out of view leave bodies too.
-- Our estimates: misfires (15%), the share of fusils (6 in a company of 50 is sourced, applied to all), files closing up at once.
+- Our estimates: misfires (30%, as in battle.js), the share of fusils (6 in a company of 50 is sourced, applied to all), files closing up at once.
   The three ranks firing with those in front kneeling: Chandler pp. 115-116. Most looks and flags are invented, see looks.js and flags.js.
-- Batteries: `Guns` (guns.js), called after `troops.frame` with the same arguments. Which pieces stood at Fleurus, the crews' loading time and the recoil are guesses, see js/cannon/data.js.
+- Batteries: `Guns` (guns.js), called after `troops.frame` with the same arguments. Which pieces stood at Fleurus, the crews' loading time and the recoil are guesses, see js/cannon/data.js. Who does what, where each tool lies and who may hold it: js/cannon/duties.js.
+- What a man has in his hands (match, flask, charge, ball, wad, ramrod, bayonet) is drawn only from the step at which he takes it to the step at which he puts it back: `LOADING` in js/draw/load-poses.js, js/draw/kit.js.
 - Not here: drummers, squares, pikes, trodden corn, seeing your own men through smoke.
 
 ## The whole zoomed-in view: `Film`

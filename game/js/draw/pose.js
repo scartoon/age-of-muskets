@@ -12,13 +12,33 @@ export const REST = {
   hd: [0, 0],
   fl: [0.1, 0.07, 0.03],
   fr: [-0.1, 0.07, -0.02],
-  w: [0.17, 1.34, 0.02],
-  d: [0, 0.84, -0.54],
-  hl: -0.36,
+  w: [0.2, 1.54, 0], // on the shoulder, the hand four fingers from the end of the butt (Giffart, fig. 18)
+  d: [0.05, 0.56, -0.83],
+  hl: -0.33,
   hr: [-0.24, 0.82, 0.06],
   rod: [0, 0.07],
   lie: 0,
   elb: 0,
+  free: 0, // the ramrod: 0 along the musket (rod), 1 in his hand alone, its end at 'at', pointing along 'to'
+  at: [0, 1, 0.3],
+  to: [0, 1, 0],
+  tip: [0, -1, 0.3], // which way the thing in his right hand points
+  cord: [0, 0], // the free end of his match: in the right hand, in the cock. What is left of 1: between the fingers of the left
+};
+/** Where the match sits in the cock, from the lock: left, up, along the barrel. */
+export const COCK = [-0.03, 0.082, 0.05];
+const MATCH = 1.15, // metres of match he carries in the hand: the loop reaches his knee (Giffart, figs 26 to 52)
+  HIP = [-0.2, 1.0, 0.03], // where the cords of the powder flasks come from, on a man standing upright
+  BREAST = [-0.03, 1.27, 0.17]; // and where a charge hangs from the bandolier
+/** Bones that carry what he has in his hands. Their places before any movement, for the shader. */
+export const HAND = {
+  right: 13,
+  left: 14,
+  hip: 15,
+  end: 16,
+  loop: [17, 18, 19],
+  breast: 20,
+  bind: { 15: HIP, 20: BREAST },
 };
 export function flat(k) {
   const p = { ...REST, ...k },
@@ -41,6 +61,11 @@ export function flat(k) {
     ...p.rod,
     p.lie,
     p.elb,
+    p.free,
+    ...p.at,
+    ...V(...p.to).normalize(),
+    ...V(...p.tip).normalize(),
+    ...p.cord,
   ];
 }
 export const mix = (a, b, t) => a.map((v, i) => lerp(v, b[i], t));
@@ -102,7 +127,12 @@ export function solveMan(p) {
     hr = g(5),
     rod = g(2),
     lie = g(1)[0],
-    elb = g(1)[0];
+    elb = g(1)[0],
+    free = g(1)[0],
+    at = g(3),
+    to = g(3),
+    tip = g(3),
+    cord = g(2);
   const B = [],
     pel = M()
       .makeRotationFromEuler(E.set(rot[0], rot[1], rot[2], 'YXZ'))
@@ -126,15 +156,19 @@ export function solveMan(p) {
     /* upright: lock faces forward */
   }
   B[11] = M().makeBasis(X, Y, D).setPosition(W);
-  B[12] = M()
-    .makeBasis(X, Y, D)
-    .setPosition(
+  const along = V(...to)
+      .lerp(D, 1 - free)
+      .normalize(),
+    end = V(...at).lerp(
       W.clone()
         .addScaledVector(D, rod[1])
         .addScaledVector(Y, -0.021 * (1 - rod[0]) + 0.012 * rod[0]),
+      1 - free,
     );
+  B[12] = free ? frame(along, end) : M().makeBasis(X, Y, D).setPosition(end);
   const hand = h => V(h[2], h[3], h[4]).lerp(W.clone().addScaledVector(D, h[1]).addScaledVector(Y, -0.02), h[0]);
-  const back = V(0, 0, 1).transformDirection(chest),
+  const palm = [],
+    back = V(0, 0, 1).transformDirection(chest),
     side = V(1, 0, 0).transformDirection(chest);
   for (const [s, h, a, b] of [
     [1, hl, 3, 4],
@@ -148,6 +182,7 @@ export function solveMan(p) {
     const [k, e] = limb(S, hand(h), 0.29, 0.27, pole);
     B[a] = segment(S, k, back);
     B[b] = segment(k, e, back);
+    palm.push(e);
   }
   const fw = V(0, 0, 1).transformDirection(pel);
   for (const [s, f, a, b] of [
@@ -164,5 +199,34 @@ export function solveMan(p) {
     B[a] = segment(H, k, fw);
     B[b] = segment(k, e, fw);
   }
+  // what he holds, and his match hanging in a loop from the left hand to wherever its other end is
+  const [L, R] = palm,
+    T = V(...tip).normalize(),
+    cock = W.clone().addScaledVector(X, COCK[0]).addScaledVector(Y, COCK[1]).addScaledVector(D, COCK[2]),
+    other = L.clone()
+      .add(V(-0.05, 0, 0.03))
+      .multiplyScalar(1 - cord[0] - cord[1])
+      .addScaledVector(R, cord[0])
+      .addScaledVector(cock, cord[1]),
+    deep = 0.5 * sqrt(max(0.01, MATCH * MATCH - other.distanceToSquared(L)));
+  B[HAND.right] = B[HAND.hip] = B[HAND.breast] = frame(T, R);
+  B[HAND.left] = frame(V(0, 0, 1), L);
+  B[HAND.end] = frame(V(0, 0, 1), other);
+  // wide apart it hangs in a curve, close together in a narrow loop with a round bottom
+  const wide = min(1, other.distanceTo(L) / MATCH),
+    spread = 0.03 + 0.22 * wide;
+  HAND.loop.forEach((b, i) => {
+    const t = 0.5 + (i - 1) * spread,
+      q = L.clone().lerp(other, t);
+    q.y = max(0.03, q.y - deep * (1 - (2 * t - 1) ** 2 - (i === 1 ? 0 : 0.03)));
+    q.x -= (i - 1) * 0.03 * (1 - wide);
+    B[b] = frame(V(0, 0, 1), q);
+  });
   return B;
+}
+/** A thing that points along d with its origin at p. */
+function frame(d, p) {
+  const up = Math.abs(d.y) > 0.9 ? V(0, 0, 1) : V(0, 1, 0),
+    x = up.cross(d).normalize();
+  return M().makeBasis(x, d.clone().cross(x), d).setPosition(p);
 }

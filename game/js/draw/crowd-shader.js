@@ -3,10 +3,11 @@
 import * as THREE from 'three';
 import { sides, time } from './light.js';
 import { ORIGINS } from './models.js';
+import { HAND } from './pose.js';
 
 const SKIN_HEAD = `
 attribute vec4 aBone; attribute vec4 aCol; attribute vec4 iPos; attribute vec4 iAnim; attribute vec4 iTint;
-uniform sampler2D uClips; uniform float uT; uniform vec2 uSides; flat varying vec4 vDress; flat varying vec2 vPlain; varying float vLow; varying vec4 vCol; varying vec3 vBind; uniform vec3 uBind[19];
+uniform sampler2D uClips; uniform float uT; uniform vec2 uSides; flat varying vec4 vDress; flat varying vec2 vPlain; varying float vLow; varying vec4 vCol; varying vec3 vBind; uniform vec3 uBind[21];
 mat4 boneRow(int b, int f){ vec4 a=texelFetch(uClips,ivec2(b*3,f),0),c=texelFetch(uClips,ivec2(b*3+1,f),0),d=texelFetch(uClips,ivec2(b*3+2,f),0); return transpose(mat4(a,c,d,vec4(0.,0.,0.,1.))); }
 mat4 boneAt(int b, float f){ int i=int(f); float t=f-float(i); mat4 m=boneRow(b,i); return t<.02?m:m*(1.-t)+boneRow(b,i+1)*t; }
 mat4 poseOf(int b){ mat4 m=boneAt(b,iAnim.x); return iAnim.z>.01 ? m*(1.-iAnim.z)+boneAt(b,iAnim.y)*iAnim.z : m; }
@@ -28,8 +29,9 @@ void placeMan(inout vec3 p, inout vec3 n){
  mat4 m=poseOf(b); vec4 q=m*vec4(p,1.); vec3 k=mat3(m)*n;
   float w2=aBone.z/255.; vCol=aCol; vBind=position+float(b)*.37;
   if(w2>.004){ int c=int(aBone.y+.5); mat4 m2=poseOf(c); vec4 q2=m2*vec4(p+uBind[b]-uBind[c],1.); q=mix(q,q2,w2); k=mix(k,mat3(m2)*n,w2); }
-  float slot=aBone.w; int fl=int(iAnim.w+.5); bool plug=slot>14.5&&slot<15.5||slot>99.;
+  float slot=aBone.w; int fl=int(iAnim.w+.5); bool charges=slot>199.; if(charges) slot-=200.; bool plug=slot>14.5&&slot<15.5||slot>99.;
   #ifdef FOOT
+  if(charges&&(fl&4)!=0) q.xyz=vec3(0.,.9,0.);     // he has powder flasks, no bandolier
   if((plug&&(fl&1)==0)||((fl&2)!=0&&(b==11||b==12))) q.xyz=vec3(0.,.9,0.);
   #endif
   if(slot>99.) slot-=106.;
@@ -48,7 +50,12 @@ export function crowdMaterial(mat, clips, dress, foot, depth, near) {
     sh.uniforms.uClips = { value: clips };
     sh.uniforms.uT = time;
     sh.uniforms.uSides = sides;
-    sh.uniforms.uBind = { value: ORIGINS(foot).map(o => new THREE.Vector3(...o)) };
+    sh.uniforms.uBind = {
+      value: Array.from(
+        { length: 21 },
+        (_, b) => new THREE.Vector3(...((foot && HAND.bind[b]) || ORIGINS(foot)[b] || [0, 0, 0])),
+      ),
+    };
     sh.uniforms.uDress = { value: dress };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + SKIN_HEAD);
     if (depth)
@@ -109,7 +116,7 @@ export function crowdMaterial(mat, clips, dress, foot, depth, near) {
         )
         .replace(
           '#include <opaque_fragment>',
-          'outgoingLight=clamp(outgoingLight,vec3(0.),vec3(3.)); if(outgoingLight.r!=outgoingLight.r) outgoingLight=vec3(.05);\n#include <opaque_fragment>',
+          'outgoingLight=clamp(outgoingLight,vec3(0.),vec3(3.)); if(outgoingLight.r!=outgoingLight.r) outgoingLight=vec3(.05); if(int(vDress.y+.5)==21) outgoingLight+=vec3(1.3,.32,.05);\n#include <opaque_fragment>',
         );
     }
   };
