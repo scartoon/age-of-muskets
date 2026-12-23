@@ -16,6 +16,7 @@ import { keepOut, OPEN, part } from './obstacles.js';
 const { random } = Math; // looks only
 const ORDER = Object.keys(STEPS);
 const LIT = 1.1; // seconds from the match to the shot
+const FLIGHT = 40; // seconds for which gunners who leave their guns are seen running
 const PATIENT = 8; // seconds he waits for a tool that another still has
 /** Where each thing lies that there is one of: [the word in g.lies, the item, its place, its shape]. */
 const LYING = Object.entries(ITEMS)
@@ -134,7 +135,6 @@ export class Guns {
         continue;
       }
       if (!s) {
-        if (u.state === 'gone') continue;
         this.near.set(u, (s = this.muster(u)));
       }
       this.serve(s, dt);
@@ -147,7 +147,6 @@ export class Guns {
     const { apart } = this.troops;
     for (const s of this.shown) {
       for (const g of s.guns) this.draw(g);
-      if (s.u.state === 'gone') continue;
       for (const m of s.men) {
         const p = [apart.x[m.at], apart.z[m.at]];
         if (s.near.solid.length && (p[0] !== m.x || p[1] !== m.z)) keepOut(s.near, p, 0.4);
@@ -177,12 +176,23 @@ export class Guns {
       s.guns.push(g);
       this.place(s, g, k);
     }
-    const at = {};
+    if (u.state === 'gone')
+      s.away = FLIGHT; // guns that were left before anyone looked
+    else this.crew(s);
+    s.fresh = true;
+    return s;
+  }
+
+  /** The men of a battery at their guns, or so many metres behind them, on their way. */
+  crew(s, behind = 0) {
+    const { u } = s,
+      at = {};
+    s.men = [];
     for (let i = 0; i < u.men; i++) {
       const g = s.guns[i % s.guns.length],
         r = floor(i / s.guns.length);
       post(null, g, r, at);
-      const p = [at.x, at.z];
+      const p = [at.x - sin(s.h) * behind, at.z - cos(s.h) * behind];
       keepOut(s.near, p, 0.4);
       const seed = (((i + 1) * 0.618034 + u.seed * 7.13) % 1) * 0.998 + 0.001;
       s.men.push({
@@ -200,8 +210,6 @@ export class Guns {
         seed,
       });
     }
-    s.fresh = true;
-    return s;
   }
 
   /** Houses and trees in the way of the battery where it is now: Obstacles, from Troops. */
@@ -237,8 +245,16 @@ export class Guns {
 
   serve(s, dt) {
     const { u } = s,
-      left = u.state === 'broken' || u.state === 'gone';
-    this.lose(s);
+      gone = u.state === 'gone',
+      left = u.state === 'broken' || gone;
+    if (gone) {
+      s.away = (s.away ?? 0) + dt;
+      if (s.away > FLIGHT) s.men.length = 0;
+    } else {
+      if (s.away) this.crew(s, 45); // they come back to their guns
+      s.away = 0;
+      this.lose(s);
+    }
     if (!left) {
       const x = s.x,
         z = s.z,
@@ -257,7 +273,6 @@ export class Guns {
       g.moving = s.moving;
       if (s.moving) g.wheel += s.go;
     });
-    if (u.state === 'gone') return;
     if (s.fresh || s.moving || left || dt > this.set.cycle / 3) this.tidy(s, !s.moving && !left);
     s.fresh = false;
     for (const m of s.men) this.step(s, m, dt, left);
@@ -299,7 +314,6 @@ export class Guns {
       if (g.moving) continue;
       for (const [k, r] of HEAPS) put(STORES[k][0], STORES[k][1] + g.back, r);
     }
-    if (s.u.state === 'gone') return;
     for (const m of s.men) m.at = apart.man(m.x, m.z, 0.8, m.v > 0.4 ? 1 : 0, s.u.side);
   }
 
@@ -562,8 +576,11 @@ export class Guns {
       P = {};
     let job = null;
     if (fled) {
-      P.x = u.x + (m.seed - 0.5) * u.w;
-      P.z = u.z + (((m.seed * 917) % 1) - 0.5) * 34;
+      // away from the enemy, each his own way
+      const back = 110 + ((m.seed * 917) % 1) * 50,
+        side = (m.seed - 0.5) * (u.w + 80);
+      P.x = s.x - sin(s.h) * back - cos(s.h) * side;
+      P.z = s.z - cos(s.h) * back + sin(s.h) * side;
     } else if (g.moving) post(null, g, r, P);
     else {
       job = this.job(g, r);
@@ -578,7 +595,7 @@ export class Guns {
       d = hypot(dx, dz);
     s.late = max(s.late, min(150, far));
     if (dt > 0) {
-      if (d > (s.near.solid.length ? 150 : 90)) {
+      if (d > (fled ? 400 : s.near.solid.length ? 150 : 90)) {
         const p = [P.x, P.z];
         keepOut(s.near, p, 0.4);
         Object.assign(m, { x: p[0], z: p[1], v: 0 });

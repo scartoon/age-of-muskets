@@ -410,7 +410,11 @@ export class Troops {
             ? s.h + (seed - 0.5) * 1.2
             : s.h +
               aside +
-              (u.fall ? wrap(atan2(u.fall[0] - u.x, u.fall[1] - u.z) - s.h) : s.box && d < 4 ? SPOT.turn : 0); // beaten men face about
+              (u.fall || u.about
+                ? wrap((u.fall ? atan2(u.fall[0] - u.x, u.fall[1] - u.z) : u.about) - s.h)
+                : s.box && d < 4
+                  ? SPOT.turn
+                  : 0); // beaten men face about
         s.ph[i] += wrap(face - s.ph[i]) * min(1, dt * 3);
       }
     }
