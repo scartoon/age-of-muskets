@@ -408,7 +408,13 @@ export class Guns {
         3.9,
         true,
       );
-    smoke.puff(g.x - X * p.barrel * 0.33, y + 0.15, g.z - Z * p.barrel * 0.33, g.h, t, 3);
+    smoke.fire.cannon(
+      () => [g.x + X * out, y, g.z + Z * out],
+      [g.x - X * p.barrel * 0.33, y + 0.12, g.z - Z * p.barrel * 0.33],
+      g.h,
+      t,
+      p.charge,
+    );
     const clouds = ceil((area * 0.9) / 90),
       parcels = min(44, ceil(area / 45));
     for (let k = 0; k < clouds; k++) {
@@ -433,18 +439,6 @@ export class Guns {
         r = reach * (0.9 + 0.16 * random());
       smoke.puff(x + sin(h) * 0.5 * a * r, y, z + cos(h) * 0.5 * a * r, h, t, 4, (area * 0.7) / parcels, a, r * 0.5);
     }
-    for (let k = 0; k < 7; k++)
-      smoke.puff(
-        x + X * k * 0.3,
-        y,
-        z + Z * k * 0.3,
-        g.h + (random() - 0.5) * 0.12,
-        t + k * 0.004,
-        1,
-        0,
-        0,
-        reach * 0.55,
-      );
     this.set.onShot?.(x, y, z, s.u, i);
   }
 
