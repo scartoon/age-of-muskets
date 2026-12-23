@@ -1,6 +1,7 @@
 // The movements of horse and rider. js/sound/fight.js times its blows by hSlash.
 import { sin, cos, min, max, PI } from '../core/maths.js';
 import { impactHorsePoses } from '../impact/clips.js';
+import { aliveRides } from '../alive/clips.js';
 import { riderPoses } from '../regiment/clips.js';
 import { E, M, V, lerp, limb, segment } from './pose.js';
 
@@ -51,6 +52,7 @@ export function solveHorse(c) {
     .clone()
     .multiply(T(0, 0.62, 0))
     .multiply(R(-(c.lean || 0) * 0.6, -(c.twist || 0) * 0.5));
+  B[19] = B[13]; // his hat: see HAND.hat in pose.js
   const P = v => V(...v).applyMatrix4(t),
     fw = V(0, 0, 1).transformDirection(t),
     sd = V(1, 0, 0).transformDirection(t);
@@ -227,4 +229,4 @@ export const HORSE_POSES = {
     };
   },
 };
-Object.assign(HORSE_POSES, riderPoses(HORSE_POSES));
+Object.assign(HORSE_POSES, riderPoses(HORSE_POSES), aliveRides(HORSE_POSES));

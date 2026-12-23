@@ -5,7 +5,7 @@ import { solveMan } from './pose.js';
 import { FOOT_POSES } from './foot-poses.js';
 import { HORSE_POSES, solveHorse } from './horse-poses.js';
 
-const TEXW = 63; // 3 texels a bone, up to 21 bones
+const TEXW = 66; // 3 texels a bone, up to 22 bones
 
 /** set: 'foot' or 'horse'. */
 export function bakeClips(set) {

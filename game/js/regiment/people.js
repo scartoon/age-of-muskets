@@ -2,6 +2,7 @@
 // chaplain and the surgeon; on horseback the captain, the cornets with the standards, trumpeters, a kettledrummer. They come on top of
 // the unit's men and decide nothing. Which there are and where they stand is in roles(), below. The evidence is in README.md.
 import * as THREE from 'three';
+import { AHEAD, person, preaches } from '../alive/alive.js';
 import { C, CLIPS } from '../content/clips.js';
 import { atan2, cos, floor, hypot, max, min, round, sin, wrap } from '../core/maths.js';
 import { handmade } from '../draw/kit.js';
@@ -91,7 +92,7 @@ function roles(u, files, ranks) {
   for (let k = 0; k < 2 * n - 4; k++)
     add('sergeant', { c: c(((k + 0.5) / (2 * n - 4)) * files), r: last, aside: lane, back: 1.4 });
   if (first) {
-    add('priest', { c: c(mid - 5), r: last, back: 13, col: 'rear' });
+    add('priest', { c: c(mid - 5), r: last, aside: lane, back: 13, col: 'rear', fore: AHEAD });
     add('surgeon', { c: c(mid + 5), r: last, back: 14, col: 'rear' });
     add('surgeon', { c: c(mid + 7), r: last, back: 14.6, col: 'rear' });
   }
@@ -202,7 +203,8 @@ export class People {
     const { form, files } = s,
       { role, seed } = p,
       loose = s.u.state === 'broken' ? 1 : s.mess; // as in Troops.place()
-    let { c, r, aside, back } = role;
+    let { c, r, aside, back } = role,
+      face = 0;
     if (s.div > 1 && s.foot) {
       // in divisions the drums go before the first one, the others in the room between two
       const per = Math.ceil(files / s.div);
@@ -220,7 +222,10 @@ export class People {
         r = 0;
         back = -2.2 - floor(i / 3) * 1.5;
       } else if (r === form.ranks - 1 && back > 0) back = 1.3;
-    } else if (s.calm && role.fore) ({ r, back } = role.fore);
+    } else if (s.calm && role.fore && (p.kind !== 'priest' || preaches(s.u, this.troops.t))) {
+      ({ r, back } = role.fore);
+      face = role.fore.turn ?? 0;
+    }
     const q = r * files + c,
       o = s.box ? square(q, files, form, s.box, SPOT) : stand(q, files, s.div, form, SPOT),
       turn = s.box ? o.turn : 0;
@@ -235,7 +240,7 @@ export class People {
       a = s.near.solid.length ? part(s.near, l, -b) : l,
       k = cos(s.h),
       n = sin(s.h);
-    return [s.x - k * a - n * b, s.z + n * a - k * b, turn];
+    return [s.x - k * a - n * b, s.z + n * a - k * b, turn + face];
   }
 
   walk(s, units, dt) {
@@ -436,6 +441,8 @@ export class People {
       run = v > 2.1,
       pace = run ? v / 3 : v / 1.35,
       pick = (still, walk, fast) => (run ? [C[fast], pace] : go ? [C[walk], pace] : [C[still], 0.85 + p.seed * 0.3]);
+    const does = u.does && person(this.troops, s, p);
+    if (does) return does;
     if (p.after || (kind === 'ensign' && !p.flag)) return pick('gStand', 'gWalk', 'gRun');
     if (kind === 'ensign')
       return s.calm && s.div < 2 // in a column there is no room for it behind him
@@ -482,7 +489,7 @@ export class People {
             ? (troops.t + p.seed * 0.09) % list[clip].dur
             : p.seed * 4;
       }
-      p.t = (p.t + dt * rate) % list[clip].dur;
+      p.t = foot && hands !== undefined ? hands : (p.t + dt * rate) % list[clip].dur; // foot: 'hands' are seconds into it
       if (p.bl > 0) p.bl = max(0, p.bl - dt * 3.5);
       troops.minds.person(s, p, dt);
       const own = [p.clip, p.t, p.was, p.wasT, p.bl],
