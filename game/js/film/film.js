@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { PI, abs, cos, max, min, round, sin } from '../core/maths.js';
 import { Flags } from '../draw/flags.js';
-import { HAZE, SUN, time, wind } from '../draw/light.js';
+import { HAZE, sides, SUN, time, wind } from '../draw/light.js';
 import { Men } from '../draw/men.js';
 import { Picture } from '../draw/picture.js';
 import { QUALITY } from '../draw/quality.js';
@@ -22,6 +22,7 @@ import { Vapour } from './vapour.js';
 export const FILM = {
   reach: 340, // metres from the eye within which every man goes through his own drill
   dead: 700, // metres within which the fallen are drawn
+  sides: [120, 330], // metres over which coats pass from their true colours to blue for the French, red for the Allies
   air: 1 / 6500, // how fast things pale with distance. The game's 1 / 740 hid that there was no country beyond the field
   latitude: 50.5, // for the sun: degrees north
   declination: 23.1, // of the sun on the day, 1 July
@@ -55,6 +56,7 @@ export class Film {
     this.cam = new THREE.PerspectiveCamera(36, 1, 1, 30000);
     this.cam.matrixAutoUpdate = this.cam.matrixWorldAutoUpdate = false;
     sunAt(B.t, SUN);
+    sides.value.set(...FILM.sides);
     this.lights();
 
     this.land = new Land(G);

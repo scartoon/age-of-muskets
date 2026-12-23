@@ -3,7 +3,7 @@
 // Close to, Troops and Guns (js/field/) draw the same men properly; they stand in the same places, so the change hardly shows.
 import * as THREE from 'three';
 import { ceil, floor, max, min } from '../core/maths.js';
-import { SUN, time } from '../draw/light.js';
+import { sides, SUN, time } from '../draw/light.js';
 import { FLAGS } from '../draw/flags.js';
 import { LOOKS } from '../draw/looks.js';
 import { CHANGE, divisions, STAND_GLSL } from '../field/shape.js';
@@ -132,7 +132,7 @@ export class Far {
         }),
       );
     const { file, rank } = SETTINGS[kind === 'horse' ? 'horse' : 'foot'];
-    const place = `${land.glsl} ${STAND_GLSL} attribute float aPaint; uniform highp sampler2D uUnits; uniform float uT,uView; flat varying vec3 vC; varying vec2 vAt;
+    const place = `${land.glsl} ${STAND_GLSL} attribute float aPaint; uniform highp sampler2D uUnits; uniform float uT,uView; uniform vec2 uSides; flat varying vec3 vC; varying vec2 vAt;
         vec4 unit(int k){ return texelFetch(uUnits,ivec2(k,gl_InstanceID/${each}),0); } uniform vec3 uPaint[11]; uniform vec3 uSun;
         vec3 stand(vec3 p,inout vec3 n,bool shadow){ vec4 a=unit(0),b=unit(1),e=unit(2),f=unit(3),g=unit(4); float q=float(gl_InstanceID%${each}), seed=fract((q+1.)*.618034+f.w*7.13)*.998+.001, own=fract(seed*917.), loose=step(.5,b.z), l,k;
           if(q>=b.w) return vec3(1e9);
@@ -153,6 +153,7 @@ export class Far {
           ${kind === 'flag' ? 'c=1.; s=0.;' : ''}
           p=vec3(c*p.x+s*p.z,p.y,-s*p.x+c*p.z); n=vec3(c*n.x+s*n.z,n.y,-s*n.x+c*n.z); if(shadow){ p.xz-=uSun.xz/max(uSun.y,.25)*max(p.y,0.); p.y=.05*large; }
           int w=int(aPaint+.5); vC=w==0?e.rgb*(.75+.45*own):w==1?f.rgb:w==9?(q<.5?vec3(.82,.79,.7):f.rgb):w==10?vec3(.86,.84,.75):uPaint[w];
+          if(w<2) vC=mix(vC,mix(vec3(.11,.27,.68),vec3(.74,.115,.055),g.w)*(.8+.35*own),.8*smoothstep(uSides.x,uSides.y,length(vec3(at.x,groundY(at),at.y)-cameraPosition))*(w==0?1.:.5));
           ${kind === 'horse' ? 'if(w==6){ float v=fract(seed*53.7); vC=v<.45?vec3(.13,.055,.022):v<.72?vec3(.02,.017,.015):v<.92?vec3(.24,.1,.04):vec3(.42,.4,.37); }' : ''}
           return vec3(at.x+p.x,groundY(at+p.xz*${kind === 'horse' ? '1.' : '0.'})+p.y,at.y+p.z); }`,
       uniforms = {
@@ -161,6 +162,7 @@ export class Far {
         uPaint: { value: this.paint },
         uSun: { value: SUN },
         uT: time,
+        uSides: sides,
         uView: this.view,
       },
       make = shadow => {
@@ -245,6 +247,7 @@ export class Far {
         const s = this.shape(u, now);
         table[at + 16] = s.n;
         table[at + 17] = s.was;
+        table[at + 19] = u.side;
         table[at + 18] = min(1, (now - s.since) / CHANGE);
       }
       if (n) t.needsUpdate = true;
