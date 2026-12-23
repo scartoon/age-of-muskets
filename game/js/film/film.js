@@ -15,6 +15,7 @@ import { Troops } from '../field/troops.js';
 import { Far } from './far.js';
 import { Growth } from './growth.js';
 import { Land } from './land.js';
+import { Slip } from './slip.js';
 import { Town } from './town.js';
 import { Vapour } from './vapour.js';
 
@@ -78,6 +79,7 @@ export class Film {
     this.guns = new Guns(this.troops, this.scene, { reach: FILM.reach });
     this.far = new Far(this.land, this.scene, B.units);
     this.picture = new Picture(this);
+    this.slip = new Slip(this); // who is that?
     this.last = B.t;
     this.setQuality('high');
     // losses and trodden corn go on while the map covers the field
@@ -118,6 +120,7 @@ export class Film {
 
   /** The battle goes on behind the map. */
   unseen() {
+    this.slip.el.style.visibility = 'hidden';
     this.troops.frame(this.B.units, this.B.t, 0, { x: 1e6, y: 0, z: 1e6 });
     this.guns.clear();
     this.land.trample(this.B.units);
@@ -175,6 +178,7 @@ export class Film {
     s.uAir.value = air;
     smoke.frame({ t: B.t });
     this.picture.draw();
+    this.slip.frame(c, d, seen);
   }
 
   /** Shadows are sharpest close by, so their reach follows the eye. */
