@@ -6,7 +6,7 @@ import { ceil, floor, max, min } from '../core/maths.js';
 import { sides, SUN, time } from '../draw/light.js';
 import { FLAGS } from '../draw/flags.js';
 import { LOOKS } from '../draw/looks.js';
-import { CHANGE, divisions, STAND_GLSL } from '../field/shape.js';
+import { CHANGE, closed, divisions, SQUARE_GLSL, STAND_GLSL } from '../field/shape.js';
 import { SETTINGS } from '../field/troops.js';
 
 const COLUMNS = 5, // of the table, for each unit
@@ -132,9 +132,9 @@ export class Far {
         }),
       );
     const { file, rank } = SETTINGS[kind === 'horse' ? 'horse' : 'foot'];
-    const place = `${land.glsl} ${STAND_GLSL} attribute float aPaint; uniform highp sampler2D uUnits; uniform float uT,uView; uniform vec2 uSides; flat varying vec3 vC; varying vec2 vAt;
+    const place = `${land.glsl} ${STAND_GLSL} ${SQUARE_GLSL} attribute float aPaint; uniform highp sampler2D uUnits; uniform float uT,uView; uniform vec2 uSides; flat varying vec3 vC; varying vec2 vAt;
         vec4 unit(int k){ return texelFetch(uUnits,ivec2(k,gl_InstanceID/${each}),0); } uniform vec3 uPaint[11]; uniform vec3 uSun;
-        vec3 stand(vec3 p,inout vec3 n,bool shadow){ vec4 a=unit(0),b=unit(1),e=unit(2),f=unit(3),g=unit(4); float q=float(gl_InstanceID%${each}), seed=fract((q+1.)*.618034+f.w*7.13)*.998+.001, own=fract(seed*917.), loose=step(.5,b.z), l,k;
+        vec3 stand(vec3 p,inout vec3 n,bool shadow){ vec4 a=unit(0),b=unit(1),e=unit(2),f=unit(3),g=unit(4); float q=float(gl_InstanceID%${each}), seed=fract((q+1.)*.618034+f.w*7.13)*.998+.001, own=fract(seed*917.), loose=b.z==1.?1.:0., l,k, turn=0.;
           if(q>=b.w) return vec3(1e9);
           ${
             kind === 'gun'
@@ -144,9 +144,9 @@ export class Far {
                 : kind === 'crew'
                   ? `float gun=floor(q/${CREW}.); l=(gun-${((GUNS - 1) / 2).toFixed(1)})*${GAP}.+(seed-.5)*5.2; k=-(own-.35)*5.; float busy=uT*(.22+.3*own)+seed*40.; l+=sin(busy)*.9; k+=cos(busy*.8)*1.3; p.y*=1.-.35*smoothstep(.6,.9,sin(busy*1.7)); // to and fro, stooping now and then
                     `
-                  : `vec2 spot=mix(inShape(q,b.x,g.y,b.y,${file.toFixed(2)},${rank.toFixed(2)}),inShape(q,b.x,g.x,b.y,${file.toFixed(2)},${rank.toFixed(2)}),clamp(g.z*1.4-own*.4,0.,1.)); l=spot.x+(seed-.5)*mix(.22,14.,loose); k=-spot.y-(own-.5)*mix(.24,34.,loose);`
+                  : `vec2 spot=mix(inShape(q,b.x,g.y,b.y,${file.toFixed(2)},${rank.toFixed(2)}),inShape(q,b.x,g.x,b.y,${file.toFixed(2)},${rank.toFixed(2)}),clamp(g.z*1.4-own*.4,0.,1.)); l=spot.x+(seed-.5)*mix(.22,14.,loose); k=-spot.y-(own-.5)*mix(.24,34.,loose); if(b.z>1.5){ vec3 v=inSquare(q,b.x,b.y,${file.toFixed(2)},${rank.toFixed(2)},b.z-2.); l=v.x+(seed-.5)*.22; k=-v.y-(own-.5)*.24; turn=v.z; }`
           }
-          float h=a.z+(own-.5)*mix(.12,1.2,loose), c=cos(h), s=sin(h), C=cos(a.z), S=sin(a.z); vec2 at=vec2(a.x-C*l+S*k,a.y+S*l+C*k); vAt=at;
+          float h=a.z+turn+(own-.5)*mix(.12,1.2,loose), c=cos(h), s=sin(h), C=cos(a.z), S=sin(a.z); vec2 at=vec2(a.x-C*l+S*k,a.y+S*l+C*k); vAt=at;
           // seen from very far a man would be thinner than a point of the screen, and the line would flicker
           float large=clamp(length(vec3(at.x,groundY(at),at.y)-cameraPosition)*2.2/uView/1.75,1.,2.2); p*=(1.+(seed-.5)*.12)*large;
           ${kind === 'foot' || kind === 'horse' ? `p.y+=abs(sin(uT*(e.w>2.?9.:5.5)+seed*40.))*min(e.w,4.)*${kind === 'horse' ? '.06' : '.03'};` : ''}
@@ -227,7 +227,8 @@ export class Far {
         table[at + 3] = u.w;
         table[at + 4] = form ? max(2, ceil(u.men0 / form.ranks)) : 1;
         table[at + 5] = form?.ranks ?? 1;
-        table[at + 6] = u.state === 'broken' ? 1 : 0;
+        const box = kind === 'foot' && u.state !== 'broken' ? closed(u, now) : 0;
+        table[at + 6] = u.state === 'broken' ? 1 : box ? 2 + box : 0; // how far into square, if more than 2
         table[at + 7] =
           form && kind !== 'flag'
             ? u.men

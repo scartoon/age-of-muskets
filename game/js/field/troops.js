@@ -8,7 +8,7 @@ import { atan2, ceil, cos, floor, hypot, max, min, sin, sqrt, wrap } from '../co
 import { FLAGS } from '../draw/flags.js';
 import { Apart, BODY, ground, touch } from './apart.js';
 import { keepOut, OPEN, part } from './obstacles.js';
-import { divisions, extent, stand } from './shape.js';
+import { closed, divisions, extent, half, square, stand } from './shape.js';
 import { firer, flashPan, MUZZLE } from '../draw/shot.js';
 import { LOOKROW } from '../draw/looks.js';
 
@@ -100,6 +100,7 @@ export class Troops {
       if (s) for (let k = 0; k < lost; k++) this.fall(s);
       else this.near.set(u, (s = this.muster(u)));
       this.glide(s, dt);
+      s.box = s.foot ? closed(u, t) : 0;
       const div = divisions(u, s.div);
       if (div !== s.div) Object.assign(s, { div, breaks: div > s.div });
       this.look(s);
@@ -262,7 +263,7 @@ export class Troops {
   look(s) {
     const { solid } = this.set,
       { u, form, files } = s,
-      [wide, deep] = extent(files, s.div, form),
+      [wide, deep] = s.box ? [files, half(files, form)] : extent(files, s.div, form),
       loose = u.state === 'broken' ? 17 : 0;
     s.room = s.foot ? 0.4 : 0.9; // metres from a man's or a horse's middle to its side, and a little more
     s.near = solid ? solid.near(s.x, s.z, s.h, wide + loose, deep + 2 + loose, s.room, s.late ?? 0) : OPEN;
@@ -304,7 +305,7 @@ export class Troops {
     const { form, files } = s,
       own = (seed * 917) % 1,
       loose = s.u.state === 'broken',
-      { right, back } = stand(q, files, s.div, form, SPOT),
+      { right, back } = s.box ? square(q, files, form, s.box, SPOT) : stand(q, files, s.div, form, SPOT),
       file = right + (seed - 0.5) * (loose ? 14 : 0.22),
       b = back + (own - 0.5) * (loose ? 34 : 0.24) - on,
       l = s.near.solid.length ? part(s.near, file, -b) : file, // files part before a house and close up behind it
@@ -395,7 +396,7 @@ export class Troops {
             most = s.near.solid.length ? (d > 9 ? max(foot ? 2.8 : 6, top * 1.25) : top * 1.25) : top, // the way round is longer
             slack = broken ? min(1, max(0, (d - 1) / 2)) : 1, // in a crowd nobody insists on his place
             go = min(d * pull, most * dt) * slack,
-            [ex, ez] = d > 1.5 && !broken && !s.near.solid.length ? this.first(s, dx, dz, d) : [dx, dz],
+            [ex, ez] = d > 1.5 && !broken && !s.box && !s.near.solid.length ? this.first(s, dx, dz, d) : [dx, dz],
             k = d > 0.01 ? go / (hypot(ex, ez) || 1) : 0,
             p = [ox + ex * k, oz + ez * k];
           if (s.near.solid.length) keepOut(s.near, p, s.room, d > 0.5 ? to : null, [ox, oz], go);
@@ -405,7 +406,11 @@ export class Troops {
         // a man who goes round something looks where he is going
         const aside =
             s.near.solid.length && s.v[i] > 0.5 && d > 0.3 ? max(-0.7, min(0.7, wrap(atan2(dx, dz) - s.h))) : 0,
-          face = broken ? s.h + (seed - 0.5) * 1.2 : s.h + aside;
+          face = broken
+            ? s.h + (seed - 0.5) * 1.2
+            : s.h +
+              aside +
+              (u.fall ? wrap(atan2(u.fall[0] - u.x, u.fall[1] - u.z) - s.h) : s.box && d < 4 ? SPOT.turn : 0); // beaten men face about
         s.ph[i] += wrap(face - s.ph[i]) * min(1, dt * 3);
       }
     }

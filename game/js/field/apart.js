@@ -153,15 +153,16 @@ const hash = (i, j) => ((i * 73856093) ^ (j * 19349663)) & (SIZE - 1);
 
 /** The ground a whole unit covers, as an oblong: its middle, the way it faces (sine, cosine), half its breadth, half its depth. */
 export function ground(u, { ranks, rank, long }) {
-  const n = max(1, ceil((u.full || u.w) / u.w - 0.03));
+  const side = u.box && !u.box.back ? u.full / 8 + ranks * rank : 0, // a hollow square
+    n = max(1, ceil((u.full || u.w) / u.w - 0.03));
   return {
     u,
     x: u.x,
     z: u.z,
     s: Math.sin(u.h),
     c: Math.cos(u.h),
-    a: u.w / 2,
-    b: ((n * (ranks + 1) - 2) * rank + long) / 2,
+    a: side || u.w / 2,
+    b: side || ((n * (ranks + 1) - 2) * rank + long) / 2,
   };
 }
 
