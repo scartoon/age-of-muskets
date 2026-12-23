@@ -64,6 +64,25 @@ export const LOOKS = {
   staffF: { coat: '#28427f', facing: '#a32b22', lace: '#d8b65a', cloth: '#a32b22', hat: '#1d1a18' },
   gunF: { coat: '#6f7f96', facing: '#8f2b22' },
   gunD: { coat: '#5b5a52', facing: '#a34a2a' },
+  // the people of js/regiment/. Drummers and trumpeters wore a livery: the king's in royal regiments, else the colonel's (Chartrand,
+  // Les drapeaux militaires en Nouvelle-France). The shades, and all of the Allies', are ours. cloth: the sash, and banners.
+  offF: { coat: '#6f6658', facing: '#8f2b22', lace: '#d8b65a', cloth: '#e6dfcc', stocking: '#8f2b22' },
+  offA: { coat: '#5a3a2c', facing: '#2d4a78', lace: '#d8b65a', cloth: '#c9702a', stocking: '#77706a' },
+  capF: { coat: '#6f6658', facing: '#8f2b22', lace: '#d8b65a', cloth: '#8f2b22' },
+  capA: { coat: '#5a3a2c', facing: '#2d4a78', lace: '#d8b65a', cloth: '#2d4a78' },
+  drumKing: {
+    coat: '#28427f',
+    facing: '#a32b22',
+    lace: '#e6dfcc',
+    breeches: '#28427f',
+    stocking: '#a32b22',
+    cloth: '#28427f',
+  },
+  drumBuff: { coat: '#a8843f', facing: '#7c2a22', lace: '#e6dfcc', stocking: '#7c2a22', cloth: '#7c2a22' },
+  drumGreen: { coat: '#3f5c3c', facing: '#b8923f', lace: '#d8c27a', cloth: '#3f5c3c' },
+  drumDutch: { coat: '#a8602c', facing: '#2d4a78', lace: '#e6dfcc', stocking: '#2d4a78', cloth: '#a8602c' },
+  priest: { coat: '#1b1917', facing: '#1b1917', breeches: '#1b1917', stocking: '#1b1917', lace: '#1d1a18' },
+  surgeon: { coat: '#4d4133', facing: '#4d4133', lace: '#1d1a18' },
   staffA: { coat: '#8e2f25', facing: '#2d4a78', lace: '#d8b65a', cloth: '#2d4a78' },
 };
 export const LOOKROW = Object.fromEntries(Object.keys(LOOKS).map((k, i) => [k, i]));

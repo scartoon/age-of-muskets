@@ -14,9 +14,13 @@ const LEVELS = [0, 1, 2, 3].map(
   l => (figure, k) =>
     figure === 'draft' ? draftHorse(l) : figure === 'horse' ? horseman(l, k) : soldier(figure, l, k),
 );
-const CAPS = [400, 1500, 6000, 1e9]; // most men drawn at each level
-const FIGURES = ['musket', 'pike', 'horse', 'draft'], // a draft horse has no rider
+const CAPS = [400, 1500, 6000, 1e9], // most men drawn at each level
+  PEOPLE = 1500; // and most officers and musicians of each variant
+const FIGURES = ['musket', 'pike', 'person', 'horse', 'draft'], // person: no musket. A draft horse has no rider
   ridden = f => f === 'horse' || f === 'draft';
+
+const LEAN = new THREE.Matrix4(),
+  TURN = new THREE.Matrix4();
 
 /** One kind of man at one level of detail: a mesh drawn many times over. */
 class Layer {
@@ -110,7 +114,14 @@ export class Men {
         clips = this.clips[foot ? 'foot' : 'horse'];
       this.kind[t] = this.geo[t].map((variants, l) =>
         variants.map(g => {
-          const c = new Layer(g, clips, this.dress, foot, min(CAPS[l], max(1, count(t))), l === 0);
+          const c = new Layer(
+            g,
+            clips,
+            this.dress,
+            foot,
+            min(t === 'person' ? PEOPLE : 1e9, CAPS[l], max(1, count(t))),
+            l === 0,
+          );
           this.scene.add(c.mesh);
           this.layers.push(c);
           return c;
@@ -119,9 +130,9 @@ export class Men {
     }
   }
 
-  /** A tool that a man on foot holds: geometry with aBone and aCol, as in js/cannon/shapes.js. most: how many can be seen at once. */
-  tool(geometry, most) {
-    const c = new Layer(geometry, this.clips.foot, this.dress, true, most, false);
+  /** A tool that a man on foot, or a rider, holds: geometry with aBone and aCol, as in js/cannon/shapes.js. most: how many can be seen at once. */
+  tool(geometry, most, set = 'foot') {
+    const c = new Layer(geometry, this.clips[set], this.dress, set === 'foot', most, false);
     this.scene.add(c.mesh);
     this.layers.push(c);
     return c;
@@ -143,7 +154,7 @@ export class Men {
 
   /**
    * One man or horse. clip: which movement (C in content/clips.js), t: seconds into it. pclip, pt: the one he is leaving, and blend,
-   * how much of that is left (1 to 0). flags: 1 bayonet in the muzzle, 2 has lost his weapon, 4 no charges on his bandolier. row: his dress (LOOKROW).
+   * how much of that is left (1 to 0). flags: 1 bayonet in the muzzle, 2 has lost his weapon, 4 no charges on his bandolier (a 'person': no sword at his side), 8 a rider without a sword in his hand. row: his dress (LOOKROW).
    * seed: 0 to 1, his own build and shades. dirt: powder and mud, 0 to 1. side: 0 or 1, for the plain blue or red that men
    * larger than life wear. Returns the square of his distance from the eye, or nothing if he isn't in the picture.
    */
@@ -185,6 +196,35 @@ export class Men {
       dirt,
       size,
     );
+  }
+
+  /** Where a bone of his is on the field: the same sums as in crowd-shader.js, for a thing that is drawn by itself. */
+  bone(figure, b, x, z, h, clip, t, pclip, pt, blend, seed, to) {
+    const set = ridden(figure) ? 'horse' : 'foot',
+      { data, width } = this.clips[set].image,
+      e = to.elements,
+      own = k => ((seed * k) % 1) - 0.5,
+      row = (c, s) => {
+        const L = CLIPS[set][c];
+        return L.at + min(s * FPS, L.n - 1.01);
+      };
+    e.fill(0);
+    for (const [f, share] of [
+      [row(clip, t), 1 - blend],
+      [row(pclip, pt), blend],
+    ])
+      for (const [i, w] of [
+        [floor(f), share * (1 - (f % 1))],
+        [floor(f) + 1, share * (f % 1)],
+      ])
+        if (w > 0)
+          for (let r = 0; r < 3; r++)
+            for (let k = 0; k < 4; k++) e[k * 4 + r] += w * data[(i * width + b * 3 + r) * 4 + k];
+    e[15] = 1;
+    const s = 1 + (seed - 0.5) * 0.12,
+      a = h + own(97.1) * 0.16;
+    LEAN.set(s, s * own(61.7) * 0.045, 0, 0, 0, s, 0, 0, 0, s * own(83.3) * 0.05, s, 0, 0, 0, 0, 1);
+    return to.premultiply(LEAN).premultiply(TURN.makeRotationY(a).setPosition(x, this.height(x, z), z));
   }
 
   done() {
