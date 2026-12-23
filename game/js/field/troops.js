@@ -398,8 +398,26 @@ export class Troops {
         grid[p] = grid[p + files] ?? -1;
         if (grid[p] >= 0) this.minds.steps(s, grid[p]);
       }
+      if (s.foot && grid[q % files] < 0) this.closeUp(s, q % files);
       return;
     }
+  }
+
+  /** A whole file is down, as when a ball goes through it: the last man of the deepest file near by fills the gap. 'Each shot made a street, closed at once' (Relation, 1690, pp. 172-174). */
+  closeUp(s, file) {
+    const { grid, files } = s;
+    let from = -1,
+      best = 0;
+    for (let k = max(0, file - 6); k < min(files, file + 7); k++) {
+      let last = -1,
+        n = 0;
+      for (let p = k; p < grid.length; p += files) if (grid[p] >= 0) [last, n] = [p, n + 1];
+      if (n > 1 && n * 10 - Math.abs(k - file) > best) [best, from] = [n * 10 - Math.abs(k - file), last];
+    }
+    if (from < 0) return;
+    grid[file] = grid[from];
+    grid[from] = -1;
+    this.minds.steps(s, grid[file]);
   }
 
   /** What he carries, as flags of Men.put(). Some throw their arms away when they run. */

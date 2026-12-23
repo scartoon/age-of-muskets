@@ -15,6 +15,8 @@ import { handmade } from '../draw/kit.js';
 import { matchSmoke } from '../draw/match-smoke.js';
 import { LOOKROW } from '../draw/looks.js';
 import { keepOut, OPEN, part } from './obstacles.js';
+import { TEAM, Teams } from './teams.js';
+import { gait } from './troops.js';
 
 const { random } = Math; // looks only
 const ORDER = Object.keys(STEPS);
@@ -91,6 +93,7 @@ export class Guns {
       most,
       160,
     ); // of the match on the linstock
+    this.teams = new Teams(this, scene, this.material, most); // their horses
     for (const p of Object.values(PIECES)) {
       const mesh = (g, n) => {
         const m = new THREE.InstancedMesh(g, this.material, n);
@@ -135,6 +138,7 @@ export class Guns {
     this.t = t;
     this.eye = eye;
     this.shown = [];
+    this.teams.begin();
     for (const m of this.parts.values()) for (const q of Object.values(m)) q.count = 0;
     for (const u of units) {
       if (u.type !== 'gun') continue;
@@ -159,7 +163,10 @@ export class Guns {
   show(dt) {
     const { apart } = this.troops;
     for (const s of this.shown) {
-      for (const g of s.guns) this.draw(g);
+      for (const g of s.guns) {
+        this.draw(g);
+        this.teams.show(s, g, dt, gait);
+      }
       for (const m of s.men) {
         const p = [apart.x[m.at], apart.z[m.at]];
         if (s.near.solid.length && (p[0] !== m.x || p[1] !== m.z)) keepOut(s.near, p, 0.4);
@@ -168,6 +175,7 @@ export class Guns {
       }
     }
     this.troops.men.bear();
+    this.teams.done();
     for (const m of this.parts.values()) for (const q of Object.values(m)) q.instanceMatrix.needsUpdate = true;
   }
 
@@ -278,7 +286,8 @@ export class Guns {
       s.x += (u.x - s.x) * pull;
       s.z += (u.z - s.z) * pull;
       s.h += wrap(u.h - s.h) * pull;
-      s.moving = u.speed > 0.2;
+      this.teams.order(s, this.t, dt);
+      s.moving = u.speed > 0.2 || s.on || s.about > 0; // nobody serves a gun that hangs on its limber
       s.go = ((s.x - x) * sin(s.h) + (s.z - z) * cos(s.h)) / s.piece.wheel; // how far the wheels turn
     } else s.moving = false;
     this.look(s);
@@ -286,7 +295,10 @@ export class Guns {
       if (!left) this.load(s, g, dt, u.state === 'firing' && s.men.some(m => m.g === g), this.set.guns - 1 - k);
       this.place(s, g, k, dt);
       g.moving = s.moving;
-      if (s.moving) g.wheel += s.go;
+      g.about = s.about ?? 0;
+      if (s.moving) g.wheel += g.about > 0.5 ? -s.go : s.go;
+      if (!left) this.teams.move(s, g, dt);
+      else if (gone && s.away > FLIGHT) g.team = null;
     });
     if (s.fresh || s.moving || left || dt > this.set.cycle / 3) this.tidy(s, !s.moving && !left);
     s.fresh = false;
@@ -322,8 +334,9 @@ export class Guns {
   stand(s) {
     const { apart } = this.troops;
     for (const g of s.guns) {
-      const n = sin(g.h),
-        c = cos(g.h),
+      this.teams.stand(g);
+      const n = sin(g.h + PI * (g.about ?? 0)),
+        c = cos(g.h + PI * (g.about ?? 0)),
         i = apart.body(g.x, g.z, 0),
         put = (right, ahead, r) => apart.circle(i, -c * right + n * ahead, n * right + c * ahead, r),
         w = g.piece.wheel;
@@ -495,28 +508,40 @@ export class Guns {
     const { height, men } = this.troops,
       p = g.piece,
       m = this.parts.get(p),
-      s = sin(g.h),
-      c = cos(g.h),
+      about = g.about ?? 0,
+      h = g.h + PI * about, // which way the muzzle points: backwards behind horses
+      tip = about * atan2(TEAM.hold, p.trail), // the trail lies on the limber
+      s = sin(h),
+      c = cos(h),
       y = height(g.x, g.z),
       k = men.swell ? men.swell(hypot(g.x - this.eye.x, g.z - this.eye.z, y - this.eye.y)) : 1,
-      pitch = -atan2(height(g.x + s, g.z + c) - height(g.x - s, g.z - c), 2),
+      pitch = tip - atan2(height(g.x + s, g.z + c) - height(g.x - s, g.z - c), 2),
       at = (ahead, left, up) => [
         g.x + (s * ahead * cos(pitch) + c * left) * k,
         y + (up - ahead * sin(pitch)) * k,
         g.z + (c * ahead * cos(pitch) - s * left) * k,
       ],
       turn = pitch + (g.wheel % (2 * PI));
-    this.put(m.carriage, g.x, y, g.z, g.h, pitch, 0, k);
-    this.put(m.barrel, ...at(0, 0, p.bore), g.h, pitch - 0.02, 0, k);
+    this.put(
+      m.carriage,
+      g.x - s * p.wheel * sin(tip) * k,
+      y + p.wheel * (1 - cos(tip)) * k,
+      g.z - c * p.wheel * sin(tip) * k,
+      h,
+      pitch,
+      0,
+      k,
+    ); // it tips about the axle
+    this.put(m.barrel, ...at((p.bore - p.wheel) * sin(tip), 0, p.bore), h, pitch - 0.02, 0, k);
     const [up, along] = vent(p);
-    if (g.stopped) this.put(m.peg, ...at(along, 0, p.bore + up), g.h, pitch, 0, k);
-    else this.put(m.peg, ...at(along - 0.03, -up - 0.012, p.bore - 0.1), g.h, pitch, 0.2, k); // it hangs from the breech by its cord
-    this.put(m.wheel, ...at(0, 0.72, p.wheel), g.h, turn, 0, k);
-    this.put(m.wheel, ...at(0, -0.72, p.wheel), g.h, turn, 0, k);
+    if (g.stopped) this.put(m.peg, ...at(along, 0, p.bore + up), h, pitch, 0, k);
+    else this.put(m.peg, ...at(along - 0.03, -up - 0.012, p.bore - 0.1), h, pitch, 0.2, k); // it hangs from the breech by its cord
+    this.put(m.wheel, ...at(0, 0.72, p.wheel), h, turn, 0, k);
+    this.put(m.wheel, ...at(0, -0.72, p.wheel), h, turn, 0, k);
     const X = g.x + s * g.back,
       Z = g.z + c * g.back; // the chest and the balls stay where they are when the gun recoils
     if (g.moving) {
-      if (this.near.get(g.u)?.men.length) this.put(m.ropes, g.x, y, g.z, g.h, pitch, 0, k);
+      if (!about && this.near.get(g.u)?.men.length) this.put(m.ropes, g.x, y, g.z, g.h, pitch, 0, k);
       return;
     }
     this.put(m.stores, X, height(X, Z), Z, g.h, pitch, 0, k);
@@ -606,6 +631,12 @@ export class Guns {
         side = (m.seed - 0.5) * (u.w + 80);
       P.x = s.x - sin(s.h) * back - cos(s.h) * side;
       P.z = s.z - cos(s.h) * back + sin(s.h) * side;
+    } else if (g.about > 0) {
+      // beside the gun, half of them on each side
+      const right = (r % 2 ? 1 : -1) * 1.9,
+        ahead = 2.6 - floor(r / 2) * 1.5;
+      P.x = g.x - cos(g.h) * right + sin(g.h) * ahead;
+      P.z = g.z + sin(g.h) * right + cos(g.h) * ahead;
     } else if (g.moving) post(null, g, r, P);
     else {
       job = this.job(g, r);
@@ -692,6 +723,13 @@ export class Guns {
     const { g, r } = m,
       go = atan2(P.x - m.x, P.z - m.z);
     if (fled) return m.v > 0.4 ? [C.gRun, max(0.5, m.v / 2.6), undefined, go] : [C.gStand, 1, undefined, m.h];
+    if (g.about > 0.98 || (s.on && s.u.speed < 0.2))
+      return [
+        m.v > 0.3 ? C.gWalk : C.gStand,
+        m.v > 0.3 ? max(0.5, m.v / 1.35) : 1,
+        undefined,
+        m.v > 0.3 && d > 1 ? go : g.h,
+      ];
     if (g.moving)
       return [
         r > 7 ? C.gWalk : r > 5 ? C.gPush : r % 2 ? C.gPullL : C.gPullR,
