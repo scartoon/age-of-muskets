@@ -195,10 +195,13 @@ export function spot(g, [right, ahead, of], o) {
               ? g.back
               : 0),
     r = of === SPOON ? right + 0.55 - reachOf(p) : right,
-    s = Math.sin(g.h),
-    c = Math.cos(g.h);
-  o.x = g.x - c * r + s * f;
-  o.z = g.z + s * r + c * f;
+    lies = of === GROUND && g.base !== undefined, // what lies on the ground stays where it is while the gun is turned a little
+    back = lies ? g.back : 0,
+    h = lies ? g.base : g.h,
+    s = Math.sin(h),
+    c = Math.cos(h);
+  o.x = g.x + Math.sin(g.h) * back - c * r + s * (f - back);
+  o.z = g.z + Math.cos(g.h) * back + s * r + c * (f - back);
   return o;
 }
 /** How far sponge, rammer and ladle go ahead of the middle of the staff, metres. */
