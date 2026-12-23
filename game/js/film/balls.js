@@ -119,8 +119,11 @@ export class Balls {
       for (const m of b.marks) {
         if (m.flown || m.t > now) continue;
         m.flown = true;
+        if (m.v > 25 && !(b.few && random() < 0.7)) film.troops.minds.happen(b.few ? 'bullet' : 'ball', m.x, m.z);
         if (now - m.t < 7 && hypot(m.x - eye.x, m.z - eye.z) < SEEN.reach) this.strike(m, b.few);
       }
+      // those whom it is about to pass see it coming
+      if (Shots.at(b, now + 0.25, P) && P[1] - height(P[0], P[2]) < 4) film.troops.minds.happen('pass', P[0], P[2]);
       if (n >= BALLS || !Shots.at(b, now, P)) continue;
       const [x, y, z, h, el, v] = P,
         k = max(b.marks[0]?.r ?? 0.05, hypot(x - eye.x, y - eye.y, z - eye.z) * SEEN.dot);

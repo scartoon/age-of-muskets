@@ -6,11 +6,27 @@ import { ORIGINS } from './models.js';
 import { HAND } from './pose.js';
 
 const SKIN_HEAD = `
-attribute vec4 aBone; attribute vec4 aCol; attribute vec4 iPos; attribute vec4 iAnim; attribute vec4 iTint;
+attribute vec4 aBone; attribute vec4 aCol; attribute vec4 iPos; attribute vec4 iAnim; attribute vec4 iTint; attribute vec4 iMind;
 uniform sampler2D uClips; uniform float uT; uniform vec2 uSides; flat varying vec4 vDress; flat varying vec2 vPlain; varying float vLow; varying vec4 vCol; varying vec3 vBind; uniform vec3 uBind[21];
 mat4 boneRow(int b, int f){ vec4 a=texelFetch(uClips,ivec2(b*3,f),0),c=texelFetch(uClips,ivec2(b*3+1,f),0),d=texelFetch(uClips,ivec2(b*3+2,f),0); return transpose(mat4(a,c,d,vec4(0.,0.,0.,1.))); }
 mat4 boneAt(int b, float f){ int i=int(f); float t=f-float(i); mat4 m=boneRow(b,i); return t<.02?m:m*(1.-t)+boneRow(b,i+1)*t; }
-mat4 poseOf(int b){ mat4 m=boneAt(b,iAnim.x); return iAnim.z>.01 ? m*(1.-iAnim.z)+boneAt(b,iAnim.y)*iAnim.z : m; }
+// On top of any movement: how he stoops and turns to look (bone() in men.js does the same sums). iMind: head to the left, stoop, body to the left, head down
+mat4 about(vec3 o, float yaw, float bend, float drop){ float c=cos(yaw),s=sin(yaw),k=cos(bend),n=sin(bend); mat3 r=mat3(c,0.,-s, s*n,k,c*n, s*k,-n,c*k); mat4 m=mat4(r); m[3]=vec4(o-r*o-vec3(0.,drop,0.),1.); return m; }
+#ifdef FOOT
+#define UPPER(b) ((b>0&&b<7)||b>10)
+#define HIP vec3(0.,.97,0.)
+#else
+#define UPPER(b) (b>11)
+#define HIP vec3(0.,1.62,-.02)
+#endif
+mat4 poseOf(int b){ mat4 m=boneAt(b,iAnim.x); if(iAnim.z>.01) m=m*(1.-iAnim.z)+boneAt(b,iAnim.y)*iAnim.z;
+  #ifdef FOOT
+  if(UPPER(b)&&(iMind.y>.01||abs(iMind.z)>.01)) m=about(HIP,iMind.z,iMind.y*.62,iMind.y*.12)*m;
+  #else
+  if(UPPER(b)&&iMind.y>.01) m=about(HIP,0.,iMind.y*.7,0.)*m;
+  else if((b==1||b==2)&&abs(iMind.z)>.01) m=about(vec3(0.,1.4,.62),iMind.z,0.,0.)*m;
+  #endif
+  return m; }
 float own(float k){ return fract(sin(iTint.y*k+k)*43758.5453); }
 void turn(inout vec3 v, float a){ float c=cos(a), s=sin(a); v=vec3(c*v.x+s*v.z,v.y,c*v.z-s*v.x); }
 #ifdef FOOT
@@ -23,12 +39,16 @@ void placeMan(inout vec3 p, inout vec3 n){
   if(b==HEAD){                                     // hat set, hair length and the way he looks are his own
     if(part==6||part==7){ turn(p,(own(3.1)-.5)*1.1); p.xz*=.94+.14*own(5.7); p.y+=p.x*(own(7.3)-.5)*.22; }
     if(part==5){ p.y=max(p.y,-.17+.2*own(9.1)*own(4.4)); p.xz*=.93+.13*own(8.2); }
-    float look=(own(2.3)-.5)*.5+(own(11.9)-.5)*.9*smoothstep(.55,.95,sin(uT*(.13+.16*own(6.1))+own(1.7)*40.)); turn(p,look); turn(n,look); p.yz+=vec2(-p.z,p.y)*(own(12.7)-.5)*.16;
+    float look=(own(2.3)-.5)*.5; bool minds=iMind.x!=0.; if(!minds) look+=(own(11.9)-.5)*.9*smoothstep(.55,.95,sin(uT*(.13+.16*own(6.1))+own(1.7)*40.)); else look=look*.4+iMind.x; float down=(own(12.7)-.5)*.16+iMind.w+iMind.y*.35;
+    float dc=cos(down),ds=sin(down); p.yz=vec2(dc*p.y-ds*p.z,ds*p.y+dc*p.z); n.yz=vec2(dc*n.y-ds*n.z,ds*n.y+dc*n.z); turn(p,look); turn(n,look);
   }
   if(part==19&&own(13.3)>.62) p=vec3(0.,.1,0.);    // not everyone still has his knapsack
  mat4 m=poseOf(b); vec4 q=m*vec4(p,1.); vec3 k=mat3(m)*n;
   float w2=aBone.z/255.; vCol=aCol; vBind=position+float(b)*.37;
   if(w2>.004){ int c=int(aBone.y+.5); mat4 m2=poseOf(c); vec4 q2=m2*vec4(p+uBind[b]-uBind[c],1.); q=mix(q,q2,w2); k=mix(k,mat3(m2)*n,w2); }
+  #ifdef FOOT
+  if(iMind.y>.01&&!UPPER(b)){ float low=1.-smoothstep(.0,1.,abs(q.y-.5)*2.); q.z+=low*.17*iMind.y; q.y-=smoothstep(.05,.9,q.y)*.12*iMind.y; } // his knees give
+  #endif
   float slot=aBone.w; int fl=int(iAnim.w+.5); bool charges=slot>199.; if(charges) slot-=200.; bool plug=slot>14.5&&slot<15.5||slot>99.;
   #ifdef FOOT
   if(charges&&(fl&4)!=0) q.xyz=vec3(0.,.9,0.);     // he has powder flasks, no bandolier

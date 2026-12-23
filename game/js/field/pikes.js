@@ -120,7 +120,7 @@ export function handle(troops, s, i, r, dt) {
     hands = u.state === 'melee',
     horse = foe?.type === 'horse';
   if (u.state === 'broken')
-    return void troops.play(s, i, threw(seed) ? C.flee : C.pikeFlee, dt, max(0.5, v / 2.6), true);
+    return void troops.play(s, i, !go ? C.pikeStand : troops.minds.drops(s, i, PIKES.lost) ? C.flee : C.pikeFlee, dt, max(0.5, v / 2.6), true); // prettier-ignore
   // the first two ranks set the heel to the foot against horse, the third and against foot all three hold it level (Giffart; Lynn, p. 457)
   const want = foe && r < 3 && s.told > seed * 0.9,
     way = horse && r < 2 && v < (s.how[i] === C.pikeBrace ? 0.5 : 0.1) ? C.pikeBrace : C.pikeLevel;
@@ -145,7 +145,5 @@ export function handle(troops, s, i, r, dt) {
   } else troops.play(s, i, s.calm && s.idle > 20 + seed * 3 ? C.pikeRest : C.pikeStand, dt, rate, true);
 }
 
-/** Has he thrown his pike away, once the battalion is broken? */
-export const threw = seed => (seed * 389) % 1 < PIKES.lost;
 /** Is his sword drawn? */
 export const sword = (s, i) => s.clip[i] === C.pikeBrace && s.low[i] > 0.4;

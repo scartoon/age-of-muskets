@@ -1,0 +1,122 @@
+// The wounded who can still walk make for the rear by themselves, slowly, round everybody who stands in order. Nobody helps them: to
+// leave one's rank without need, and without telling the officer, was forbidden on pain of death (Boxel 1673, articles of war, 50).
+import { C, CLIPS } from '../content/clips.js';
+import { F } from '../content/facts.js';
+import { atan2, cos, hypot, max, min, sin, wrap } from '../core/maths.js';
+import { keepOut, OPEN } from '../field/obstacles.js';
+import { round } from './way.js';
+
+const { random } = Math; // looks only
+export const HURT = {
+  most: 160, // walking at once
+  far: 420, // metres they go before we forget them
+  sinks: 0.25, // share who do not get that far, and lie down
+  legWalks: 0.35, // share of the hits in the leg after which a man can still limp, as in js/sim/wounds.js
+  stirs: [50, 150], // seconds for which one who lies wounded still moves
+};
+
+export class Hurt {
+  constructor(minds) {
+    this.minds = minds;
+    this.list = [];
+  }
+
+  /** What becomes of a man of a unit on foot who is hit: 0 dead, 1 down and wounded, 2 limps, 3 holds his arm. ball: by a cannonball. */
+  fate(u, ball) {
+    const a = random(),
+      b = random(),
+      { hitHead, hitBody, hitArm } = F;
+    if (ball) return b < 0.75 ? 0 : 1;
+    if (a < hitHead) return 0;
+    if (a < hitHead + hitBody) return b < 0.5 ? 0 : 1;
+    if (u.state === 'broken' || u.state === 'melee') return 1;
+    return a < hitHead + hitBody + hitArm ? 3 : b < HURT.legWalks ? 2 : 1;
+  }
+
+  /** He leaves the ranks. Returns false if there is no room for more. */
+  walk(s, i, fate, row) {
+    if (this.list.length >= HURT.most) return false;
+    const { mind: m, u } = s,
+      seed = s.seed[i];
+    this.list.push({
+      u,
+      side: u.side,
+      row,
+      seed,
+      fate,
+      x: s.px[i],
+      z: s.pz[i],
+      h: s.ph[i],
+      way: (m.threat ? atan2(u.x - m.threat.x, u.z - m.threat.z) : s.h + Math.PI) + (random() - 0.5) * 0.5,
+      clip: C.stagger,
+      t: 0,
+      was: s.clip[i],
+      wasT: s.ct[i],
+      bl: 1,
+      v: 0,
+      gone: 0,
+      sinks: random() < HURT.sinks ? 25 + random() * 200 : 1e9,
+      near: OPEN,
+      looked: -1e9,
+    });
+    return true;
+  }
+
+  /** Everybody's next step; then they are in 'apart' like the others. */
+  move(dt) {
+    const { troops, formed } = this.minds,
+      { t, set } = troops,
+      eye = this.minds.eye;
+    this.list = this.list.filter(p => {
+      if (hypot(p.x - eye.x, p.z - eye.z) > set.reach + 60 || p.gone > HURT.far) return false;
+      if (p.gone < p.sinks) return true;
+      const b = troops.body(p.u, p.x, p.z, p.h, p.seed, 0);
+      Object.assign(b, { h: p.h, clip: C.dieBack, stirs: HURT.stirs[0] + random() * (HURT.stirs[1] - HURT.stirs[0]) });
+      return false;
+    });
+    for (const p of this.list) {
+      if (!(dt > 0) || p.clip === C.stagger) continue;
+      const d = round(formed, p.gone < 25 ? p.u : null, p.x, p.z, sin(p.way), cos(p.way), p.seed);
+      p.h += wrap(atan2(d[0], d[1]) - p.h) * min(1, dt * 2);
+      if (set.solid && t - p.looked > 1) {
+        p.near = set.solid.near(p.x, p.z, p.h, 3, 5, 0.4);
+        p.looked = t;
+      }
+      const v = (p.fate === 2 ? 0.55 : 0.95) * (0.85 + 0.3 * p.seed),
+        go = v * dt * max(0.2, cos(wrap(atan2(d[0], d[1]) - p.h))),
+        at = [p.x + sin(p.h) * go, p.z + cos(p.h) * go];
+      if (p.near.solid.length) keepOut(p.near, at, 0.4, [p.x + d[0] * 12, p.z + d[1] * 12], [p.x, p.z], go);
+      p.gone += go;
+      [p.x, p.z] = at;
+    }
+  }
+
+  crowd(apart) {
+    this.first = apart.n;
+    for (const p of this.list) apart.man(p.x, p.z, 1, 1, p.side);
+  }
+
+  settle(apart) {
+    let k = this.first;
+    for (const p of this.list) {
+      const at = [apart.x[k], apart.z[k++]];
+      if (p.near.solid.length) keepOut(p.near, at, 0.4);
+      [p.x, p.z] = at;
+    }
+  }
+
+  show(dt) {
+    const { men } = this.minds.troops;
+    for (const p of this.list) {
+      const limps = p.fate === 2 ? C.limp : C.armHurt;
+      p.t += dt * (p.clip === C.stagger ? 1 : p.fate === 2 ? 0.8 : 0.95);
+      if (p.clip === C.stagger && p.t > 1.4)
+        Object.assign(p, { was: p.clip, wasT: p.t, bl: 1, clip: limps, t: p.seed });
+      if (p.clip !== C.stagger) p.t %= CLIPS.foot[p.clip].dur;
+      p.bl = max(0, p.bl - dt * 4);
+      men.bear(0.3 * sin(this.minds.troops.t * 0.6 + p.seed * 30) || 1e-4, 0.1, 0, 0.15);
+      men.put('musket', p.x, p.z, p.h, p.clip, p.t, p.was, p.wasT, p.bl, p.clip === C.stagger ? 0 : 2, p.row, p.seed, 0.5, p.side); // prettier-ignore
+    }
+    men.bear();
+  }
+}

@@ -8,6 +8,7 @@ export const PEOPLE_CLIPS = [
   ['armPlant', 4, 1], ['armTrail', 1.1, 1], ['armRun', 0.7, 1],
   ['drRest', 4, 1], ['drRestWalk', 1.1, 1], ['drRestRun', 0.7, 1], ['drBeat', 1.1, 1], ['drMarch', 1.1, 1],
   ['fifeRest', 4, 1], ['fifeRestWalk', 1.1, 1], ['fifePlay', 1.1, 1], ['fifeStand', 3, 1],
+  ['armPush', 1.4, 1], ['armUrge', 1.6, 1],
 ]; // prettier-ignore
 
 /** Movements of a horse that a rider goes through with something in his hands, and what: S a standard, R a trumpet at rest, T he blows it, K drumsticks at rest, D he beats. */
@@ -71,6 +72,34 @@ export function peoplePoses({ gait, flat, REST }) {
     armPlant: still(PLANT),
     armTrail: walk(TRAIL, 0.14),
     armRun: run(TRAIL, 0.24),
+    // the staff held across, to push the men of the last rank into their places; and pointed to the front, to urge them on. OURS
+    armPush: t => {
+      const k = 0.5 - 0.5 * cos(t * 2 * PI);
+      return flat({
+        ...REST,
+        w: [-0.1, 1.16, 0.3 + 0.16 * k],
+        d: [1, 0.12, 0.05],
+        hl: 0.42,
+        hr: -0.22,
+        ch: [0.1 + 0.14 * k, 0, 0],
+        root: [0, 0.89, 0.04 * k],
+        fl: [0.12, 0.07, 0.24],
+        fr: [-0.13, 0.07, -0.2],
+      });
+    },
+    armUrge: t => {
+      const k = 0.5 - 0.5 * cos(t * 2 * PI);
+      return flat({
+        ...REST,
+        w: [-0.34, 1.42 + 0.12 * k, 0.22 + 0.14 * k],
+        d: [0.12, 0.5 - 0.3 * k, 0.86],
+        hr: 0,
+        hl: [0.34, 1.25 + 0.2 * k, 0.36],
+        ch: [0.08, 0.15, 0],
+        fl: [0.12, 0.07, 0.2],
+        fr: [-0.12, 0.07, -0.12],
+      });
+    },
     drRest: still(REST_),
     drRestWalk: gait(REST_, 0.3, 0.08, 0.02, 0.02, 0),
     drRestRun: gait(REST_, 0.42, 0.16, 0.1, 0.04, 0),
