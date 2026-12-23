@@ -31,6 +31,10 @@ const GAITS = [
 ]; // up to this speed, movement, the speed it is drawn for (metres a second)
 const fusil = seed => (seed * 57) % 1 < 0.12; // six fusils to a company of fifty
 
+/** What brought him down, as far as the battle tells: 'ball', 'case', 'stone', 'steel' or 'shot'. */
+const cause = (hit, u) =>
+  hit ? (hit.case ? 'case' : hit.stone ? 'stone' : 'ball') : u.state === 'melee' ? 'steel' : 'shot';
+
 /** The movement of a horse at this speed, and how fast to play it. */
 export function gait(v) {
   const [, clip, drawn] = GAITS.find(g => v < g[0]);
@@ -374,6 +378,7 @@ export class Troops {
           Object.assign(b, { clip: C.dieBack, stirs: HURT.stirs[0] + random() * (HURT.stirs[1] - HURT.stirs[0]) });
         Object.assign(b, { was: s.clip[i], wasT: s.ct[i], bears: this.bears(s, i) });
         goesDown(b, hit, { h: s.ph[i], v: s.v[i], lives, solid: this.set.solid });
+        Object.assign(b, { by: cause(hit, s.u), lives });
       }
       this.minds.lost(s, s.px[i], s.pz[i], ball);
       this.people?.hit(s, ball ? hit : null);
@@ -424,6 +429,7 @@ export class Troops {
   body(u, x, z, h, seed, t) {
     const horse = u.type === 'horse';
     return (this.bodies.list[this.bodies.at++ % BODIES] = {
+      u,
       figure: horse ? 'horse' : 'musket',
       x,
       z,

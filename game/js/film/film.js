@@ -124,7 +124,7 @@ export class Film {
 
   /** The battle goes on behind the map. */
   unseen() {
-    this.slip.el.style.visibility = 'hidden';
+    this.slip.hide();
     this.troops.frame(this.B.units, this.B.t, 0, { x: 1e6, y: 0, z: 1e6 });
     this.guns.clear();
     this.land.trample(this.B.units);

@@ -98,7 +98,7 @@ export const PAN = by(PORT, 0.02, 0.05, -0.03); // two fingers on the pan, again
 
 // Parts of the drill. go(seconds, pose at their end, what happens then: [take, put or sound, its name]).
 const matchOut = go => {
-  go(1.2, { ...AT_COCK, cord: [0, 1] }); // prenez la mesche
+  go(1.2, { ...AT_COCK, cord: [0, 1] }, ['now', 'takes the burning match out of the lock, away from the powder']); // prenez la mesche
   go(0.4, { ...AT_COCK, cord: [1, 0] });
   go(1.3, { ...AT_LEFT, cord: [1, 0] }); // mettez la mesche en son lieu
   go(0.4, AT_LEFT);
@@ -106,7 +106,7 @@ const matchOut = go => {
 const matchIn = go => {
   const blow = { ...PORT, hr: [-0.03, 1.46, 0.36], hd: [0.05, 0] },
     cord = [0, 1];
-  go(1, AT_LEFT);
+  go(1, AT_LEFT, ['now', 'blows on his match and fits it back into the lock']);
   go(0.3, { ...AT_LEFT, cord: [1, 0] });
   go(1.1, { ...blow, cord: [1, 0] }, ['sound', 'blow']); // soufflez la mesche, a foot from his mouth
   go(0.8, { ...blow, hd: [0.14, 0], cord: [1, 0] });
@@ -117,17 +117,23 @@ const matchIn = go => {
   go(0.6, { ...AT_COCK, hr: by(PORT, 0.02, 0.05, -0.03), cord }); // two fingers on the pan, against sparks
 };
 const cockFlint = go => {
-  go(0.9, { ...PORT, ...DOWN, hr: by(PORT, -0.02, 0.09, -0.02) });
+  go(0.9, { ...PORT, ...DOWN, hr: by(PORT, -0.02, 0.09, -0.02) }, ['now', 'cocks the flint']);
   go(0.5, { ...PORT, ...DOWN, hr: by(PORT, -0.07, 0.07, -0.02) }, ['sound', 'cock']);
 };
 const blowPan = go => {
-  go(1.1, MOUTH, ['sound', 'blow']);
+  go(1.1, MOUTH, ['sound', 'blow'], ['now', 'blows stray powder and sparks out of the pan']);
   go(0.9, { ...MOUTH, hd: [0.18, 0] });
 };
 const prime = go => {
   const hip = { hr: MINOR, tip: [0, 1, 0.1] },
     over = up => ({ ...LEVEL, hr: by(LEVEL, 0.02, up, -0.03), tip: [0.15, -1, 0] });
-  go(1.3, { ...PORT, ...hip, hd: [0.15, -0.2] }, ['take', 'horn'], ['sound', 'reach']); // prenez le poulverin
+  go(
+    1.3,
+    { ...PORT, ...hip, hd: [0.15, -0.2] },
+    ['take', 'horn'],
+    ['sound', 'reach'],
+    ['now', 'puts fine powder in the pan and shuts it'],
+  ); // prenez le poulverin
   go(0.4, { ...PORT, ...hip, hd: [0.15, -0.2] });
   go(1, { ...LEVEL, hr: [-0.1, 1.12, 0.38], tip: [0.8, 0.3, -0.3] });
   go(0.7, over(0.19), ['sound', 'pour', 0.4]); // amorcez
@@ -147,11 +153,16 @@ function clear({ match }, go) {
     belt = { hr: [-0.06, 1.0, 0.2], tip: [0, -1, 0.2] },
     prick = up => ({ ...LEVEL, hr: by(LEVEL, 0.02, up, -0.05), tip: [0, -0.8, -0.5] });
   go(0, { ...AIM, cord });
-  go(1.6, { ...AIM, cord }); // it may yet go off
+  go(1.6, { ...AIM, cord }, ['now', 'has had a misfire: he waits, for it may still go off']); // it may yet go off
   go(1.5, { ...PORT, cord }, ['sound', 'gear']);
   if (match) matchOut(go);
   else go(0.8, AT_COCK, ['sound', 'pan']);
-  go(0.9, { ...PORT, ...belt, hd: [0.3, 0] }, ['take', 'pricker']);
+  go(
+    0.9,
+    { ...PORT, ...belt, hd: [0.3, 0] },
+    ['take', 'pricker'],
+    ['now', 'clears the touch-hole with a needle after a misfire'],
+  );
   go(0.9, prick(0.15));
   for (const up of [0.09, 0.14, 0.085, 0.14]) go(0.4, prick(up), ...(up < 0.1 ? [['sound', 'pan']] : []));
   go(0.8, { ...LEVEL, ...belt }, ['put', 'pricker']);
@@ -168,10 +179,13 @@ export const CHARGE = { ch: [0.12, -0.55, 0], hd: [0, 0.5], w: [-0.17, 1.06, 0.1
 function fix(arms, go) {
   const belt = { ...CAST, ch: [0.12, 0.1, 0], hd: [0.35, 0.35], hr: [0.13, 0.99, 0.19], tip: [0.25, -1, -0.15] };
   go(0, READY);
-  go(1.3, belt, ['sound', 'gear']);
+  go(1.3, belt, ['sound', 'gear'], ['now', 'draws his bayonet']);
   go(0.2, belt, ['take', 'bayonet']);
   go(0.6, { ...belt, hr: [0.06, 1.2, 0.27] }, ['sound', 'steel']); // tirez la bayonnette
-  go(0.9, { ...CAST, ...CHEST, hr: by(CAST, MUZZLE + 0.2, 0.012), tip: CAST.d }); // haut la bayonnette
+  go(0.9, { ...CAST, ...CHEST, hr: by(CAST, MUZZLE + 0.2, 0.012), tip: CAST.d }, [
+    'now',
+    'pushes the bayonet into the mouth of his barrel, so he can no longer fire',
+  ]); // haut la bayonnette
   go(0.5, { ...CAST, ...CHEST, hr: by(CAST, MUZZLE + 0.08, 0.012), tip: CAST.d }, ['sound', 'plug']);
   go(
     0.3,
@@ -186,7 +200,7 @@ function fix(arms, go) {
 function load({ match, charges }, go) {
   const cord = match ? [0, 1] : [0, 0];
   go(0, { ...AIM, cord });
-  go(2, { ...PORT, cord }, ['sound', 'gear']); // retirez vos armes
+  go(2, { ...PORT, cord }, ['sound', 'gear'], ['now', 'has fired and brings his musket down']); // retirez vos armes
   if (match) matchOut(go);
   else {
     go(1, { ...PORT, ...DOWN, hr: by(PORT, 0.0, 0.08, -0.02) }, ['sound', 'pan']); // cock to the half, pan open
@@ -198,9 +212,15 @@ function load({ match, charges }, go) {
   go(1.2, MOUTH, ['sound', 'blow']);
   go(0.8, { ...MOUTH, hd: [0.18, 0] });
   // ---- charge ----
-  go(1.8, CAST, ['sound', 'gear']); // passez le mousquet du costé de l'épée
+  go(1.8, CAST, ['sound', 'gear'], ['now', 'swings the musket down to load it from the mouth']); // passez le mousquet du costé de l'épée
   if (charges) {
-    go(1.2, { ...NEAR, hr: BREAST, tip: [0, 1, 0], hd: [0.45, -0.1] }, ['take', 'charge'], ['sound', 'reach']);
+    go(
+      1.2,
+      { ...NEAR, hr: BREAST, tip: [0, 1, 0], hd: [0.45, -0.1] },
+      ['take', 'charge'],
+      ['sound', 'reach'],
+      ['now', 'opens one of the wooden charges on his belt and pours the powder down the barrel'],
+    );
     go(1, { ...NEAR, hr: [-0.03, 1.47, 0.24], tip: [0.1, 0.5, -0.8], hd: [0.2, 0] });
     go(0.6, { ...NEAR, hr: [-0.05, 1.45, 0.27], tip: [0.1, 0.5, -0.8], hd: [0, 0.1] });
     go(0.9, { ...NEAR, hr: by(NEAR, MUZZLE + 0.06, 0.09), tip: [0.5, 0.3, -0.6], hd: [0.2, -0.3] });
@@ -209,7 +229,13 @@ function load({ match, charges }, go) {
     go(0.9, { ...NEAR, hr: BREAST, tip: [0, 1, 0], hd: [0.3, -0.1] }, ['put', 'charge']);
   } else {
     const spout = { ...CAST, tip: back(CAST), ...CHEST };
-    go(1.4, { ...CAST, hr: MAJOR, tip: [0, 1, 0.15], hd: [0.1, -0.3] }, ['take', 'flask'], ['sound', 'reach']); // prenez le fourniment
+    go(
+      1.4,
+      { ...CAST, hr: MAJOR, tip: [0, 1, 0.15], hd: [0.1, -0.3] },
+      ['take', 'flask'],
+      ['sound', 'reach'],
+      ['now', 'pours powder from his flask down the barrel'],
+    ); // prenez le fourniment
     go(0.3, { ...CAST, hr: MAJOR, tip: [0, 1, 0.15], hd: [0.1, -0.3] });
     go(1.2, { ...CAST, hr: by(CAST, MUZZLE + 0.04, 0.02, -0.16), tip: [0.7, 0.2, 0.3], ...CHEST }); // portez le fourniment au canon
     go(0.8, { ...spout, hr: by(CAST, MUZZLE + 0.17, 0.015) }, ['sound', 'pour']);
@@ -218,10 +244,18 @@ function load({ match, charges }, go) {
     go(1, { ...CAST, hr: MAJOR, tip: [0, 1, 0.15], hd: [0.1, -0.3] }, ['put', 'flask']); // remettez-le en son lieu
   }
   if (charges) {
-    go(0.9, { ...CAST, hr: LIPS, hd: [0.12, -0.1], tip: [0, 0.2, -1] }); // the ball from his mouth (Ordre, 1681)
+    go(0.9, { ...CAST, hr: LIPS, hd: [0.12, -0.1], tip: [0, 0.2, -1] }, [
+      'now',
+      'takes a lead ball out of his mouth, where he keeps some ready',
+    ]); // the ball from his mouth (Ordre, 1681)
     go(0.4, { ...CAST, hr: LIPS, hd: [0.02, -0.1], tip: [0, 0.2, -1] }, ['take', 'ball']);
   } else {
-    go(0.9, { ...CAST, hr: POUCH, hd: [0.3, -0.25] }, ['sound', 'reach']);
+    go(
+      0.9,
+      { ...CAST, hr: POUCH, hd: [0.3, -0.25] },
+      ['sound', 'reach'],
+      ['now', 'takes a lead ball from his pouch and drops it in'],
+    );
     go(0.7, { ...CAST, hr: [-0.2, 0.95, 0.07], hd: [0.3, -0.25] }, ['take', 'ball']);
   }
   go(1.1, { ...CAST, hr: by(CAST, MUZZLE + 0.03, 0.05), tip: back(CAST), ...CHEST });
@@ -231,11 +265,17 @@ function load({ match, charges }, go) {
     ['put', 'ball'],
     ['sound', 'ball'],
   );
-  go(1.1, { ...CAST, hr: HAT, tip: [0, 1, 0], hd: [0.15, -0.1] }, ['take', 'wad'], ['sound', 'reach']);
+  go(
+    1.1,
+    { ...CAST, hr: HAT, tip: [0, 1, 0], hd: [0.15, -0.1] },
+    ['take', 'wad'],
+    ['sound', 'reach'],
+    ['now', 'takes a wad from under his hat to hold the ball down'],
+  );
   go(1.1, { ...CAST, hr: by(CAST, MUZZLE + 0.06, 0.015), tip: back(CAST), ...CHEST });
   go(0.4, { ...CAST, hr: by(CAST, MUZZLE + 0.02, 0.015), tip: back(CAST), ...CHEST }, ['put', 'wad']);
   // ---- ram ----
-  go(0.6, under(0, 1.09, CHEST));
+  go(0.6, under(0, 1.09, CHEST), ['now', 'pulls out his wooden ramrod']);
   go(0.7, under(0.31, 1.4, CHEST)); // tirez la baguette
   go(0.4, under(0.31, 1.1, CHEST));
   go(0.7, under(0.62, 1.41, CHEST), ['sound', 'draw']);
@@ -245,7 +285,7 @@ function load({ match, charges }, go) {
   go(0.8, held(FAR, [-0.05, -1, 0], 0.4, CHEST)); // haut la baguette
   go(0.9, held(SIDE, back(CAST), 0.4)); // raccourcissez
   go(0.5, held([-0.17, 1.0, 0.22], back(CAST), 0.1));
-  go(0.9, inside(MUZZLE + 0.01, 1.24, CHEST)); // mettez la baguette dans le canon
+  go(0.9, inside(MUZZLE + 0.01, 1.24, CHEST), ['now', 'rams powder, ball and wad home']); // mettez la baguette dans le canon
   for (const deep of [0.8, 0.48]) {
     go(0.3, inside(deep + 0.32, 1.42, CHEST));
     go(0.45, inside(deep, 1.12, CHEST));
@@ -258,7 +298,7 @@ function load({ match, charges }, go) {
   }
   go(0.6, inside(0.44, 1.42, CHEST));
   go(0.3, inside(0.44, 1.12, CHEST));
-  go(0.5, inside(0.76, 1.43, CHEST)); // retirez la baguette
+  go(0.5, inside(0.76, 1.43, CHEST), ['now', 'draws the ramrod out and puts it back under the barrel']); // retirez la baguette
   go(0.3, inside(0.76, 1.14, CHEST));
   go(0.5, inside(1.06, 1.43, CHEST));
   go(0.9, held(FAR, [1, -0.02, -0.1], 0.72, CHEST));
@@ -273,7 +313,7 @@ function load({ match, charges }, go) {
   go(0.3, under(0.37, 1.42, CHEST));
   go(0.4, under(0, 1.1, CHEST), ['sound', 'home']);
   // ---- make ready ----
-  go(1.7, PORT, ['sound', 'gear']);
+  go(1.7, PORT, ['sound', 'gear'], ['now', 'brings his loaded musket up']);
   if (match) matchIn(go);
   else cockFlint(go);
   go(0.6, { ...PORT, hr: PAN, cord });
@@ -284,7 +324,7 @@ function load({ match, charges }, go) {
 const PACE = 0.62;
 const gap = (a, b, k) => Math.hypot(a[k] - b[k], a[k + 1] - b[k + 1], a[k + 2] - b[k + 2]);
 
-/** Name of a clip: { keys: [[share of the time, pose]], sounds: [[share, name]], has: [[from, to, thing]] }. */
+/** Name of a clip: { keys: [[share of the time, pose]], sounds: [[share, name]], has: [[from, to, thing]], steps: [[from, what he does]] }. */
 export const LOADING = Object.fromEntries(
   [
     ['reloadMatch', load, { match: true }],
@@ -297,7 +337,7 @@ export const LOADING = Object.fromEntries(
   ].map(([name, how, arms]) => {
     const list = [];
     how(arms, (s, pose, ...happens) => list.push([s, pose, happens]));
-    const out = { keys: [], sounds: [], has: [], seconds: list.reduce((a, [s]) => a + s * PACE, 0) },
+    const out = { keys: [], sounds: [], has: [], steps: [], seconds: list.reduce((a, [s]) => a + s * PACE, 0) },
       share = t => t / out.seconds,
       taken = {};
     let t = 0,
@@ -313,6 +353,7 @@ export const LOADING = Object.fromEntries(
       for (const [what, thing, loud = 1] of happens) {
         const at = share(t + moves);
         if (what === 'sound') out.sounds.push([at, thing, loud]);
+        else if (what === 'now') out.steps.push([share(t), thing]);
         else if (what === 'take') taken[thing] = at;
         else out.has.push([taken[thing], at, thing]);
       }
@@ -331,5 +372,6 @@ LOADING.drawBayonet = {
     [0.25, 'plug', 1],
     [0.7, 'steel', 1],
   ],
+  steps: [[0, 'pulls the bayonet out of his barrel, so that he can fire again']],
   seconds,
 };

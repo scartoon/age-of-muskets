@@ -74,6 +74,8 @@ export class Hurt {
       Object.assign(b, {
         h: p.h,
         bears: 2,
+        lives: true,
+        walked: true,
         clip: C.dieBack,
         stirs: HURT.stirs[0] + random() * (HURT.stirs[1] - HURT.stirs[0]),
       });

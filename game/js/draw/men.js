@@ -109,6 +109,7 @@ export class Men {
     this.layers = [];
     this.shown = 0;
     this.mind = [0, 0, 0, 0];
+    this.lit = null; // { x, z, seed } of one man to be drawn with light round his edges
   }
 
   /**
@@ -201,7 +202,9 @@ export class Men {
       w = floor(seed * 977) % K[0].length;
     let l = 0;
     while (l < K.length - 1 && (q > (lod[l] ?? 1e9) || K[l][w].n >= K[l][w].cap)) l++;
-    this.pose(K[l][w], figure, x, y, z, h, clip, t, pclip, pt, blend, flags, row, seed, dirt, size + side * 8);
+    const { lit } = this,
+      mark = lit && lit.seed === seed && abs(lit.x - x) < 2 && abs(lit.z - z) < 2 ? 16 : 0;
+    this.pose(K[l][w], figure, x, y, z, h, clip, t, pclip, pt, blend, flags, row, seed, dirt, size + side * 8 + mark);
     return q;
   }
 

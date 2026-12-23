@@ -1,0 +1,31 @@
+# The battle seen from the field
+
+`film.js` draws the command map's battle close up. This note is about the slip that says who somebody is; the rest is explained at the head of each file.
+
+- `slip.js`: the slip of paper. Close by it tells of one man, farther off of his unit. A click or a touch keeps it with him, even when he is hit.
+- `who.js`: who is under the pointer, among everybody drawn one by one, and where he is now.
+- `words.js`: what is said of him. `ABOUT` is what he was there for; `ranks()`, `people()`, `gunner()`, `rider()` and `fallen()` say what he is doing, read from the same state that moves him; `mood()` from his fear and courage (`minds/`).
+- What a man does while he loads is named in `draw/load-poses.js` (`'now'`), beside the movement itself.
+- The man pointed at is lit round his edges: `Men.lit`.
+
+Nobody is given a name we do not know. Of the Allies we do not know which regiment stood where, and the slip says so.
+
+| What the slip says                                                | Source                                                                              | Confidence                                                   |
+| ----------------------------------------------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| One shot a minute is good; as many as half may fail               | Chandler, p. 76                                                                     | good; half is his upper figure, for damp weather and raw men |
+| Hits very little past sixty yards                                 | Chandler, chapter "The Foot", on the matchlock ("over 60 was exceptional")          | good                                                         |
+| French pay: musketeer 5 sols a day, trooper 7, dragoons 6         | Lynn, section on soldiers' pay                                                      | good for the French; not said of the Allies                  |
+| Sergeants in their forties, most men in their twenties            | hospital records of Chartres, 1685-88, in Lynn, pp. 322-323 (average 44 and 28)     | fair: one hospital, French; also said of the Allies          |
+| Ensign and cornet the lowest officers with a command              | Lynn, on regimental command                                                         | good                                                         |
+| Chaplain and surgeon paid the same                                | Lynn, on hospitals; figures of the War of the Spanish Succession                    | fair: some fifteen years later                               |
+| Lead balls kept in the mouth                                      | Ordre op de handelinge van musquet en pieck, 1681, p. 11                            | good for the Dutch                                           |
+| Pikes gone within some fifteen years, fusils for all in about ten | Chandler, on the pikeman ("by about 1703"); Lynn, on the ordinance of December 1699 | good                                                         |
+| A trumpeter is sent to summon a town                              | La Colonie                                                                          | good                                                         |
+| One kettledrummer to most regiments of horse                      | Chandler, "The Horse"                                                               | fair                                                         |
+| The work of each gunner                                           | Saint-Remy in Chandler, see `cannon/duties.js`                                      | good; carrying powder from the rear: ours                    |
+| Drivers often hired civilians                                     | Chandler, on the artillery's drivers                                                | good                                                         |
+| Brigades bear the name of their brigadier                         | Beaurain, as used in the map's `army.js`                                            | good for the French; that he was on the spot is assumed      |
+
+The rest (what a surgeon, a chaplain or an aide did in general, the boots, the look of a flag) is general knowledge, not looked up for this.
+
+What he feels is ours: it follows from the rules in `minds/`, not from any record of that man.

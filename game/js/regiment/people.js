@@ -357,7 +357,7 @@ export class People {
     if (!p) return;
     crew.splice(crew.indexOf(p), 1);
     const b = this.troops.body(u, p.x, p.z, p.h, p.seed, 0);
-    b.row = p.row;
+    Object.assign(b, { row: p.row, kind: p.kind });
     if (s.foot) Object.assign(b, { figure: 'person', bears: 2 });
     goesDown(b, ball, { h: p.h, v: p.v });
     b.thing = s.foot ? THING[p.kind] : undefined;
