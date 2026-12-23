@@ -30,5 +30,5 @@ export function firer(seed, x0, z0, heading, ground, low) {
 export function flashPan(smoke, m, t, grams) {
   const p = m.at(...PAN);
   smoke.puff(...p, m.h - PI / 2, t, 2, grams);
-  smoke.puff(...p, m.h - PI / 2, t, 3);
+  smoke.fire.pan(p, m.h - PI / 2, t);
 }

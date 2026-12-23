@@ -18,6 +18,7 @@ import { Growth } from './growth.js';
 import { Land } from './land.js';
 import { Slip } from './slip.js';
 import { Town } from './town.js';
+import { Glints } from './glints.js';
 import { Vapour } from './vapour.js';
 
 export const FILM = {
@@ -81,6 +82,7 @@ export class Film {
     });
     this.guns = new Guns(this.troops, this.scene, { reach: FILM.reach });
     this.between = new Between(this.troops, this.scene, B); // officers, messengers, carts
+    this.glints = new Glints(B, this.smoke.fire, this.height, u => this.troops.has(u) || this.guns.has(u));
     this.far = new Far(this.land, this.scene, B.units);
     this.picture = new Picture(this);
     this.slip = new Slip(this); // who is that?
@@ -186,6 +188,7 @@ export class Film {
     const s = smoke.mesh.material.uniforms;
     s.uNF.value.set(cam.near, cam.far);
     s.uAir.value = air;
+    this.glints.frame(eye);
     smoke.frame({ t: B.t });
     this.picture.draw();
     this.slip.frame(c, d, seen);
