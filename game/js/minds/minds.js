@@ -72,6 +72,9 @@ export class Minds {
       hold: f(), // he does not move before this moment
       held: f(), // somebody keeps him in his place until then
       go: f().fill(-1), // when he takes to his heels, once the unit is broken
+      rival: new Int32Array(n).fill(-1), // hand to hand: whom he fights, a man of 'foe'
+      close: f(), // see closes()
+      foe: null,
       fx: f(), // his place in the running crowd, from its middle
       fz: f(),
       // and of all together
@@ -164,6 +167,7 @@ export class Minds {
       }
     }
     m.threat = e;
+    m.foe = u.state === 'melee' ? this.opposite(s) : null;
     const d = e ? hypot(e.x - u.x, e.z - u.z) : 1e9;
     m.near = clamp(1 - (d - 25) / 260, 0, 1) * (u.alarm || e?.state === 'charging' ? 1 : 0.6);
     if (u.state !== 'broken' && t > m.routs)
@@ -172,6 +176,74 @@ export class Minds {
           m.routs = t + 2 + 2 * random();
           this.new.push({ kind: 'rout', x: o.x, z: o.z, t, from: o });
         }
+  }
+
+  /** The unit he is fighting hand to hand, if it is in view. */
+  opposite(s) {
+    const { near } = this.troops,
+      { u } = s;
+    let best = near.get(u.against) ?? null,
+      d = 70;
+    if (!best)
+      for (const o of near.values())
+        if (o.u.side !== u.side && o.u.state !== 'broken' && hypot(o.x - s.x, o.z - s.z) < d) {
+          d = hypot(o.x - s.x, o.z - s.z);
+          best = o;
+        }
+    return best;
+  }
+
+  /** Each man turns to the enemy nearest to him, and rather to the one he is already fighting. */
+  pick(s, i) {
+    const m = s.mind,
+      { foe } = m,
+      x = s.px[i],
+      z = s.pz[i];
+    let best = -1,
+      least = 64;
+    if (foe)
+      for (const j of foe.grid) {
+        if (j < 0) continue;
+        const q = ((foe.px[j] - x) ** 2 + (foe.pz[j] - z) ** 2) * (j === m.rival[i] ? 0.5 : 1);
+        if (q < least) [least, best] = [q, j];
+      }
+    m.rival[i] = best;
+  }
+
+  /** Metres to his rival, or 99. */
+  gap(s, i) {
+    const { foe, rival } = s.mind,
+      j = rival[i];
+    return foe && j >= 0 ? hypot(foe.px[j] - s.px[i], foe.pz[j] - s.pz[i]) : 99;
+  }
+
+  /** Which way his rival is. */
+  bearing(s, i) {
+    const { foe, rival } = s.mind;
+    return atan2(foe.px[rival[i]] - s.px[i], foe.pz[rival[i]] - s.pz[i]);
+  }
+
+  /** Metres he goes forward from his place to come within reach of his rival: a musket's length and the bayonet. */
+  closes(s, i, gap, dt) {
+    const c = s.mind.close;
+    if (gap < 7) c[i] = clamp(c[i] + clamp(gap - 1.8, -1, 1) * dt, -0.8, 1.6);
+    else if (c[i]) c[i] = abs(c[i]) < 0.05 ? 0 : c[i] * (1 - min(1, dt));
+    return c[i];
+  }
+
+  /** He strikes at his rival, who starts back or bends aside. */
+  blow(s, i) {
+    const { foe, rival } = s.mind,
+      j = rival[i];
+    if (!foe || j < 0 || !foe.mind || this.gap(s, i) > 3) return;
+    const m = foe.mind;
+    if (this.age(m, j) < 1 || random() < 0.35) return;
+    m.met[j] = this.troops.t - m.t0 + 0.25;
+    m.ducks[j] = 0.25 + 0.3 * random();
+    m.looks[j] = 0.6;
+    m.nods[j] = 0;
+    m.ex[j] = s.px[i];
+    m.ez[j] = s.pz[i];
   }
 
   /** The unit breaks, or comes together again. */
@@ -231,9 +303,9 @@ export class Minds {
           down = m.nods[i];
         }
       }
-      if (aims) {
+      if (aims && !melee) {
         look = down = 0; // his cheek is at the butt
-        stoop *= 0.2;
+        stoop *= melee ? 0.8 : 0.2;
       }
       // a horse turns its head too, and away from what frightens it
       const shy =
@@ -285,6 +357,8 @@ export class Minds {
       0,
       1,
     );
+    if (melee) this.pick(s, i);
+    else m.rival[i] = -1;
     m.fear[i] = broken ? 1 : m.fear[i] + (goal - m.fear[i]) * (1 - exp(-past / 2));
     const f = m.fear[i],
       moving = u.speed > 0.1,
@@ -313,6 +387,13 @@ export class Minds {
     m.toLook[i] = clamp(look, -1.7, 1.7);
     m.toDown[i] = down;
     // calm men look long, frightened men here and there
+    if (melee && m.rival[i] >= 0) {
+      // hand to hand he looks at nobody else
+      m.toLook[i] = clamp(this.toward(s, i, m.foe.px[m.rival[i]], m.foe.pz[m.rival[i]]), -1.2, 1.2);
+      m.toDown[i] = 0;
+      m.next[i] = t + 0.3 + 0.4 * random();
+      return;
+    }
     m.next[i] = t + (calm ? 2 : 1.1 - 0.7 * f) * (0.5 + 1.6 * random());
   }
 

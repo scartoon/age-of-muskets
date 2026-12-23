@@ -460,7 +460,8 @@ export class Troops {
         continue;
       }
       const seed = s.seed[i],
-        back = s.mind.back[i],
+        rival = melee ? this.minds.gap(s, i) : 99,
+        back = s.mind.back[i] - this.minds.closes(s, i, foot && q < s.files * 2 && !s.pike?.[i] ? rival : 99, dt),
         to = this.place(s, q, seed, (on && s.pike?.[i] ? max(0, on - pikes.PIKES.apart) : on) - back),
         [x, z] = to,
         dx = x - s.px[i],
@@ -497,11 +498,13 @@ export class Troops {
             s.h +
             aside +
             // in a fight on horseback everyone turns to his own man
-            (foot
-              ? slant(s, i, this.t)
-              : melee
-                ? sin(this.t * (0.2 + seed * 0.35) + seed * 40) * min(0.9, s.mess * 4)
-                : 0) +
+            (rival < 7
+              ? max(-1.2, min(1.2, wrap(this.minds.bearing(s, i) - s.h)))
+              : foot
+                ? slant(s, i, this.t)
+                : melee
+                  ? sin(this.t * (0.2 + seed * 0.35) + seed * 40) * min(0.9, s.mess * 4)
+                  : 0) +
             (u.fall || u.about
               ? wrap((u.fall ? atan2(u.fall[0] - u.x, u.fall[1] - u.z) : u.about) - s.h)
               : s.box && d < 4
@@ -636,11 +639,15 @@ export class Troops {
   fight(s, i, r, steel, dt) {
     const strike = steel ? C.thrust : C.club,
       idle = steel ? C.guard : C.ready;
+    const near = this.minds.gap(s, i) < 2.6;
     if (r > 1) this.play(s, i, idle, dt, 1, true);
     else if (s.clip[i] === strike) {
       if (this.play(s, i, strike, dt, 1, false)) this.play(s, i, idle, dt, 1, true);
-    } else this.play(s, i, random() < dt * 0.7 ? strike : idle, dt, 1, true);
-    if (s.clip[i] === strike && s.pc[i] !== strike && s.bl[i] === 1) s.ct[i] = 0;
+    } else this.play(s, i, near && random() < dt * 0.8 ? strike : idle, dt, 1, true);
+    if (s.clip[i] === strike && s.pc[i] !== strike && s.bl[i] === 1) {
+      s.ct[i] = 0;
+      this.minds.blow(s, i);
+    }
   }
 
   ride(s, i, dt, melee, moving) {
