@@ -246,10 +246,10 @@ export class Land {
       any = true;
       const jumped = d > 3000, // moved to a new place before the battle
         steps = jumped ? 1 : max(1, ceil(d / 4)),
-        deep = u.type === 'gun' ? 0 : 3,
+        [back, front] = u.type === 'gun' ? [-18, 6] : [-3, 3], // gunners go to and fro as far as their powder
         files = max(1, ceil(u.w / 4));
       for (let i = 1; i <= steps; i++)
-        for (let b = -deep; b <= deep; b += 3)
+        for (let b = back; b <= front; b += 3)
           for (let k = 0; k <= files; k++) {
             const l = (k / files - 0.5) * u.w,
               f = jumped ? 0 : 1 - i / steps,

@@ -1,5 +1,6 @@
 // The shapes of the pieces, their stores and the gunners' tools, built from simple solids.
 import * as THREE from 'three';
+import { STORES } from './duties.js';
 
 const { PI, hypot, atan2 } = Math;
 const OAK = '#54452f',
@@ -150,8 +151,8 @@ export function wheel(p) {
   }
   return merge(parts);
 }
+// What lies about each gun: powder chest, straw for wads, balls and a bucket. Places: STORES in duties.js, right and ahead.
 export function stores(p) {
-  // powder chest, balls and bucket behind each gun
   const q = [
       [box(0.95, 0.5, 0.55, 1.5, 0.27, -4.4, 0, 0.2), OAK],
       [box(1, 0.05, 0.6, 1.5, 0.54, -4.4, 0, 0.2), '#5a432c'],
@@ -161,18 +162,52 @@ export function stores(p) {
       [new THREE.CylinderGeometry(0.155, 0.155, 0.01, 10).translate(-1.75, 0.27, 1.2), '#39444a'],
     ],
     r = p.r;
+  const [right, ahead] = STORES.pile,
+    [sr, sf] = STORES.straw;
+  for (const [x, z, s] of [
+    [0, 0, 1],
+    [0.3, 0.12, 0.7],
+    [-0.28, -0.1, 0.75],
+  ])
+    q.push([
+      new THREE.IcosahedronGeometry(0.42 * s, 1).scale(1, 0.55, 1).translate(x - sr, 0.12 * s, sf + z),
+      '#a08a4c',
+    ]);
   for (let l = 0; l < 3; l++)
     for (let i = 0; i < 5 - l; i++)
       for (let j = 0; j < 4 - l; j++)
         q.push([
           new THREE.IcosahedronGeometry(r, 1),
           IRON,
-          [-1.5 - i * r * 2 - l * r, r + l * r * 1.5, 0.1 - j * r * 2 - l * r],
+          [-right - 0.2 + i * r * 2 + l * r, r + l * r * 1.5, ahead + 0.15 - j * r * 2 - l * r],
         ]);
   for (const e of q) {
     if (e[2]) e[0].translate(...e[2]);
     if (!e[0].index) e[0].setIndex([...Array(e[0].attributes.position.count).keys()]);
   }
+  return merge(q);
+}
+// Powder and shot further back, out of the way of sparks: casks under a sheet of canvas and a heap of balls.
+export function reserve(p) {
+  const cask = (x, z) => [new THREE.CylinderGeometry(0.24, 0.24, 0.62, 12).translate(x, 0.31, z), '#5a432c'],
+    q = [
+      cask(-0.5, 0),
+      cask(0.05, 0.1),
+      cask(-0.2, -0.5),
+      [box(1.3, 0.05, 0.9, -0.2, 0.65, -0.3, 0.08, 0.1), '#8d8468'],
+    ];
+  for (let i = 0; i < 6; i++)
+    for (let j = 0; j < 4; j++)
+      for (let l = 0; l < 2; l++)
+        q.push([
+          new THREE.IcosahedronGeometry(p.r, 0).translate(
+            0.7 + (i + l / 2) * p.r * 2,
+            p.r + l * p.r * 1.6,
+            (j + l / 2) * p.r * 2,
+          ),
+          IRON,
+        ]);
+  for (const [g] of q) if (!g.index) g.setIndex([...Array(g.attributes.position.count).keys()]);
   return merge(q);
 }
 // Tools hang on the weapon bone of the man who holds them, so his hands really move them.
@@ -196,6 +231,16 @@ export const TOOLS = {
   ],
   spike: () => [[0.034, -0.75, 0.85, 9]],
   ball: p => [[p, -p, p, 10, 1]],
+  sack: () => [
+    [0.1, -0.17, 0.12, 12],
+    [0.05, 0.12, 0.2, 12],
+  ],
+  wad: () => [[0.07, -0.07, 0.07, 12, 1]],
+  cask: () => [[0.17, -0.24, 0.24, 9]],
+  horn: () => [
+    [0.032, -0.1, 0.06, 9],
+    [0.012, 0.06, 0.14, 17],
+  ],
 };
 export function tool(list) {
   const parts = list.map(([r, a, b, slot, round]) => {
