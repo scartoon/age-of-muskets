@@ -24,6 +24,9 @@ export const S = {
   mouth: 18,
   pack: 19,
   eye: 20,
+  ember: 21,
+  match: 22,
+  powder: 23,
 };
 
 // Dress. Coat cloth and facings are the least certain part of the whole prototype: see the notes in the game.
@@ -47,6 +50,9 @@ const base = {
   mouth: '#5b3326',
   pack: '#977447',
   eye: '#ffffff',
+  ember: '#7a2a12',
+  match: '#c3b083',
+  powder: '#26231f',
 };
 export const LOOKS = {
   navarre: { coat: '#b9b3a4', facing: '#8f2b22', breeches: '#a49d8d' },

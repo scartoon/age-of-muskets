@@ -12,17 +12,42 @@ export async function loadMen(base = 'models/') {
 }
 export const VARIANTS = () => MEN.variants.length,
   ORIGINS = foot => (foot ? MEN.origins : MEN.horseOrigins);
+const CHARGES = new Set(['bott', 'cord']); // the bandolier's charges, which men with powder flasks don't have: crowd-shader.js
+const SKIRTS = new Set(['coat', 'waist', 'fl1', 'fl-1']);
+/** The skirts of the coat hang on the thighs as well as the hips, or a man's leg would come through them at each step. */
+function skirts(p, bone, n) {
+  for (let k = 0; k < n; k++) {
+    const [x, y, z] = [p[k * 3], p[k * 3 + 1], p[k * 3 + 2]],
+      b = k * 4;
+    if (bone[b] !== 0 || y > 0.02) continue; // measured from the hips
+    const low = Math.min(1, (0.02 - y) / 0.14),
+      side = Math.min(1, Math.abs(x) / 0.09), // in the middle, front and back, they hang free
+      share = low * (0.25 + 0.6 * side) * (z < -0.05 ? 0.6 : 1);
+    bone[b + 1] = x > 0 ? 7 : 9;
+    bone[b + 2] = Math.round(255 * share);
+  }
+}
+/** The top of the breeches, always under the coat, is drawn in, so that it stays there. */
+function slim(p, n) {
+  for (let k = 0; k < n; k++) {
+    const u = Math.min(1, Math.max(0, (p[k * 3 + 1] - 0.2) / 0.2)); // measured from the knee
+    p[k * 3] *= 1 - 0.15 * u;
+    p[k * 3 + 2] *= 1 - 0.32 * u;
+  }
+}
 // Joins parts into one mesh. 'move' maps a foot soldier's bones to another skeleton: { bone: [new bone, dx, dy, dz] }.
 export function assemble(names, lod) {
   // each name is a part, or [part, move]
   const L = names
     .map(n => (Array.isArray(n) ? n : [n]))
-    .map(([n, move]) => [MEN.parts[n]?.[lod], move])
+    .map(([n, move]) => [MEN.parts[n]?.[lod], move, n])
     .filter(q => q[0])
-    .map(([[nv, ni, p, n, b, c, t], move]) => ({
+    .map(([[nv, ni, p, n, b, c, t], move, name]) => ({
       nv,
       ni,
       move,
+      name,
+      off: CHARGES.has(name) ? 200 : 0,
       p: new Float32Array(MEN.bin, p, nv * 3),
       n: new Int8Array(MEN.bin, n, nv * 4),
       b: new Uint8Array(MEN.bin, b, nv * 4),
@@ -38,11 +63,14 @@ export function assemble(names, lod) {
     T = N > 65535 ? new Uint32Array(I) : new Uint16Array(I);
   let v = 0,
     i = 0;
-  for (const { nv, ni, move, p, n, b, c, t } of L) {
+  for (const { nv, ni, move, name, off, p, n, b, c, t } of L) {
     P.set(p, v * 3);
     Q.set(n, v * 4);
     B.set(b, v * 4);
     C.set(c, v * 4);
+    if (name === 'brl' || name === 'brr') slim(P.subarray(v * 3), nv);
+    if (SKIRTS.has(name)) skirts(p, B.subarray(v * 4), nv);
+    if (off) for (let k = v; k < v + nv; k++) B[k * 4 + 3] += off;
     for (let k = 0; k < ni; k++) T[i + k] = t[k] + v;
     if (move)
       for (let k = v; k < v + nv; k++) {

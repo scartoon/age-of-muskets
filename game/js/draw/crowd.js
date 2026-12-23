@@ -4,6 +4,7 @@ import { drawnHeight as height } from '../content/ground.js';
 import { cos, max, min, sin } from '../core/maths.js';
 import { ST } from '../sim/states.js';
 import { LOOKROW } from './looks.js';
+import { Kit } from './kit.js';
 import { Men } from './men.js';
 
 const RIDERS = 40; // generals, aides and couriers, beyond the units of horse
@@ -24,6 +25,7 @@ export class Crowd {
       figure =>
         sim.units.reduce((s, u) => s + (u.T.figure === figure ? u.n0 : 0), 0) + (figure === 'horse' ? RIDERS : 0),
     );
+    this.kit = new Kit(this.men);
     // where each man was a tick ago, and the clip he is leaving, to glide and blend from
     const n = sim.N;
     this.ox = Float32Array.from(sim.x);
@@ -61,21 +63,39 @@ export class Crowd {
         this.lt[i] = sim.ct[i];
         if (this.bl[i] > 0) this.bl[i] = max(0, this.bl[i] - dt * 4.5);
         const k = view.alpha;
-        men.put(
-          u.T.figure,
-          this.ox[i] + (sim.x[i] - this.ox[i]) * k,
-          this.oz[i] + (sim.z[i] - this.oz[i]) * k,
-          sim.h[i],
-          sim.clip[i],
-          sim.ct[i],
-          this.pc[i],
-          this.pt[i],
-          this.bl[i],
-          foot ? sim.bayOn[i] | (sim.noArm[i] << 1) : 0,
-          row,
-          sim.seed[i],
-          min(1, sim.fired[i] / 9),
-        );
+        const x = this.ox[i] + (sim.x[i] - this.ox[i]) * k,
+          z = this.oz[i] + (sim.z[i] - this.oz[i]) * k,
+          near = men.put(
+            u.T.figure,
+            x,
+            z,
+            sim.h[i],
+            sim.clip[i],
+            sim.ct[i],
+            this.pc[i],
+            this.pt[i],
+            this.bl[i],
+            foot ? sim.bayOn[i] | (sim.noArm[i] << 1) | (u.side ? 0 : 4) : 0,
+            row,
+            sim.seed[i],
+            min(1, sim.fired[i] / 9),
+          );
+        if (u.T.muskets && !sim.noArm[i])
+          this.kit.put(
+            near,
+            { flint: sim.wp[i], charges: u.side, steel: sim.bayOn[i] },
+            x,
+            z,
+            sim.h[i],
+            sim.clip[i],
+            sim.ct[i],
+            this.pc[i],
+            this.pt[i],
+            this.bl[i],
+            row,
+            sim.seed[i],
+            min(1, sim.fired[i] / 9),
+          );
       }
     }
     const rider = (x, z, h, v, t, side, seed) => {

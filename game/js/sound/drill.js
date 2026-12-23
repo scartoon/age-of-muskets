@@ -1,77 +1,17 @@
 // The sound of the drill: powder, ramrods, locks, hands on wood, pikes. It reads the animation each man is playing and never changes the battle.
 // Close by, every sound belongs to one man's own movement. Further off, a unit is heard as a rustle and clatter through ambience.js.
 import { C, FOOT } from '../content/clips.js';
+import { LOADING } from '../draw/load-poses.js';
 import { height } from '../content/ground.js';
 const { hypot, min, random } = Math;
 export const DRILL = { base: 'sounds/drill/', single: 0.42, bed: 0.15, reach: 22, most: 2 }; // loudness of one man's sounds and of a unit's; metres; most single sounds at one look
 // A breath on the match and powder running into a barrel are faint things beside wood on iron.
 const FAINT = { blow: 0.15, pour: 0.12, ball: 0.5, pan: 0.8 };
 
-// When each sound falls, as a share of the clip. These follow the steps in js/draw/foot-poses.js (load, clearMatch, clearFlint, fixBayonet): change both together.
-// 1690 loading (Chandler, p. 76; Giffart, figs 22-52): loose powder from a flask or charger, a ball, a wad from the hat, a wooden ramrod. No paper cartridges.
-const barrel = [
-  [0.3, 'gear'],
-  [0.33, 'reach'],
-  [0.4, 'pour'],
-  [0.445, 'reach'],
-  [0.48, 'ball'],
-  [0.51, 'reach'],
-  [0.575, 'draw'],
-  ...[0.637, 0.672, 0.707, 0.742].flatMap(t => [
-    [t, 'ram'],
-    [t + 0.012, 'ram', 0.35],
-  ]),
-  [0.815, 'home'],
-  [0.86, 'gear'],
-];
+// When each sound falls, as a share of the clip. Loading and clearing a misfire: load-poses.js says it beside each step. The others
+// follow the steps in js/draw/foot-poses.js: change both together.
 const STEPS = {
-  reloadMatch: [
-    [0.04, 'gear'],
-    [0.115, 'blow'],
-    [0.15, 'reach'],
-    [0.205, 'pour', 0.4],
-    [0.24, 'pan'],
-    [0.26, 'blow'],
-    ...barrel,
-    [0.905, 'blow'],
-    [0.94, 'pan', 0.6],
-  ], // match out of the cock, pan, prime; match back and blown on at the end
-  reloadFlint: [
-    [0.04, 'gear'],
-    [0.08, 'pan'],
-    [0.12, 'reach'],
-    [0.19, 'pour', 0.4],
-    [0.25, 'pan'],
-    ...barrel,
-    [0.9, 'cock'],
-  ], // no match to tend, but a steel and a flint to set
-  clearMatch: [
-    [0.2, 'gear'],
-    [0.33, 'blow'],
-    [0.43, 'pan', 0.5],
-    [0.48, 'pan', 0.5],
-    [0.56, 'blow'],
-    [0.63, 'reach'],
-    [0.73, 'pour', 0.4],
-    [0.81, 'pan'],
-    [0.94, 'pan', 0.6],
-  ],
-  clearFlint: [
-    [0.24, 'gear'],
-    [0.31, 'pan'],
-    [0.38, 'pan', 0.5],
-    [0.48, 'pan', 0.5],
-    [0.57, 'reach'],
-    [0.7, 'pour', 0.4],
-    [0.82, 'pan'],
-    [0.91, 'cock'],
-  ],
-  fixBayonet: [
-    [0.12, 'gear'],
-    [0.35, 'steel'],
-    [0.55, 'plug'],
-    [0.68, 'plug'],
-  ],
+  ...Object.fromEntries(Object.entries(LOADING).map(([name, { sounds }]) => [name, sounds])),
   present: [[0.15, 'gear']],
   stoopPresent: [[0.15, 'gear']],
   kneelPresent: [[0.2, 'gear']],
@@ -90,10 +30,10 @@ for (const n in STEPS) {
   LIST[C[n]] = STEPS[n];
   LEN[C[n]] = FOOT[C[n]].dur;
 }
-const LOAD = new Set([C.reloadMatch, C.reloadFlint]),
+const LOAD = new Set([C.reloadMatch, C.reloadFlint, C.reloadMatchB, C.reloadFlintB]),
   CLEAR = new Set([C.clearMatch, C.clearFlint]),
   PIKE = new Set([C.pikeLevel, C.pikeBrace]),
-  ARMS = new Set([C.present, C.stoopPresent, C.kneelPresent, C.kneel, C.fixBayonet]);
+  ARMS = new Set([C.present, C.stoopPresent, C.kneelPresent, C.kneel, C.fixBayonet, C.drawBayonet]);
 export const BEDS = ['d_prime', 'd_charge', 'd_ram', 'd_arms', 'd_pike'];
 
 export class Drill {
@@ -135,7 +75,7 @@ export class Drill {
       L = LEN[c];
     if (!L) return '';
     const f = sim.ct[i] / L;
-    if (LOAD.has(c)) return f < 0.3 ? 'd_prime' : f < 0.54 ? 'd_charge' : f < 0.84 ? 'd_ram' : 'd_prime';
+    if (LOAD.has(c)) return f < 0.33 ? 'd_prime' : f < 0.55 ? 'd_charge' : f < 0.85 ? 'd_ram' : 'd_prime';
     if (CLEAR.has(c)) return 'd_prime';
     return f >= 1 ? '' : PIKE.has(c) ? 'd_pike' : ARMS.has(c) ? 'd_arms' : '';
   }

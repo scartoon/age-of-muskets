@@ -3,18 +3,26 @@
 import * as THREE from 'three';
 import { post, STEPS } from '../cannon/crew.js';
 import { PIECES } from '../cannon/data.js';
-import { duty, fetching, restless, spot, STORES } from '../cannon/duties.js';
-import { barrel, carriage, reserve, stores, tool, TOOLS, wheel } from '../cannon/shapes.js';
+import { GRIP } from '../cannon/clips.js';
+import { duty, ITEMS, restless, spot, STORES, turned } from '../cannon/duties.js';
+import { barrel, carriage, reserve, stores, TOOLS, wheel } from '../cannon/shapes.js';
 import { C, CLIPS } from '../content/clips.js';
 import { F } from '../content/facts.js';
 import { PI, abs, atan2, ceil, cos, floor, hypot, max, min, sin, wrap } from '../core/maths.js';
+import { handmade } from '../draw/kit.js';
 import { LOOKROW } from '../draw/looks.js';
 import { keepOut, OPEN, part } from './obstacles.js';
 
 const { random } = Math; // looks only
 const ORDER = Object.keys(STEPS);
 const LIT = 1.1; // seconds from the match to the shot
-const LONG = new Set(['rammer', 'sponge', 'ladle', 'linstock', 'spike']); // carried on the shoulder
+const PATIENT = 8; // seconds he waits for a tool that another still has
+/** Where each thing lies that there is one of: [the word in g.lies, the item, its place, its shape]. */
+const LYING = Object.entries(ITEMS)
+  .filter(([, i]) => i.lies)
+  .map(([k, i]) => [i.lies === true ? k : i.lies, i, i.shape ?? k]);
+const lies = k => (ITEMS[k].lies === true ? k : ITEMS[k].lies),
+  lays = k => (ITEMS[k].lies === true ? k : ITEMS[k].lays);
 
 export const GUN_SETTINGS = {
   reach: 460, // metres from the camera within which a battery is drawn whole
@@ -25,11 +33,11 @@ export const GUN_SETTINGS = {
 };
 
 const HEAPS = [
-  ['chest', 0.45],
+  ['chest', 0.25],
   ['bucket', 0.17],
-  ['straw', 0.4],
+  ['straw', 0.3],
   ['pile', 0.3],
-  ['rear', 0.6],
+  ['rear', 0.25],
 ]; // how much ground the stores cover
 
 /** Barrel, carriage and trail as circles: metres right, metres ahead, radius. */
@@ -56,7 +64,7 @@ function round(g, m, P) {
   }
   if (abs(a) < 1.15 && (f - F) * f > 0 && abs(f) > w - 0.25 && f * F < 0)
     return go((A < 0 ? -1 : 1) * 1.25, (f < 0 ? -1 : 1) * w); // past the wheel
-  if (abs(A) < 1.15 && abs(f) < w && abs(F) > w - 0.25 && abs(a) < 1.4)
+  if (abs(A) < 1.15 && abs(f) < w - 0.12 && abs(F) > w - 0.25 && abs(a) < 1.4)
     return go((A < 0 ? -1 : 1) * 1.25, (F < 0 ? -1 : 1) * w);
   return P;
 }
@@ -88,14 +96,10 @@ export class Guns {
         stores: mesh(stores(p), most),
         reserve: mesh(reserve(p), most),
       });
-      const long = p.barrel > 1.7 ? 2 : 1.4;
       this.tools.set(
         p,
         Object.fromEntries(
-          Object.entries(TOOLS).map(([k, shape]) => [
-            k,
-            troops.men.tool(tool(shape(k === 'ball' ? p.r : long)), most * 3),
-          ]),
+          Object.entries(TOOLS).map(([k, shape]) => [k, troops.men.tool(handmade(shape(p)), most * 3)]),
         ),
       );
     }
@@ -168,6 +172,7 @@ export class Guns {
         since: random() * this.set.cycle,
         h: u.h,
         seed: random(),
+        lies: {},
       };
       s.guns.push(g);
       this.place(s, g, k);
@@ -195,6 +200,7 @@ export class Guns {
         seed,
       });
     }
+    s.fresh = true;
     return s;
   }
 
@@ -252,7 +258,31 @@ export class Guns {
       if (s.moving) g.wheel += s.go;
     });
     if (u.state === 'gone') return;
+    if (s.fresh || s.moving || left || dt > this.set.cycle / 3) this.tidy(s, !s.moving && !left);
+    s.fresh = false;
     for (const m of s.men) this.step(s, m, dt, left);
+  }
+
+  /** Every tool in its place; and if the crew is seen at work for the first time (busy), each man where he should be, with his. */
+  tidy(s, busy) {
+    for (const g of s.guns) g.lies = Object.fromEntries(LYING.map(([k]) => [k, k !== 'empty']));
+    for (const m of s.men) {
+      m.hand = m.doing = m.spent = null;
+      if (!busy) continue;
+      const { place, act } = this.job(m.g, m.r);
+      if (act.tool) this.take(m, act.tool);
+      spot(m.g, place, m);
+    }
+  }
+
+  take(m, k) {
+    m.hand = k;
+    if (lies(k)) m.g.lies[lies(k)] = false;
+  }
+
+  lay(m) {
+    if (lays(m.hand)) m.g.lies[lays(m.hand)] = true;
+    m.hand = null;
   }
 
   /** What the guns, their stores and their crews take up. The circles leave free every place where a gunner has work to do. */
@@ -397,6 +427,7 @@ export class Guns {
     const { u } = s;
     while (s.men.length > max(0, u.men)) {
       const [m] = s.men.splice(floor(random() * s.men.length), 1);
+      if (m.hand) this.lay(m);
       this.troops.body({ type: 'foot', side: u.side, look: u.side ? 'gunD' : 'gunF' }, m.x, m.z, m.h, m.seed, 0);
       // those who wait behind take the empty places
       const next = s.men.filter(o => o.g === m.g && o.r > m.r).sort((a, b) => b.r - a.r)[0];
@@ -441,9 +472,89 @@ export class Guns {
       rx = X - c * right + s * ahead,
       rz = Z + s * right + c * ahead;
     this.put(m.reserve, rx, height(rx, rz), rz, g.h, 0, 0, k);
+    this.lying(g, k);
+  }
+
+  /** Tools and sacks that nobody has. Each is drawn as the man will find it who takes it: in the hands of one who is not drawn. */
+  lying(g, size) {
+    const { height, men } = this.troops,
+      far = hypot(g.x - this.eye.x, g.z - this.eye.z, height(g.x, g.z) - this.eye.y);
+    if (far > 200) return;
+    const P = {};
+    const one = (item, shape) => {
+      const t = GRIP * CLIPS.foot[C[item.take]].dur;
+      spot(g, item.from, P);
+      const y = height(P.x, P.z),
+        h = turned(g, item.from);
+      men.pose(
+        this.tools.get(g.piece)[shape],
+        'musket',
+        P.x,
+        y,
+        P.z,
+        h,
+        C[item.take],
+        t,
+        C[item.take],
+        t,
+        0,
+        0,
+        0,
+        0,
+        0,
+        size,
+      );
+    };
+    for (const [k, item, shape] of LYING) if (g.lies[k]) one(item, shape);
+    one(ITEMS.fresh, 'sack'); // there is always one more in the rear
   }
 
   // ---------- the crews ----------
+  /**
+   * What he must do now to have the right thing in his hands: lay down what he has, take up what he needs, or, if he has it, his task.
+   * Whatever he has begun he finishes.
+   */
+  want(m, { act }) {
+    if (m.doing) return m.doing;
+    const need = m.spent === act ? null : (act.tool ?? null);
+    if (m.hand && m.hand !== need) return { item: m.hand, back: true, place: ITEMS[m.hand].to ?? ITEMS[m.hand].from };
+    if (need && !m.hand) return { item: need, back: false, place: ITEMS[need].from };
+    return null;
+  }
+
+  /** Taking up and laying down: down to the thing, hands round it, up again. */
+  handle(s, m, dt, d) {
+    const { errand } = m,
+      { g } = m,
+      item = ITEMS[errand.item];
+    if (!m.doing) {
+      m.near = d < 0.6 ? (m.near ?? 0) + dt : 0;
+      if (d > 0.12 && !(m.near > 1.5)) return; // if someone is in his way he reaches for it from where he is
+      m.doing = { ...errand, t: 0, wait: 0 };
+      m.near = 0;
+    }
+    const q = m.doing;
+    if (abs(wrap(turned(g, q.place) - m.h)) > 0.35) return;
+    const was = q.t;
+    q.t = min(1, q.t + dt / CLIPS.foot[C[item.take]].dur);
+    if (q.back) {
+      if (was < 1 - GRIP && q.t >= 1 - GRIP) this.lay(m);
+    } else if (was < GRIP && q.t >= GRIP) {
+      const k = lies(q.item);
+      if (k && !g.lies[k]) {
+        const other = s.men.find(o => o.g === g && o.hand && lies(o.hand) === k);
+        q.wait += dt;
+        if (q.wait < PATIENT && (other || !item.lays)) {
+          q.t = was;
+          return;
+        }
+        if (other) other.hand = null; // whoever had it has forgotten it
+      }
+      this.take(m, q.item);
+    }
+    if (q.t >= 1) m.doing = null;
+  }
+
   /** One step towards the place where he is wanted. */
   step(s, m, dt, fled) {
     const { u } = s,
@@ -456,7 +567,9 @@ export class Guns {
     } else if (g.moving) post(null, g, r, P);
     else {
       job = this.job(g, r);
-      spot(g, job.place, P);
+      if (m.act !== job.act) Object.assign(m, { act: job.act, spent: null, did: 0 });
+      m.errand = this.want(m, job);
+      spot(g, m.errand?.place ?? job.place, P);
     }
     const far = hypot(P.x - m.x, P.z - m.z),
       W = fled || g.moving || far > 12 ? P : round(g, m, P),
@@ -484,6 +597,7 @@ export class Guns {
     m.job = job;
     m.to = W;
     m.fled = fled;
+    if (job && m.errand) this.handle(s, m, dt, far);
   }
 
   /** What he does there, and his picture. */
@@ -492,7 +606,7 @@ export class Guns {
       { g, job, fled } = m,
       P = m.to,
       d = hypot(P.x - m.x, P.z - m.z);
-    const [clip, rate, at, face, tool] = this.task(s, m, P, d, fled, job);
+    const [clip, rate, at, face, tool, more] = this.task(s, m, P, d, fled, job, dt);
     m.h += wrap(face - m.h) * min(1, dt * 5);
     if (clip !== m.clip)
       Object.assign(m, { was: m.clip, wasT: m.t, bl: 1, clip, t: CLIPS.foot[clip].loop && !job ? m.seed * 4 : 0 });
@@ -502,70 +616,88 @@ export class Guns {
     m.bl = max(0, m.bl - dt * 4.5);
     const row = LOOKROW[u.side ? 'gunD' : 'gunF'];
     const { men, height } = this.troops;
-    men.put('musket', m.x, m.z, m.h, clip, m.t, m.was, m.wasT, m.bl, 2, row, m.seed, 0.6, u.side);
-    if (!tool) return;
+    men.put('musket', m.x, m.z, m.h, clip, m.t, m.was, m.wasT, m.bl, 6, row, m.seed, 0.6, u.side);
+    if (!tool && !more && m.r) return;
     const y = height(m.x, m.z),
       far = hypot(m.x - this.eye.x, m.z - this.eye.z, y - this.eye.y);
     if (far > 200) return; // beyond this nobody can make out a rammer
-    men.pose(
-      this.tools.get(g.piece)[tool],
-      'musket',
-      m.x,
-      y,
-      m.z,
-      m.h,
-      clip,
-      m.t,
-      m.was,
-      m.wasT,
-      m.bl,
-      0,
-      row,
-      m.seed,
-      0,
-      men.swell?.(far) ?? 1,
-    );
+    const size = men.swell?.(far) ?? 1,
+      show = k =>
+        men.pose(
+          this.tools.get(g.piece)[k],
+          'musket',
+          m.x,
+          y,
+          m.z,
+          m.h,
+          clip,
+          m.t,
+          m.was,
+          m.wasT,
+          m.bl,
+          0,
+          row,
+          m.seed,
+          0,
+          size,
+        );
+    if (tool) show(tool);
+    if (more) show(more);
+    if (!m.r && more !== 'horn') show('hornWorn');
   }
 
-  /** What the drill asks of a man now: { place, act, part }. Whoever is short of time walks faster, he does not skip his task. */
+  /** What the drill asks of a man now: { place, act, part }. Whoever is late does not skip his task. */
   job(g, r) {
-    if (r === 8) {
-      const [, place, act] = fetching(this.t + g.seed * 73);
-      return { place, act, part: 0 };
-    }
     const [, , place, act] = duty(min(r, 9), g.stage, g.part);
     return { place, act, part: g.part };
   }
 
-  /** How a gunner does it: movement, its speed, how far through it he is if the drill sets that, which way he faces, his tool. */
-  task(s, m, P, d, fled, job) {
+  /** How a gunner does it: movement, its speed, how far through it he is if that is set, which way he faces, what he holds. */
+  task(s, m, P, d, fled, job, dt) {
     const { g, r } = m,
       go = atan2(P.x - m.x, P.z - m.z);
-    if (fled) return m.v > 0.4 ? [C.flee, max(0.5, m.v / 2.6), undefined, go] : [C.gStand, 1, undefined, m.h];
+    if (fled) return m.v > 0.4 ? [C.gRun, max(0.5, m.v / 2.6), undefined, go] : [C.gStand, 1, undefined, m.h];
     if (g.moving) return [r < 8 ? C.gPush : C.gWalk, max(0.35, s.u.speed / 1.1), undefined, g.h];
-    const { act } = job,
-      long = LONG.has(act.tool) && act.tool;
-    if (d > 0.3 && (m.v > 0.25 || d > 0.6)) {
-      if (act.load) return [C.gCarry, m.v / 1.3, undefined, go, act.load];
-      return [long ? C.walk : C.gWalk, m.v / 1.35, undefined, go, long];
+    const { act, part } = job,
+      item = m.hand && ITEMS[m.hand],
+      held = item ? (item.shape ?? m.hand) : '';
+    if (m.doing) {
+      const { t, back, place } = m.doing;
+      return [C[ITEMS[m.doing.item].take], 1, back ? 1 - t : t, turned(g, place), held];
     }
+    m.walks = d > 0.6 || (m.v > 0.25 && d > (m.errand || m.walks ? 0.12 : 0.35));
+    if (m.walks) return [C[item ? item.walk : 'gWalk'], max(0.4, m.v / 1.35), undefined, go, held];
+    if (m.errand)
+      return [C[item?.hold || restless(m.seed, this.t, !!item)], 1, undefined, turned(g, m.errand.place), held];
     const to = this.facing(g, m, act.face),
-      clip = C[act.clip || restless(m.seed, this.t, !!act.tool)];
-    if (act.by) {
-      let tool = act.tool;
-      if (tool === 'ball' && job.part > 0.86) tool = ''; // it is in the barrel
-      return [clip, 1, job.part, to, tool];
+      idle = C[item?.hold || restless(m.seed, this.t, !!item)];
+    let k = -1;
+    if (act.by) k = (part - act.by[0]) / (act.by[1] - act.by[0]);
+    else if (act.once) k = m.did = min(1, (m.did ?? 0) + dt / CLIPS.foot[C[act.clip]].dur);
+    else return [act.clip ? C[act.clip] : idle, act.rate * (0.88 + 0.24 * m.seed), undefined, to, held];
+    if (k < 0 || k >= 1) return [idle, 1, undefined, to, held];
+    if (act.gone && k > act.gone && m.hand) {
+      m.hand = null; // it is in the barrel
+      m.spent = act;
+      return [C[act.clip], 1, k, to];
     }
-    return [clip, act.rate * (0.88 + 0.24 * m.seed), undefined, to, act.tool];
+    // powder: from the sack into the ladle, and out of the ladle at the bottom of the bore
+    if (act.clip === 'gPour' && k > 0.25 && k < 0.8) return [C.gPour, 1, k, to, held, 'grains'];
+    const full = (act.clip === 'gFill' && k > 0.35) || (act.clip === 'gLadle' && k < 0.55);
+    return [C[act.clip], 1, k, to, full && held ? 'loaded' : held, act.belt && k > 0.15 && k < 0.93 ? act.belt : ''];
   }
 
   facing(g, m, face) {
     if (face === 'enemy') return g.h;
     const L = g.piece.barrel,
-      ahead =
-        face === 'muzzle' ? L * 0.62 + (m.r === 2 ? 0.25 : m.r === 3 ? 0.45 : 0.1) : face === 'vent' ? -L * 0.38 : 0;
-    let a = [0, ahead];
-    if (face === 'ladle') a = [-0.6, L * 0.62 + 0.5];
+      across = (g.x - m.x) * cos(g.h) - (g.z - m.z) * sin(g.h) > 0 ? 1 : -1;
+    if (face === 'across') return g.h + across * (PI / 2);
+    let a = [0, 0];
+    if (face === 'muzzle') a = [0, L * 0.62];
+    if (face === 'vent' || face === 'breech') a = [0, -L * 0.38];
+    if (face === 'trail') a = [0, 0.35 - g.piece.trail];
+    if (face === 'wheel') a = [across * 0.72, 0.6];
+    if (face === 'spoon') a = [-0.05, 0.42, 'spoon'];
     if (face === 'stores') {
       // whichever heap he stands at
       let near = 9;

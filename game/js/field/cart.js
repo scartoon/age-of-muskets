@@ -1,6 +1,7 @@
 // A two-wheeled cart with powder casks and boxes of ball under a sheet, as armies hired from the country. Its shape is our guess.
 import * as THREE from 'three';
-import { merge, wheel as spoked } from '../cannon/shapes.js';
+import { wheel as spoked } from '../cannon/shapes.js';
+import { merge } from '../draw/mesh.js';
 
 const OAK = '#6a5638',
   DARK = '#54452f',

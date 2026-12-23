@@ -1,9 +1,10 @@
 // The movements of men on foot, by the names in js/content/clips.js. Written by hand from the sources named beside them.
-// js/sound/drill.js times its sounds by the steps of load, clearMatch, clearFlint and fixBayonet, and js/sound/fight.js by thrust,
-// club and pikeThrust: change both together.
+// Loading and the bayonet are in load-poses.js, with the moments of their sounds. js/sound/fight.js times its sounds by the steps of
+// thrust, club and pikeThrust: change both together.
 import { sin, cos, PI } from '../core/maths.js';
 import { gunnerPoses } from '../cannon/clips.js';
 import { impactFootPoses } from '../impact/clips.js';
+import { CHARGE, LOADING, PAN, PORT } from './load-poses.js';
 import { REST, flat, track, lerp } from './pose.js';
 
 const PRESENT = {
@@ -17,39 +18,12 @@ const PRESENT = {
   hl: 0.2,
   hr: -0.07,
   elb: 0.9,
+  cord: [0, 1], // the match is in the cock
 };
-const RECOVER = { ch: [0, -0.12, 0], w: [-0.06, 1.2, 0.24], d: [0.1, 0.97, 0.2], hl: 0.12, hr: -0.1 };
-// Postures from L'Art Militaire François (Giffart, 1697): muzzle up to the left with the lock at the right hip (figs 22-28),
-// laid flat across the body to prime (fig 36), butt down past the sword with the muzzle by the right hand to load (figs 39-52).
-const PORT = {
-  ch: [0, -0.12, 0],
-  w: [-0.13, 1.04, 0.2],
-  d: [0.66, 0.7, 0.2],
-  hl: 0.3,
-  hr: -0.1,
-  fl: [0.16, 0.07, 0.1],
-  fr: [-0.16, 0.07, -0.06],
-};
-const LEVEL = {
-  ch: [0.05, 0, 0],
-  hd: [0.3, 0],
-  w: [-0.02, 1.0, 0.27],
-  d: [0.96, 0.06, 0.2],
-  hl: 0.3,
-  hr: -0.04,
-  fl: [0.16, 0.07, 0.1],
-  fr: [-0.16, 0.07, -0.06],
-};
-const CAST = {
-  ch: [0.03, 0.12, 0],
-  hd: [0.02, -0.28],
-  w: [0.25, 0.82, 0.24],
-  d: [-0.6, 0.78, 0.14],
-  hl: 0.06,
-  hr: 1.08,
-  fl: [0.17, 0.07, 0.1],
-  fr: [-0.17, 0.07, -0.08],
-};
+const RECOVER = { cord: [0, 1], ch: [0, -0.12, 0], w: [-0.06, 1.2, 0.24], d: [0.1, 0.97, 0.2], hl: 0.12, hr: -0.1 };
+const WAIT = { ...PORT, hr: PAN, hd: [0.05, 0], cord: [0, 1] }, // "apprestez-vous" (fig. 57)
+  BLOW = { ...WAIT, w: [-0.07, 1.42, 0.25], hr: -0.1 },
+  HIGH = { ch: [0.02, -0.35, 0], hd: [0.02, 0.3], w: [-0.1, 1.42, 0.3], d: [0.12, 0.8, 0.6], hl: 0.2, hr: -0.08, elb: 0.4, cord: [0, 1] }; // prettier-ignore
 const KNEEL = p => ({
   ...p,
   root: [0, 0.52, -0.02],
@@ -57,70 +31,13 @@ const KNEEL = p => ({
   fr: [-0.12, 0.1, -0.42],
   w: [p.w[0], p.w[1] - 0.4, p.w[2]],
 });
-const withHand = (p, hr, o = {}) => ({ ...p, hr, ...o });
-const hat = [-0.15, 1.7, 0.1];
-const ramming = (t0, t1, n) => {
-  const o = [];
-  for (let k = 0; k < n; k++) {
-    const a = lerp(t0, t1, k / n),
-      b = lerp(t0, t1, (k + 0.5) / n);
-    o.push(
-      [a, withHand(CAST, 1.38, { rod: [1, 0.6], ch: [-0.03, 0.1, 0.06] })],
-      [b, withHand(CAST, 1.12, { rod: [1, 0.14], ch: [0.08, 0.1, -0.03] })],
-    );
-  }
-  return o;
-};
-const load = match =>
-  track([
-    [0, { ...PRESENT, w: [-0.1, 1.36, 0.4] }],
-    [0.04, PORT],
-    ...(match
-      ? [
-          [0.07, withHand(PORT, [-0.04, 1.22, 0.3], { hd: [0.25, 0] })],
-          [0.1, withHand(PORT, [0.06, 1.2, 0.3])], // prenez la mesche, remettez-la en son lieu
-          [0.12, withHand({ ...PORT, w: [-0.06, 1.4, 0.24] }, -0.1, { hd: [0.1, 0] })], // soufflez dans le bassinet
-          [0.15, withHand(PORT, [-0.24, 0.86, 0.14])],
-          [0.19, withHand(LEVEL, [0, 1.13, 0.3])],
-          [0.225, withHand(LEVEL, [0, 1.12, 0.3])], // prenez le poulverin, amorcez
-          [0.24, withHand(LEVEL, 0.02)],
-          [0.265, withHand({ ...PORT, w: [-0.06, 1.4, 0.24] }, -0.1, { hd: [0.1, 0] })],
-        ] // fermez le bassinet, soufflez dessus
-      : [
-          [0.08, withHand(LEVEL, 0.03)],
-          [0.12, withHand(LEVEL, [-0.24, 0.9, 0.12])],
-          [0.17, withHand(LEVEL, [0, 1.14, 0.3])],
-          [0.22, withHand(LEVEL, [0, 1.12, 0.3])],
-          [0.25, withHand(LEVEL, 0.02)],
-        ]),
-    [0.3, CAST],
-    [0.33, withHand(CAST, [-0.24, 0.92, 0.16], { hd: [0.2, -0.1] })],
-    [0.36, withHand(CAST, 1.14)], // passez le mousquet du costé de l'épée, prenez le fourniment
-    [0.39, withHand(CAST, 1.3, { ch: [-0.03, 0.1, 0.05] })],
-    [0.42, withHand(CAST, 1.3, { ch: [-0.03, 0.1, 0.05] })], // laissez tomber la poudre
-    [0.45, withHand(CAST, [-0.22, 0.9, 0.12], { hd: [0.2, -0.1] })],
-    [0.48, withHand(CAST, 1.13)],
-    [0.5, withHand(CAST, hat)],
-    [0.525, withHand(CAST, 1.13)], // ball, then wad
-    [0.55, withHand(CAST, 0.85, { rod: [0, 0.07] })],
-    [0.575, withHand(CAST, 1.38, { rod: [0, 0.66] })],
-    [0.6, withHand(CAST, 1.38, { rod: [1, 0.8] })], // tirez la baguette
-    ...ramming(0.62, 0.76, 4),
-    [0.775, withHand(CAST, 1.38, { rod: [1, 0.8] })],
-    [0.79, withHand(CAST, 1.38, { rod: [0, 0.66] })],
-    [0.825, withHand(CAST, 0.85, { rod: [0, 0.07] })], // bourez
-    [0.86, PORT],
-    ...(match
-      ? [
-          [0.885, withHand(PORT, [0.06, 1.2, 0.3])],
-          [0.91, withHand(PORT, [-0.1, 1.45, 0.26], { hd: [0.1, 0.1] })],
-          [0.94, withHand(PORT, 0.03, { hd: [0.3, -0.1] })],
-          [0.96, withHand(PORT, 0.03, { hd: [0.3, -0.1] })],
-        ]
-      : [[0.9, withHand(PORT, 0.02, { hd: [0.3, -0.1] })]]),
-    [1, RECOVER],
-  ]);
-
+const STOOP = p => ({
+  ...p,
+  root: [0, 0.8, 0],
+  fl: [0.15, 0.07, 0.26],
+  fr: [-0.15, 0.07, -0.26],
+  w: [p.w[0], p.w[1] - 0.12, p.w[2]],
+});
 const stride = (t, A, lift, off) => {
   const f = (t + off) % 1;
   return f < 0.5 ? [lerp(A, -A, f * 2), 0] : [lerp(-A, A, (f - 0.5) * 2), sin((f - 0.5) * 2 * PI) * lift];
@@ -139,20 +56,9 @@ const gait = (base, A, lift, lean, bob, swing) => t => {
   };
   const wob = 0.015 * sin(t * 4 * PI);
   q.w = [b.w[0], b.w[1] + wob, b.w[2] + lean * 0.4];
-  if (swing) q.hr = [-0.25, 0.86, 0.05 + swing * cos(t * 2 * PI)];
+  if (swing && typeof b.hr !== 'number') q.hr = [-0.25, 0.86, 0.05 + swing * cos(t * 2 * PI)];
   if (swing && base.empty) q.hl = [0.25, 0.9, 0.08 - swing * cos(t * 2 * PI)];
   return flat(q);
-};
-const CHARGE = {
-  ch: [0.12, -0.55, 0],
-  hd: [0, 0.5],
-  w: [-0.17, 1.06, 0.1],
-  d: [0.12, 0.12, 1],
-  hl: 0.38,
-  hr: -0.08,
-  fl: [0.13, 0.07, 0.26],
-  fr: [-0.14, 0.07, -0.26],
-  root: [0, 0.86, 0],
 };
 const PIKE = { w: [-0.2, 1.3, 0.16], d: [0.0, 1, -0.03], hr: 0, hl: [0.22, 0.84, 0.05] };
 const PLEVEL = {
@@ -208,23 +114,42 @@ const hitB = {
 export const FOOT_POSES = {
   ...impactFootPoses({ track }),
   stand: breathe({}),
-  ready: breathe(RECOVER),
+  ready: breathe(WAIT),
+  // waiting with a loaded matchlock: he looks about, blows on his coal so that it stays alight (fig. 28), looks again
+  await: track([
+    [0, WAIT],
+    [0.12, { ...WAIT, hd: [0.02, 0.4] }],
+    [0.26, { ...WAIT, hd: [0.02, 0.35], root: [0.03, 0.925, 0] }],
+    [0.34, WAIT],
+    [0.42, BLOW],
+    [0.5, { ...BLOW, hd: [0.18, 0] }],
+    [0.56, { ...BLOW, hd: [0.1, 0] }],
+    [0.64, WAIT],
+    [0.76, { ...WAIT, hd: [0.02, -0.35], root: [-0.03, 0.925, 0] }],
+    [0.9, { ...WAIT, hd: [0.25, -0.05] }],
+    [1, WAIT],
+  ]),
   walk: gait({}, 0.36, 0.1, 0.03, 0.025, 0.16),
   run: gait(PORT, 0.5, 0.2, 0.16, 0.05),
+  // in two times: the piece raised high, the pan before his mouth; then to the shoulder, elbows up (fig. 29)
   present: track([
-    [0, RECOVER],
+    [0, WAIT],
+    [0.4, HIGH],
+    [0.55, HIGH],
     [1, PRESENT],
   ]),
   stoopPresent: track([
-    [0, RECOVER],
-    [1, { ...PRESENT, root: [0, 0.8, 0], w: [-0.1, 1.3, 0.4], fl: [0.15, 0.07, 0.26], fr: [-0.15, 0.07, -0.26] }],
+    [0, WAIT],
+    [0.4, HIGH],
+    [0.55, HIGH],
+    [1, STOOP(PRESENT)],
   ]),
   kneel: track([
-    [0, RECOVER],
+    [0, WAIT],
     [1, { ...KNEEL(RECOVER), root: [0, 0.5, 0] }],
   ]),
   kneelPresent: track([
-    [0, RECOVER],
+    [0, KNEEL(RECOVER)],
     [1, KNEEL(PRESENT)],
   ]),
   fire: track([
@@ -233,48 +158,17 @@ export const FOOT_POSES = {
     [0.4, PRESENT],
     [1, { ...PRESENT, w: [-0.1, 1.36, 0.4], d: [0.02, 0.03, 1] }],
   ]),
+  stoopFire: track([
+    [0, STOOP(PRESENT)],
+    [0.06, STOOP({ ...PRESENT, w: [-0.1, 1.45, 0.33], d: [0.02, 0.09, 1], ch: [-0.05, -0.75, 0] })],
+    [0.4, STOOP(PRESENT)],
+    [1, STOOP(PRESENT)],
+  ]),
   kneelFire: track([
     [0, KNEEL(PRESENT)],
     [0.06, { ...KNEEL(PRESENT), w: [-0.1, 1.05, 0.33], d: [0.02, 0.09, 1] }],
     [0.4, KNEEL(PRESENT)],
     [1, KNEEL(PRESENT)],
-  ]),
-  // Misfire. The charge is still in the barrel: wait, blow on the match, prick the touch-hole, blow the pan clear, prime, shut the pan,
-  // match back in the cock. Hands follow Giffart's match and pan figures (22-36); the order after a misfire is our reconstruction.
-  clearMatch: track([
-    [0, PRESENT],
-    [0.12, PRESENT],
-    [0.2, PORT],
-    [0.25, withHand(PORT, [0.04, 1.2, 0.3], { hd: [0.25, 0] })],
-    [0.31, withHand(PORT, [-0.03, 1.5, 0.24], { hd: [0.12, 0] })],
-    [0.36, withHand(PORT, [-0.03, 1.5, 0.24], { hd: [0.12, 0] })],
-    [0.42, withHand(LEVEL, [0, 1.08, 0.3])],
-    [0.45, withHand(LEVEL, [0, 1.15, 0.3])],
-    [0.48, withHand(LEVEL, [0, 1.07, 0.3])],
-    [0.51, withHand(LEVEL, [0, 1.15, 0.3])],
-    [0.56, withHand({ ...PORT, w: [-0.06, 1.4, 0.24] }, -0.1, { hd: [0.1, 0] })],
-    [0.63, withHand(PORT, [-0.24, 0.86, 0.14])],
-    [0.7, withHand(LEVEL, [0, 1.13, 0.3])],
-    [0.77, withHand(LEVEL, [0, 1.12, 0.3])],
-    [0.81, withHand(LEVEL, 0.02)],
-    [0.88, withHand(PORT, [0.06, 1.2, 0.3])],
-    [0.94, withHand(PORT, 0.03, { hd: [0.3, -0.1] })],
-    [1, RECOVER],
-  ]),
-  clearFlint: track([
-    [0, PRESENT],
-    [0.14, PRESENT],
-    [0.24, PORT],
-    [0.31, withHand(LEVEL, 0.03)],
-    [0.38, withHand(LEVEL, [0, 1.08, 0.3])],
-    [0.43, withHand(LEVEL, [0, 1.15, 0.3])],
-    [0.48, withHand(LEVEL, [0, 1.07, 0.3])],
-    [0.57, withHand(LEVEL, [-0.24, 0.9, 0.12])],
-    [0.67, withHand(LEVEL, [0, 1.14, 0.3])],
-    [0.76, withHand(LEVEL, [0, 1.12, 0.3])],
-    [0.82, withHand(LEVEL, 0.02)],
-    [0.91, withHand(PORT, 0.02, { hd: [0.3, -0.1] })],
-    [1, RECOVER],
   ]),
   // Hits. A ball in the head drops a man where he stands; in the body he folds; in the arm or leg he may still get himself to the rear.
   dieKnees: track([
@@ -408,18 +302,7 @@ export const FOOT_POSES = {
     0.025,
     0,
   ),
-  reloadMatch: load(true),
-  reloadFlint: load(false),
-  fixBayonet: track([
-    [0, RECOVER],
-    [0.15, CAST],
-    [0.35, withHand(CAST, [0.14, 0.95, 0.16], { ch: [0.08, 0.2, 0] })],
-    [0.5, withHand(CAST, 1.38)],
-    [0.62, withHand(CAST, 1.16)],
-    [0.7, withHand(CAST, 1.2)],
-    [0.76, withHand(CAST, 1.14)],
-    [1, CHARGE],
-  ]),
+  ...Object.fromEntries(Object.entries(LOADING).map(([name, { keys }]) => [name, track(keys)])),
   chargeRun: gait(CHARGE, 0.5, 0.18, 0.14, 0.05),
   guard: breathe(CHARGE, 0.02),
   thrust: track([
@@ -459,7 +342,11 @@ export const FOOT_POSES = {
     ],
     [1, PORT],
   ]),
-  flee: gait({ empty: 1, w: [0.17, 1.2, 0.1] }, 0.52, 0.24, 0.2, 0.05, 0.3),
+  // his musket trailed in the right hand
+  flee: t => {
+    const z = 0.02 + 0.24 * cos(t * 2 * PI);
+    return gait({ empty: 1, w: [-0.27, 0.9, z], d: [0.05, 0.22, 1], hr: 0.05 }, 0.52, 0.24, 0.2, 0.05, 0.3)(t);
+  },
   // the knees go first, he sinks, then rolls onto his back: a ball stops a man, it does not throw him
   dieBack: track([
     [0, PRESENT],

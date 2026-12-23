@@ -1,7 +1,7 @@
 // Musketeers and grenadiers: matchlocks, flintlocks and the plug bayonet.
 import { F } from '../content/facts.js';
-import { C, FOOT } from '../content/clips.js';
-import { min, sin } from '../core/maths.js';
+import { C, FOOT, PLUG } from '../content/clips.js';
+import { max, min, sin } from '../core/maths.js';
 
 export const musket = {
   label: 'Musketeers',
@@ -52,8 +52,9 @@ export const musket = {
     }
     if (u.bay !== u.bayWant) {
       const rate = u.bayWant ? 1 : F.fixTime / F.drawTime;
-      sim.play(i, C.fixBayonet, dt, rate * (0.8 + sim.seed[i] * 0.5));
-      if (sim.ct[i] > 2.6) sim.bayOn[i] = u.bayWant;
+      const name = u.bayWant ? 'fixBayonet' : 'drawBayonet';
+      sim.play(i, C[name], dt, rate * (0.8 + sim.seed[i] * 0.5));
+      if (sim.ct[i] > PLUG[name] * FOOT[C[name]].dur) sim.bayOn[i] = u.bayWant;
       return;
     }
     if (sim.bayOn[i] !== u.bay) sim.bayOn[i] = u.bay;
@@ -71,7 +72,17 @@ function load(sim, u, i, dt) {
   const failed = sim.snag[i],
     flint = sim.wp[i],
     clearing = failed && failed < 3;
-  const clip = clearing ? (flint ? C.clearFlint : C.clearMatch) : flint ? C.reloadFlint : C.reloadMatch;
+  const clip = clearing
+    ? flint
+      ? C.clearFlint
+      : C.clearMatch
+    : u.side
+      ? flint
+        ? C.reloadFlintB
+        : C.reloadMatchB // the Allies take their charges from a bandolier
+      : flint
+        ? C.reloadFlint
+        : C.reloadMatch;
   const seconds = clearing ? (flint ? F.clearFlint : F.clearMatch) : failed ? F.drawCharge : u.reload[flint];
   sim.prog[i] +=
     ((dt * sim.rate[i]) / seconds / (1 + sim.fired[i] * F.fouling)) *
@@ -79,7 +90,8 @@ function load(sim, u, i, dt) {
     (u.morale < 40 ? 0.8 : 1);
   sim.clip[i] = clip;
   // the clip follows the work, not the clock: a man lingers over some steps and hurries others
-  const g = min(1, sim.prog[i]);
+  // at a trained man's pace: when his work takes longer, he waits at the end of it, he does not move more slowly
+  const g = min(1, (sim.prog[i] * max(FOOT[clip].dur, seconds)) / (FOOT[clip].dur * 1.15));
   sim.ct[i] = (g + 0.13 * g * (1 - g) * sin(6.283 * (g * 2 + sim.seed[i]))) * FOOT[clip].dur;
   if (sim.prog[i] >= 1) {
     sim.loaded[i] = 1;

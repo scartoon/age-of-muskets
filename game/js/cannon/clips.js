@@ -7,26 +7,29 @@ export const GUN_CLIPS = [
   ['gPoint', 3.2, 1],
   ['gFire', 1.4, 0],
   ['gHeave', 1.8, 1],
+  ['gLift', 2.2, 1],
   ['gPush', 1.5, 1],
   ['gCarry', 1.2, 1],
   ['gSponge', 9, 0],
   ['gLadle', 10, 0],
-  ['gRam', 11, 0],
-  ['gRam4', 7, 0],
-  ['gServe', 6, 0],
+  ['gFill', 5, 0],
+  ['gServe', 3, 0],
+  ['gWad', 1.6, 0],
+  ['gRamR', 11, 0],
+  ['gRam4R', 7, 0],
   // the left man of the pair at the muzzle, his hands on the same staff
   ['gSpongeL', 9, 0],
   ['gRamL', 11, 0],
   ['gRam4L', 7, 0],
   // small tasks
-  ['gPrick', 2.4, 1],
-  ['gPrime', 3.2, 1],
-  ['gStoop', 4, 1],
-  ['gPour', 5, 1],
+  ['gPrick', 4, 0],
+  ['gPrime', 4.5, 0],
+  ['gPour', 5, 0],
   ['gDip', 3, 1],
   ['gTwist', 2, 1],
-  ['gGive', 3, 1],
   ['gHug', 4, 1],
+  ['gBall', 4, 1],
+  ['gBallWalk', 1.2, 1],
   ['gBlow', 4.5, 1],
   ['gEars', 1.5, 0],
   // the man who lays the gun
@@ -42,21 +45,32 @@ export const GUN_CLIPS = [
   ['gHoldWipe', 4, 1],
   ['gHoldLook', 5, 1],
   ['gWalk', 1.1, 1],
+  ['gStep', 1.1, 1],
+  ['gRun', 0.72, 1],
+  // taking a thing up from where it lies; played backwards he lays it down
+  ['gTakeStaff', 1.3, 0],
+  ['gTakeSpike', 1.4, 0],
+  ['gTakeMatch', 1.1, 0],
+  ['gTakeSack', 1.2, 0],
+  ['gTakeBall', 1.4, 0],
+  ['gTakeWad', 1.5, 0],
 ];
+/** Part of a gTake movement at which his hands close on the thing. */
+export const GRIP = 0.45;
 const { sin, cos, PI } = Math;
 export function gunnerPoses({ track, gait, flat, REST }) {
-  const HOLD = { w: [-0.27, 1.1, 0.16], d: [0, 1, 0.04], hr: 0.12, hl: [0.24, 0.84, 0.06], hd: [0, 0] };
+  const HOLD = { w: [-0.27, 1.1, 0.16], d: [0, 1, 0.04], hr: 0.12, hl: [0.24, 0.885, 0.06], hd: [0, 0] };
   // the rod: in = 0 outside the bore, 1 at the bottom. Hands slide back along it as it goes in.
   const rod = (n, o = {}) => ({
     root: [0.02 + 0.16 * n, 0.9 - 0.03 * n, 0],
-    ch: [0.2 + 0.08 * n, 0.15 + 0.3 * n, -0.1 * n],
+    ch: [0.3 + 0.08 * n, 0.12 + 0.2 * n, -0.1 * n],
     hd: [0.12, 0.35],
     fl: [0.26 + 0.08 * n, 0.07, 0.06],
     fr: [-0.24, 0.07, -0.04],
-    w: [-1.65 + 1.6 * n, 1.02, 0.5],
+    w: [-1.65 + 1.6 * n, 1.03, 0.42],
     d: [1, 0, 0],
-    hl: 1.62 - 1.38 * n,
-    hr: 1.12 - 1.42 * n,
+    hl: 1.72 - 1.5 * n,
+    hr: 1.32 - 1.52 * n,
     elb: 0.3,
     ...o,
   });
@@ -103,10 +117,12 @@ export function gunnerPoses({ track, gait, flat, REST }) {
       hr: hand(q.hl),
     };
   };
-  const FREE = { w: [-0.3, 0.8, 0], d: [0, 1, 0], hl: [0.25, 0.82, 0.05], hr: [-0.25, 0.82, 0.05] };
-  // the man on the left takes hold once the staff is at the muzzle, and lets go when it is out
-  const partner = list =>
-    track([[0, FREE], ...list.filter(([, p]) => p !== HOLD && p !== lift).map(([t, p]) => [t, mirror(p)]), [1, FREE]]);
+  const FREE = { w: [-0.3, 0.8, 0], d: [0, 1, 0], hl: [0.24, 0.885, 0.05], hr: [-0.24, 0.885, 0.05] };
+  // The other man of the pair takes hold once the staff is at the muzzle, and lets go when it is out.
+  const partner = (list, side) =>
+      track([[0, FREE], ...list.filter(([, p]) => p !== HOLD && p !== lift).map(([t, p]) => [t, side(p)]), [1, FREE]]),
+    same = p => p,
+    left = list => track(list.map(([t, p]) => [t, p === HOLD ? HOLD : mirror(p)])); // the man on the left with a staff of his own
   const wave = (t, n = 1) => sin(t * n * 2 * PI),
     swell = (t, a, b, c, d) => {
       const e = (x, y) => {
@@ -116,19 +132,12 @@ export function gunnerPoses({ track, gait, flat, REST }) {
       return e(a, b) * (1 - e(c, d)); // up from a to b, down from c to d
     };
   const between = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
-  const stooped = {
-    root: [0, 0.6, -0.18],
-    ch: [0.95, 0, 0],
-    hd: [-0.15, 0],
-    fl: [0.15, 0.07, 0.16],
-    fr: [-0.15, 0.07, -0.18],
-  };
   const SPONGE = [
       [0, HOLD],
       [0.12, lift],
       [0.2, rod(0)],
       [0.38, rod(0.98)],
-      ...[0, 1, 2, 3].map(k => [0.42 + k * 0.07, rod(k % 2 ? 0.98 : 0.82, { ch: [0.28, k % 2 ? 0.6 : 0.2, 0] })]),
+      ...[0, 1, 2, 3].map(k => [0.42 + k * 0.07, rod(k % 2 ? 0.98 : 0.82, { ch: [0.38, k % 2 ? 0.4 : 0.1, 0] })]),
       [0.68, rod(0.98)],
       [0.84, rod(0)],
       [0.92, lift],
@@ -155,18 +164,40 @@ export function gunnerPoses({ track, gait, flat, REST }) {
       [1, HOLD],
     ]; // four on the ball
   // the ladle is held out past the muzzle, its spoon towards the man with the sack
-  const spoon = { ch: [0.08, 0.1, 0], hd: [0.2, 0], w: [-0.3, 1.02, 0.12], d: [-0.08, 0.02, 1], hl: 0.42, hr: -0.02 };
+  const spoon = { ch: [0.08, 0.1, 0], hd: [0.2, 0], w: [-0.16, 1.02, 0.12], d: [-0.02, -0.02, 1], hl: 0.1, hr: -0.14 };
+  // Taking things up: down to where it lies, hands round it, up with it.
+  const low = (y, z) => {
+      const k = Math.min(1, Math.max(0, (0.95 - y) / 0.9)); // how far he has to go down
+      return {
+        root: [0, 0.9 - 0.52 * k, -0.06 - 0.06 * k],
+        ch: [0.42 + 1.05 * k, 0, 0],
+        hd: [0.05 - 0.35 * k, 0],
+        fl: [0.17, 0.07, 0.14 + 0.06 * k],
+        fr: [-0.17, 0.07, -0.08 - 0.12 * k],
+        w: [0, y, z],
+      };
+    },
+    take = (down, up) =>
+      track([
+        [0, FREE],
+        [GRIP - 0.05, down],
+        [GRIP + 0.05, down],
+        [1, up],
+      ]),
+    BALL = { ch: [0.04, 0, 0], w: [0, 1.0, 0.27], d: [0, 1, 0], hl: [0.05, 0.96, 0.26], hr: [-0.05, 0.96, 0.26] }, // 8 pounds against the chest
+    CARRY = { ch: [0.02, 0, 0], w: [0, 0.98, 0.3], d: [0, 1, 0], hl: [0.12, 0.95, 0.29], hr: [-0.12, 0.95, 0.29] },
+    HORN = [-0.21, 0.95, 0.12], // where the priming horn and the pricker hang
+    VENT = { ...bend, root: [0, 0.86, -0.06], ch: [0.36, 0, 0], hd: [0.2, 0], hl: [0.2, 1.0, 0.42] };
   const S = {
     gHold: t =>
       flat({ ...REST, ...HOLD, ch: [0.015 * sin(t * 2 * PI), 0, 0], hd: [0, 0.25 * sin(t * 2 * PI) * sin(t * PI)] }),
     gVent: t =>
       flat({
         ...REST,
-        ...bend,
-        hr: [-0.02 + 0.015 * sin(t * 4 * PI), 1.08, 0.5],
-        hl: [0.18, 0.8, 0.16],
-        hd: [0.25, 0.04 * sin(t * 2 * PI)],
-      }), // thumb on the touch-hole, or pricking and priming it
+        ...VENT,
+        hr: [-0.02, 1.2, 0.52],
+        hd: [0.22, 0.05 * sin(t * 2 * PI)],
+      }), // thumb on the touch-hole, so that no draught fans a spark while they load
     gPoint: t =>
       flat({
         ...REST,
@@ -175,8 +206,8 @@ export function gunnerPoses({ track, gait, flat, REST }) {
         hd: [-0.35, 0.05 * sin(t * 2 * PI)],
         fl: [0.17, 0.07, 0.24],
         fr: [-0.16, 0.07, -0.26],
-        hl: [0.14, 0.78, 0.4],
-        hr: [-0.12, 0.8 + 0.03 * sin(t * 4 * PI), 0.42],
+        hl: [0.1, 0.84, 0.5],
+        hr: [-0.08, 0.86 + 0.02 * sin(t * 4 * PI), 0.52 + 0.03 * sin(t * 4 * PI)],
         w: [-0.3, 1, 0.3],
         d: [0, 1, 0],
       }),
@@ -191,8 +222,8 @@ export function gunnerPoses({ track, gait, flat, REST }) {
           root: [0, 0.88, 0.02],
           fl: [0.13, 0.07, 0.22],
           fr: [-0.14, 0.07, -0.26],
-          w: [-0.14, 1.2, 0.5],
-          d: [0.05, -0.08, 1],
+          w: [-0.14, 1.36, 0.5],
+          d: [0.1, -0.08, 1],
           hr: -0.1,
           hl: [0.24, 0.9, -0.1],
         },
@@ -205,8 +236,8 @@ export function gunnerPoses({ track, gait, flat, REST }) {
           root: [0, 0.88, 0.02],
           fl: [0.13, 0.07, 0.22],
           fr: [-0.14, 0.07, -0.26],
-          w: [-0.14, 1.16, 0.5],
-          d: [0.05, -0.14, 1],
+          w: [-0.14, 1.31, 0.5],
+          d: [0.1, -0.12, 1],
           hr: -0.1,
           hl: [0.24, 0.9, -0.1],
         },
@@ -222,12 +253,27 @@ export function gunnerPoses({ track, gait, flat, REST }) {
         hd: [-0.2, 0],
         fl: [0.17, 0.07, 0.2],
         fr: [-0.17, 0.07, -0.2],
-        w: [0, 0.72 + 0.14 * k, 0.46],
+        w: [0, 0.76 + 0.12 * k, 0.4],
         d: [0, -0.32 - 0.1 * k, 1],
-        hl: 0.08,
-        hr: -0.32,
+        hl: -0.07,
+        hr: -0.38,
       });
     },
+    gLift: t => {
+      const k = 0.5 - 0.5 * cos(t * 2 * PI);
+      return flat({
+        ...REST,
+        root: [0, 0.86, -0.06],
+        ch: [0.3 - 0.06 * k, 0, 0],
+        hd: [0.05, 0],
+        fl: [0.17, 0.07, 0.2],
+        fr: [-0.17, 0.07, -0.2],
+        w: [0, 0.98 - 0.05 * k, 0.4],
+        d: [0, -0.1 + 0.07 * k, 1],
+        hl: -0.04,
+        hr: -0.36,
+      });
+    }, // the breech raised on the end of the handspike, for the wedge
     gPush: t => {
       const f = gait(
         { ch: [0.2, 0, 0], hd: [-0.3, 0], root: [0, 0.86, 0], hl: [0.2, 1.02, 0.58], hr: [-0.2, 1.02, 0.58] },
@@ -240,135 +286,119 @@ export function gunnerPoses({ track, gait, flat, REST }) {
       return f(t);
     },
     gCarry: t => {
-      const f = gait(
-        { ch: [0.04, 0, 0], w: [0, 1, 0.34], d: [1, 0, 0], hl: [0.13, 0.96, 0.32], hr: [-0.13, 0.96, 0.32] },
-        0.3,
-        0.08,
-        0.05,
-        0.02,
-        0,
-      );
+      const f = gait(CARRY, 0.3, 0.08, 0, 0.02, 0);
       return f(t);
     },
+    gBallWalk: gait(BALL, 0.3, 0.08, 0, 0.02, 0),
     gSponge: track(SPONGE),
-    gSpongeL: partner(SPONGE),
-    gLadle: track([
+    gSpongeL: partner(SPONGE, mirror),
+    // he holds the ladle out and it is filled
+    gFill: track([
       [0, HOLD],
-      [0.14, spoon],
-      [0.46, { ...spoon, w: [-0.3, 0.99, 0.12] }],
-      [0.56, rod(0)],
-      [0.74, rod(0.98)],
-      [0.79, rod(0.98, { ch: [0.28, 0.75, -0.15] })],
-      [0.84, rod(0.98, { ch: [0.28, 0.2, -0.05] })],
-      [0.94, rod(0)],
+      [0.2, spoon],
+      [0.95, { ...spoon, w: [-0.16, 1.0, 0.12] }],
+      [1, spoon],
+    ]),
+    // to the bottom of the bore, half a turn, and out empty
+    gLadle: track([
+      [0, spoon],
+      [0.11, { ch: [0.2, 0.1, 0], hd: [0.2, 0.1], w: [-0.77, 1.04, -0.1], d: [0.87, 0, 0.5], hl: 1, hr: 0.6 }],
+      [0.22, rod(0)],
+      [0.48, rod(0.98)],
+      [0.56, rod(0.98, { ch: [0.38, 0.45, -0.15] })],
+      [0.64, rod(0.98, { ch: [0.38, 0.1, -0.05] })],
+      [0.86, rod(0)],
       [1, HOLD],
     ]),
-    gRam: track(RAM),
-    gRamL: partner(RAM),
-    gRam4: track(RAM4),
-    gRam4L: partner(RAM4),
+    gRamL: left(RAM),
+    gRamR: partner(RAM, same),
+    gRam4L: left(RAM4),
+    gRam4R: partner(RAM4, same),
+    // the ball from his arms into the muzzle, which lies a little to his right, and pushed in with the flat of the hand
     gServe: track([
-      [0, {}],
-      [
-        0.2,
-        {
-          ...bend,
-          root: [0, 0.62, -0.16],
-          ch: [0.95, 0, 0],
-          hl: [0.09, 0.3, 0.42],
-          hr: [-0.09, 0.3, 0.42],
-          w: [0, 0.3, 0.42],
-          d: [0, 0, 1],
-        },
-      ],
+      [0, BALL],
       [
         0.3,
-        {
-          ...bend,
-          root: [0, 0.62, -0.16],
-          ch: [0.95, 0, 0],
-          hl: [0.09, 0.22, 0.42],
-          hr: [-0.09, 0.22, 0.42],
-          w: [0, 0.22, 0.42],
-          d: [0, 0, 1],
-        },
-      ],
-      [0.55, { ch: [0.1, 0, 0], hl: [0.09, 1, 0.34], hr: [-0.09, 1, 0.34], w: [0, 1, 0.34], d: [0, 0, 1] }],
-      [
-        0.75,
-        {
-          ch: [0.25, -0.3, 0],
-          root: [-0.05, 0.9, 0.02],
-          hl: [-0.02, 1.04, 0.5],
-          hr: [-0.2, 1.04, 0.5],
-          w: [-0.12, 1.04, 0.5],
-          d: [0, 0, 1],
-        },
+        { ch: [0.32, -0.1, 0], hd: [0.2, -0.1], w: [0.02, 1.05, 0.42], hl: [0.1, 1.02, 0.41], hr: [-0.05, 1.0, 0.4] },
       ],
       [
-        0.88,
+        0.6,
+        { ch: [0.34, -0.2, 0], hd: [0.2, -0.3], w: [-0.11, 1.05, 0.42], hl: [0, 1.04, 0.42], hr: [-0.13, 0.98, 0.38] },
+      ],
+      [
+        0.78,
         {
-          ch: [0.25, -0.5, 0],
-          root: [-0.1, 0.9, 0.02],
-          hl: [-0.12, 1.04, 0.5],
-          hr: [-0.3, 1.04, 0.5],
-          w: [-0.4, 1.04, 0.52],
-          d: [0, 0, 1],
+          ch: [0.34, -0.35, 0],
+          hd: [0.2, -0.4],
+          w: [-0.26, 1.05, 0.42],
+          hl: [-0.07, 1.05, 0.42],
+          hr: [-0.17, 0.95, 0.34],
         },
       ],
-      [1, { w: [0, 0.9, 0.1], d: [0, 0, 1] }],
+      [1, FREE],
+    ]),
+    gWad: track([
+      [0, { ...CARRY, w: [0, 1.02, 0.32], d: [1, 0, 0], hl: [0.07, 1.0, 0.31], hr: [-0.07, 1.0, 0.31] }],
+      [
+        0.4,
+        {
+          ch: [0.32, 0.1, 0],
+          hd: [0.2, 0.2],
+          w: [0.12, 1.05, 0.42],
+          d: [1, 0, 0],
+          hl: [0.17, 1.0, 0.38],
+          hr: [0.05, 1.04, 0.41],
+        },
+      ],
+      [
+        0.65,
+        {
+          ch: [0.34, 0.3, 0],
+          hd: [0.2, 0.35],
+          w: [0.32, 1.05, 0.42],
+          d: [1, 0, 0],
+          hl: [0.2, 0.97, 0.36],
+          hr: [0.15, 1.05, 0.42],
+        },
+      ],
+      [1, FREE],
     ]),
     // ---- small tasks ----
-    gPrick: t =>
-      flat({
-        ...REST,
-        ...bend,
-        hr: [-0.02, 1.12 + 0.09 * wave(t, 3), 0.5],
-        hl: [0.1, 1.0, 0.42],
-        hd: [0.3, 0.03 * wave(t)],
-      }), // the pricker goes down the vent and up again
-    gPrime: t => {
-      const k = swell(t, 0, 0.25, 0.75, 1);
-      return flat({
-        ...REST,
-        ...bend,
-        ch: [0.42 + 0.08 * k, 0, 0],
-        w: [-0.02, 1.16 + 0.05 * k + 0.012 * wave(t, 6), 0.46],
-        d: [0.2, 0.7 - 1.3 * k, 0.6],
-        hr: 0,
-        hl: [0.09, 1.06, 0.48],
-        hd: [0.3, 0],
-      });
-    }, // fine powder poured into it
-    gStoop: t => {
-      const k = swell(t, 0, 0.22, 0.6, 0.85),
-        q = 0.05 * wave(t, 3) * k;
-      return flat({
-        ...REST,
-        root: between([0, 0.9, 0], stooped.root, k),
-        ch: [0.15 + 0.8 * k, 0.1 * wave(t), 0],
-        hd: [0.2 - 0.3 * k, 0.1 * wave(t)],
-        fl: stooped.fl,
-        fr: stooped.fr,
-        hl: between([0.15, 0.92, 0.3], [0.12 + q, 0.34, 0.46], k),
-        hr: between([-0.15, 0.92, 0.3], [-0.12, 0.32 + q, 0.48], k),
-        w: between([0, 0.92, 0.32], [0, 0.32, 0.46], k),
-        d: [1, 0, 0],
-      });
-    },
+    // pricker and horn hang at his belt: he takes them, uses them over the vent and lets them hang again
+    gPrick: track([
+      [0, FREE],
+      [0.15, { ...FREE, hd: [0.25, -0.2], ch: [0.1, 0, 0], hr: HORN }],
+      [0.35, { ...VENT, hr: [-0.02, 1.3, 0.52], tip: [0, -1, 0.05] }],
+      ...[1.2, 1.29, 1.2, 1.29, 1.21, 1.3].map((y, k) => [
+        0.42 + 0.075 * k,
+        { ...VENT, hr: [-0.02, y, 0.52], tip: [0, -1, 0.05] },
+      ]),
+      [0.93, { ...FREE, hd: [0.15, -0.1], ch: [0.1, 0, 0], hr: HORN }],
+      [1, FREE],
+    ]),
+    gPrime: track([
+      [0, FREE],
+      [0.15, { ...FREE, hd: [0.25, -0.2], ch: [0.1, 0, 0], hr: HORN, tip: [0, 1, 0.15] }],
+      [0.35, { ...VENT, hr: [-0.03, 1.33, 0.46], tip: [0.1, 0.4, 0.8] }],
+      [0.45, { ...VENT, hr: [-0.03, 1.36, 0.45], tip: [0.1, -0.85, 0.5] }],
+      [0.7, { ...VENT, hr: [-0.02, 1.35, 0.46], tip: [0.1, -0.85, 0.45] }],
+      [0.76, { ...VENT, hr: [-0.03, 1.33, 0.46], tip: [0.1, 0.4, 0.8] }],
+      [0.93, { ...FREE, hd: [0.15, -0.1], ch: [0.1, 0, 0], hr: HORN, tip: [0, 1, 0.15] }],
+      [1, FREE],
+    ]),
+    // the sack tipped over the ladle, held by the neck and the bottom
     gPour: t => {
-      const k = swell(t, 0.05, 0.3, 0.7, 0.95);
+      const k = swell(t, 0.05, 0.3, 0.8, 0.97);
       return flat({
         ...REST,
-        root: [0, 0.88, 0],
-        ch: [0.22 + 0.12 * k, 0, 0],
-        hd: [0.25, 0],
+        ch: [0.02 + 0.2 * k, 0, 0],
+        hd: [0.1 + 0.15 * k, 0],
         fl: [0.13, 0.07, 0.16],
         fr: [-0.13, 0.07, -0.14],
-        w: [0, 1.12 + 0.12 * k, 0.42],
-        d: [0.35, 0.94 - 1.7 * k, 0.35],
-        hl: [0.12, 1.08 + 0.16 * k, 0.4],
-        hr: [-0.12, 1.02 + 0.08 * k, 0.42],
+        w: [0, 0.98 + 0.28 * k, 0.3 + 0.14 * k],
+        d: [0, 1 - 1.85 * k, 0.75 * k],
+        hl: between([0.12, 0.95, 0.29], [0.1, 1.33, 0.38], k),
+        hr: between([-0.12, 0.95, 0.29], [-0.1, 1.2, 0.46], k),
       });
     },
     gDip: t => {
@@ -396,29 +426,16 @@ export function gunnerPoses({ track, gait, flat, REST }) {
         hl: [0.08 + 0.02 * wave(t), 1.06 + 0.05 * wave(t), 0.33],
         hr: [-0.08 + 0.02 * wave(t), 1.06 - 0.05 * wave(t), 0.33],
       }),
-    gGive: t => {
-      const k = swell(t, 0.05, 0.35, 0.65, 0.95);
-      return flat({
-        ...REST,
-        root: [0, 0.9, 0.04 * k],
-        ch: [0.1 + 0.2 * k, 0, 0],
-        fl: [0.12, 0.07, 0.18],
-        fr: [-0.13, 0.07, -0.1],
-        w: [0, 1.02, 0.32 + 0.24 * k],
-        d: [1, 0, 0],
-        hl: [0.08, 1.0, 0.31 + 0.22 * k],
-        hr: [-0.08, 1.0, 0.31 + 0.22 * k],
-      });
-    },
+    gBall: t => flat({ ...REST, ...BALL, ch: [0.02, 0.05 * wave(t), 0.02 * wave(t)], hd: [0.1, 0.25 * wave(t)] }),
     gHug: t =>
       flat({
         ...REST,
         ch: [-0.04, 0.05 * wave(t), 0.02 * wave(t)],
         hd: [0.1, 0.25 * wave(t)],
         w: [0, 0.98 + 0.01 * wave(t, 2), 0.3],
-        d: [0, 0, 1],
-        hl: [0.09, 0.95, 0.3],
-        hr: [-0.09, 0.95, 0.3],
+        d: [0, 1, 0],
+        hl: [0.12, 0.95, 0.29],
+        hr: [-0.12, 0.95, 0.29],
       }),
     gBlow: t => {
       const k = swell(t, 0.05, 0.25, 0.6, 0.8);
@@ -429,7 +446,7 @@ export function gunnerPoses({ track, gait, flat, REST }) {
         w: between([-0.27, 1.1, 0.16], [-0.06, 0.86, 0.34], k),
         d: [0, 1, 0.04],
         hr: 0.12,
-        hl: between([0.24, 0.84, 0.06], [0.06, 1.44, 0.34], k),
+        hl: between([0.24, 0.885, 0.06], [0.06, 1.44, 0.34], k),
       });
     }, // the match brought to his mouth, the other hand round it
     gEars: track([
@@ -498,7 +515,7 @@ export function gunnerPoses({ track, gait, flat, REST }) {
         root: [0.035 * wave(t), 0.925, 0],
         ch: [0.02, 0.03 * wave(t), -0.03 * wave(t)],
         hd: [0.02, 0.2 * wave(t)],
-        hl: [0.25, 0.82, 0.05 + 0.02 * wave(t)],
+        hl: [0.24, 0.885, 0.05 + 0.02 * wave(t)],
       }),
     gLook: t => {
       const k = swell(t, 0.08, 0.2, 0.75, 0.9);
@@ -508,7 +525,7 @@ export function gunnerPoses({ track, gait, flat, REST }) {
         ch: [0.05 * k, 0.15 * wave(t), 0],
         hd: [-0.05 * k, 0.35 * wave(t)],
         root: [0, 0.93, 0.02 * k],
-        hr: between([-0.25, 0.82, 0.05], [-0.07, 1.66, 0.2], k),
+        hr: between([-0.24, 0.885, 0.05], [-0.07, 1.66, 0.2], k),
       });
     }, // a hand over his eyes
     gWipe: t => {
@@ -518,7 +535,7 @@ export function gunnerPoses({ track, gait, flat, REST }) {
         ...FREE,
         ch: [0.06 * k, 0, 0],
         hd: [0.2 * k, 0.1 * k],
-        hl: between([0.25, 0.82, 0.05], [0.05 + 0.07 * wave(t, 2), 1.63, 0.16], k),
+        hl: between([0.24, 0.885, 0.05], [0.05 + 0.07 * wave(t, 2), 1.63, 0.16], k),
       });
     },
     gStretch: t => {
@@ -529,8 +546,8 @@ export function gunnerPoses({ track, gait, flat, REST }) {
         ch: [-0.28 * k, 0, 0],
         hd: [-0.15 * k, 0],
         root: [0, 0.93, 0.05 * k],
-        hl: between([0.25, 0.82, 0.05], [0.15, 1.02, -0.16], k),
-        hr: between([-0.25, 0.82, 0.05], [-0.15, 1.02, -0.16], k),
+        hl: between([0.24, 0.885, 0.05], [0.15, 1.02, -0.16], k),
+        hr: between([-0.24, 0.885, 0.05], [-0.15, 1.02, -0.16], k),
       });
     },
     gHands: t =>
@@ -549,7 +566,7 @@ export function gunnerPoses({ track, gait, flat, REST }) {
         ...REST,
         ...HOLD,
         hd: [0.2 * k, 0.1 * k],
-        hl: between([0.24, 0.84, 0.06], [0.05 + 0.07 * wave(t, 2), 1.63, 0.16], k),
+        hl: between([0.24, 0.885, 0.06], [0.05 + 0.07 * wave(t, 2), 1.63, 0.16], k),
       });
     },
     gHoldLook: t =>
@@ -562,6 +579,34 @@ export function gunnerPoses({ track, gait, flat, REST }) {
         hl: [0.24, 0.98, 0.02],
       }),
     gWalk: gait({ ...FREE, empty: 1 }, 0.3, 0.08, 0.04, 0.02, 0.2),
+    gRun: gait(
+      { ...FREE, ch: [0.1, 0, 0], hl: [0.24, 1.05, 0.2], hr: [-0.24, 1.05, 0.2], empty: 1 },
+      0.5,
+      0.2,
+      0.18,
+      0.05,
+      0.3,
+    ),
+    gStep: gait({ ...HOLD, w: [-0.27, 1.16, 0.16] }, 0.3, 0.08, 0.04, 0.02, 0), // a staff upright in the right hand
+    // ---- taking up and laying down ----
+    gTakeStaff: take({ ...low(0.47, 0.42), w: [-0.4, 0.47, 0.42], d: [1, 0, 0], hl: 0.58, hr: 0.2 }, HOLD),
+    gTakeSpike: take({ ...low(0.05, 0.45), w: [-0.1, 0.05, 0.45], d: [1, 0, 0], hl: 0.24, hr: -0.1 }, HOLD),
+    gTakeMatch: take(
+      { ch: [0.12, 0.1, 0], hd: [0.15, 0], w: [-0.14, 0.62, 0.42], d: [0, 1, 0], hr: 0.42, hl: [0.24, 0.9, 0.05] },
+      HOLD,
+    ),
+    gTakeSack: take({ ...low(0.74, 0.5), d: [0, 1, 0], hl: [0.12, 0.72, 0.47], hr: [-0.12, 0.72, 0.47] }, CARRY),
+    gTakeBall: take({ ...low(0.2, 0.46), d: [0, 1, 0], hl: [0.07, 0.17, 0.45], hr: [-0.07, 0.17, 0.45] }, BALL),
+    gTakeWad: take(
+      { ...low(0.26, 0.46), d: [1, 0, 0], hl: [0.08, 0.25, 0.45], hr: [-0.08, 0.25, 0.45] },
+      {
+        ...CARRY,
+        w: [0, 1.06, 0.33],
+        d: [1, 0, 0],
+        hl: [0.08, 1.06, 0.33],
+        hr: [-0.08, 1.06, 0.33],
+      },
+    ),
   };
   return S;
 }

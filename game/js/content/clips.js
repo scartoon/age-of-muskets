@@ -8,14 +8,16 @@ import { FOOT_CLIPS, HORSE_CLIPS } from '../impact/clips.js';
 // prettier-ignore
 const foot = [
   ['stand', 4, 1], ['walk', 1.1, 1], ['run', .7, 1], ['ready', 3, 1],
-  ['present', .7, 0], ['kneelPresent', .8, 0], ['kneel', .7, 0], ['stoopPresent', .7, 0], ['fire', .8, 0], ['kneelFire', .8, 0],
-  ['reloadMatch', 60, 0], ['reloadFlint', 40, 0], ['fixBayonet', 5, 0],
+  ['present', 1.2, 0], ['kneelPresent', 1, 0], ['kneel', .9, 0], ['stoopPresent', 1.2, 0], ['fire', .8, 0], ['kneelFire', .8, 0],
+  ['reloadMatch', 40, 0], ['reloadFlint', 34, 0], ['fixBayonet', 5, 0],
   ['chargeRun', .7, 1], ['guard', 1.6, 1], ['thrust', 1.1, 0], ['club', 1.2, 0], ['flee', .62, 1],
   ['dieBack', 1.7, 0], ['dieFront', 1.5, 0], ['dieSide', 1.4, 0], ['cheer', 1.6, 1],
   ['pikeStand', 4, 1], ['pikeWalk', 1.1, 1], ['pikeLevel', 1.2, 0], ['pikeBrace', 1.2, 0], ['pikeRun', .7, 1], ['pikeThrust', 1.3, 0],
-  ['clearMatch', 14, 0], ['clearFlint', 9, 0],
+  ['clearMatch', 18, 0], ['clearFlint', 13, 0],
   ['dieKnees', 2, 0], ['dieDrop', 1, 0], ['lieHurt', 3.4, 1], ['stagger', 1.5, 0], ['limp', 1.5, 1], ['armHurt', 1.2, 1],
   ...FOOT_CLIPS, ...GUN_CLIPS,
+  ['reloadMatchB', 40, 0], ['reloadFlintB', 34, 0], // with charges from a bandolier
+  ['drawBayonet', 5, 0], ['await', 11, 1], ['stoopFire', .8, 0],
 ];
 // prettier-ignore
 const horse = [
@@ -43,3 +45,5 @@ export const FOOT = CLIPS.foot,
   HORSE = CLIPS.horse;
 /** Number of a clip by name. Numbers start again at 0 for horse. */
 export const C = Object.fromEntries([...FOOT, ...HORSE].map(c => [c.name, c.id]));
+/** How far through these movements the bayonet goes into the barrel, or comes out: LOADING in js/draw/load-poses.js. */
+export const PLUG = { fixBayonet: 0.7, drawBayonet: 0.3 };

@@ -143,9 +143,9 @@ export class Men {
 
   /**
    * One man or horse. clip: which movement (C in content/clips.js), t: seconds into it. pclip, pt: the one he is leaving, and blend,
-   * how much of that is left (1 to 0). flags: 1 bayonet in the muzzle, 2 has lost his weapon. row: his dress (LOOKROW).
+   * how much of that is left (1 to 0). flags: 1 bayonet in the muzzle, 2 has lost his weapon, 4 no charges on his bandolier. row: his dress (LOOKROW).
    * seed: 0 to 1, his own build and shades. dirt: powder and mud, 0 to 1. side: 0 or 1, for the plain blue or red that men
-   * larger than life wear.
+   * larger than life wear. Returns the square of his distance from the eye, or nothing if he isn't in the picture.
    */
   put(figure, x, z, h, clip, t, pclip, pt, blend, flags, row, seed, dirt, side = 0) {
     const { c, d, lod } = this,
@@ -163,6 +163,7 @@ export class Men {
     let l = 0;
     while (l < K.length - 1 && (q > (lod[l] ?? 1e9) || K[l][w].n >= K[l][w].cap)) l++;
     this.pose(K[l][w], figure, x, y, z, h, clip, t, pclip, pt, blend, flags, row, seed, dirt, size + side * 8);
+    return q;
   }
 
   /** Adds one man, or his tool, to a layer. Give a tool the same numbers as the man who holds it. */

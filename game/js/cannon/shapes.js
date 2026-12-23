@@ -1,6 +1,9 @@
 // The shapes of the pieces, their stores and the gunners' tools, built from simple solids.
 import * as THREE from 'three';
-import { STORES } from './duties.js';
+import { merge } from '../draw/mesh.js';
+import { HAND } from '../draw/pose.js';
+import { S } from '../draw/looks.js';
+import { reachOf, STORES } from './duties.js';
 
 const { PI, hypot, atan2 } = Math;
 const OAK = '#54452f',
@@ -8,32 +11,6 @@ const OAK = '#54452f',
   BRONZE = '#8a7038',
   DARK = '#17130f';
 
-export function merge(parts) {
-  const n = parts.reduce((a, [g]) => a + g.attributes.position.count, 0),
-    ni = parts.reduce((a, [g]) => a + g.index.count, 0),
-    G = new THREE.BufferGeometry(),
-    P = new Float32Array(n * 3),
-    N = new Float32Array(n * 3),
-    K = new Float32Array(n * 3),
-    I = new Uint32Array(ni),
-    c = new THREE.Color();
-  let v = 0,
-    i = 0;
-  for (const [g, col] of parts) {
-    c.set(col);
-    P.set(g.attributes.position.array, v * 3);
-    N.set(g.attributes.normal.array, v * 3);
-    for (let k = v; k < v + g.attributes.position.count; k++) K.set([c.r, c.g, c.b], k * 3);
-    for (let k = 0; k < g.index.count; k++) I[i + k] = g.index.array[k] + v;
-    v += g.attributes.position.count;
-    i += g.index.count;
-  }
-  G.setAttribute('position', new THREE.BufferAttribute(P, 3));
-  G.setAttribute('normal', new THREE.BufferAttribute(N, 3));
-  G.setAttribute('color', new THREE.BufferAttribute(K, 3));
-  G.setIndex(new THREE.BufferAttribute(I, 1));
-  return G;
-}
 const box = (w, h, d, x, y, z, rx = 0, ry = 0) =>
     new THREE.BoxGeometry(w, h, d).rotateX(rx).rotateY(ry).translate(x, y, z),
   rodX = (r, l, x, y, z, n = 8) => new THREE.CylinderGeometry(r, r, l, n).rotateZ(PI / 2).translate(x, y, z);
@@ -162,6 +139,18 @@ export function stores(p) {
       [new THREE.CylinderGeometry(0.155, 0.155, 0.01, 10).translate(-1.75, 0.27, 1.2), '#39444a'],
     ],
     r = p.r;
+  // forked sticks that keep sponge, ladle and rammer out of the dirt
+  for (const [right, ahead] of [
+    [2.72, -1.1],
+    [2.72, 0.8],
+    [-2.75, -1.5],
+    [-2.75, 0.5],
+  ])
+    for (const k of [-1, 1])
+      q.push([
+        new THREE.CylinderGeometry(0.014, 0.018, 0.56, 5).rotateZ(k * 0.32).translate(-right + k * 0.06, 0.24, ahead),
+        OAK,
+      ]);
   const [right, ahead] = STORES.pile,
     [sr, sf] = STORES.straw;
   for (const [x, z, s] of [
@@ -210,58 +199,110 @@ export function reserve(p) {
   for (const [g] of q) if (!g.index) g.setIndex([...Array(g.attributes.position.count).keys()]);
   return merge(q);
 }
-// Tools hang on the weapon bone of the man who holds them, so his hands really move them.
+// What the gunners take in their hands. It hangs on the weapon bone (11) of the man who has it, so his hands really move it; its own
+// middle is the origin and it points along +z. Lying on the ground it is drawn as he will find it: Guns.lying(). p: the piece.
+const HELD = 11,
+  bar = (r, a, b, slot, end = r) => [
+    new THREE.CylinderGeometry(end, r, b - a, 8).rotateX(PI / 2).translate(0, 0, (a + b) / 2),
+    slot,
+    HELD,
+  ],
+  spout = (list, slot, bone) => [
+    new THREE.LatheGeometry(
+      list.map(([r, z]) => new THREE.Vector2(r, z)),
+      9,
+    ).rotateX(PI / 2),
+    slot,
+    bone,
+  ],
+  sack = [
+    [0, -0.17],
+    [0.1, -0.16],
+    [0.125, -0.08],
+    [0.11, 0.03],
+    [0.05, 0.11],
+    [0.035, 0.13],
+    [0.06, 0.18],
+  ],
+  scoop = (p, slot, wide, a, b) => [
+    // half a tube, open upwards
+    new THREE.CylinderGeometry(p.r * wide, p.r * wide, b - a, 10, 1, true, -PI / 2, PI)
+      .rotateX(PI / 2)
+      .translate(0, 0, (a + b) / 2),
+    slot,
+    HELD,
+  ],
+  ladle = p => {
+    const e = reachOf(p);
+    return [
+      bar(0.02, -1, e - 0.4, S.wood),
+      bar(p.r * 0.8, e - 0.44, e - 0.38, S.wood),
+      scoop(p, S.brass, 0.86, e - 0.38, e),
+    ];
+  };
 export const TOOLS = {
-  rammer: p => [
-    [0.022, -1, p, 9],
-    [0.044, p - 0.24, p, 9],
-  ],
+  rammer: p => [bar(0.02, -1, reachOf(p), S.wood), bar(p.r * 0.86, reachOf(p) - 0.16, reachOf(p), S.wood)],
+  // a sheepskin on a wooden head
   sponge: p => [
-    [0.022, -1, p, 9],
-    [0.05, p - 0.34, p, 12],
+    bar(0.02, -1, reachOf(p), S.wood),
+    bar(p.r * 0.86, reachOf(p) - 0.3, reachOf(p) - 0.02, S.linen, p.r * 0.92),
   ],
-  ladle: p => [
-    [0.022, -1, p, 9],
-    [0.042, p - 0.36, p, 11],
+  ladle,
+  loaded: p => [
+    ...ladle(p),
+    [new THREE.BoxGeometry(p.r * 1.3, p.r * 0.5, 0.34).translate(0, -p.r * 0.18, reachOf(p) - 0.2), S.powder, HELD],
   ],
+  // a forked iron head holds the match, the rest of it is wound round the staff
   linstock: () => [
-    [0.016, -0.75, 0.72, 9],
-    [0.028, 0.66, 0.74, 10],
-    [0.02, 0.28, 0.5, 12],
+    bar(0.015, -0.75, 0.6, S.wood),
+    bar(0.02, 0.56, 0.62, S.steel),
+    ...[-1, 1].map(k => [
+      new THREE.CylinderGeometry(0.004, 0.007, 0.14, 5)
+        .rotateX(PI / 2)
+        .rotateY(k * 0.3)
+        .translate(k * 0.024, 0, 0.67),
+      S.steel,
+      HELD,
+    ]),
+    ...[0.2, 0.25, 0.3, 0.35, 0.4].map(z => [
+      new THREE.TorusGeometry(0.02, 0.006, 5, 8).rotateX(0.35).translate(0, 0, z),
+      S.match,
+      HELD,
+    ]),
+    [new THREE.CylinderGeometry(0.006, 0.006, 0.3, 5).rotateX(PI / 2).translate(0.03, 0, 0.55), S.match, HELD],
+    [new THREE.IcosahedronGeometry(0.011, 1).translate(0.03, 0, 0.71), S.ember, HELD],
   ],
-  spike: () => [[0.034, -0.75, 0.85, 9]],
-  ball: p => [[p, -p, p, 10, 1]],
+  spike: () => [bar(0.034, -0.75, 0.55, S.wood, 0.03), bar(0.036, 0.55, 0.85, S.wood, 0.02)],
+  ball: p => [[new THREE.IcosahedronGeometry(p.r, 2), S.steel, HELD]],
   sack: () => [
-    [0.1, -0.17, 0.12, 12],
-    [0.05, 0.12, 0.2, 12],
+    spout(sack, S.leather, HELD),
+    [new THREE.TorusGeometry(0.038, 0.007, 5, 9).translate(0, 0, 0.13), S.match, HELD],
   ],
-  wad: () => [[0.07, -0.07, 0.07, 12, 1]],
-  cask: () => [[0.17, -0.24, 0.24, 9]],
-  horn: () => [
-    [0.032, -0.1, 0.06, 9],
-    [0.012, 0.06, 0.14, 17],
+  // a twist of straw
+  wad: p => [
+    [new THREE.CylinderGeometry(p.r * 0.8, p.r * 0.8, 0.12, 8).rotateX(PI / 2), S.match, HELD],
+    ...[-1, 1].map(k => [
+      new THREE.TorusGeometry(p.r * 0.72, 0.014, 5, 9).rotateY(0.5 * k).translate(0, 0, k * 0.03),
+      S.match,
+      HELD,
+    ]),
+  ],
+  // straight down from the mouth of the sack while he tips it
+  grains: () => [[new THREE.CylinderGeometry(0.02, 0.01, 0.13, 6).rotateX(PI / 2).translate(0, 0, 0.065).rotateX(0.72).translate(0, 0, 0.17), S.powder, HELD]], // prettier-ignore
+  // on his belt until he takes it in his right hand
+  horn: () => [spout(horn, S.leather, HAND.right), [new THREE.CylinderGeometry(0.004, 0.006, 0.05, 5).rotateX(PI / 2).translate(0, 0, 0.13), S.brass, HAND.right]], // prettier-ignore
+  hornWorn: () => [worn(spout(horn, S.leather, 0))],
+  pricker: () => [
+    [new THREE.CylinderGeometry(0.003, 0.003, 0.2, 5).rotateX(PI / 2).translate(0, 0.01, 0.1), S.steel, HAND.right],
+    [new THREE.TorusGeometry(0.014, 0.003, 5, 8).translate(0, 0.01, -0.01), S.steel, HAND.right],
   ],
 };
-export function tool(list) {
-  const parts = list.map(([r, a, b, slot, round]) => {
-      let g = round
-        ? new THREE.IcosahedronGeometry(r, 2)
-        : new THREE.CylinderGeometry(r, r, b - a, 7).rotateX(PI / 2).translate(0, 0, (a + b) / 2);
-      if (!g.index) g.setIndex([...Array(g.attributes.position.count).keys()]);
-      return [g, slot];
-    }),
-    n = parts.reduce((a, [g]) => a + g.attributes.position.count, 0),
-    G = merge(parts.map(([g]) => [g, '#fff'])),
-    B = new Uint8Array(n * 4),
-    K = new Uint8Array(n * 4).fill(180);
-  let v = 0;
-  for (const [g, slot] of parts)
-    for (let k = 0; k < g.attributes.position.count; k++, v++) {
-      B.set([11, 11, 0, slot], v * 4);
-      K[v * 4 + 3] = 255;
-    }
-  G.deleteAttribute('color');
-  G.setAttribute('aBone', new THREE.BufferAttribute(B, 4));
-  G.setAttribute('aCol', new THREE.BufferAttribute(K, 4, true));
-  return G;
-}
+const horn = [
+    [0, -0.12],
+    [0.032, -0.12],
+    [0.034, -0.08],
+    [0.024, 0.02],
+    [0.01, 0.1],
+    [0.008, 0.11],
+  ],
+  worn = ([g, slot, bone]) => [g.rotateX(1.2).translate(-0.215, -0.04, 0.08), slot, bone];
