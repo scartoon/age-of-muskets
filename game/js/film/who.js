@@ -31,6 +31,9 @@ function everyone(view, x, z, visit) {
       visit(a.man.x, a.man.z, FOOT, 0.3, () => ({ is: 'carter', side: a.side, p: a.man, a, seed: a.man.seed ?? a.seed })); // prettier-ignore
     else visit(a.x, a.z, HORSE, 0.55, () => ({ is: 'rider', u: a.u, side: a.side, p: a, seed: a.seed }));
   }
+  for (const l of [troops.rear?.shown, view.train?.shown])
+    for (const p of l ?? [])
+      if (close(p)) visit(p.x, p.z, p.lies ? LYING : FOOT, p.lies ? 0.6 : 0.35, () => ({ is: 'behind', side: p.side, p, seed: p.seed })); // prettier-ignore
   for (const p of troops.minds.hurt.list)
     if (close(p)) visit(p.x, p.z, FOOT, 0.3, () => ({ is: 'hurt', u: p.u, p, seed: p.seed }));
   for (const b of troops.bodies.list)
@@ -82,6 +85,7 @@ export function follow(view, who) {
   if (who.is === 'gunner' && guns.near.get(u) === s && s.men.includes(who.p)) return who;
   if (who.is === 'rider' && !who.p.off && between.shown.includes(who.p)) return who;
   if (who.is === 'carter' && !who.a.off && between.shown.includes(who.a)) return who;
+  if (who.is === 'behind') return troops.rear.shown.includes(who.p) || view.train.shown.includes(who.p) ? who : null;
   if (who.is === 'hurt' && hurt.includes(who.p)) return who;
   if (who.is === 'fallen') return down.includes(who.p) ? who : null;
   if (!u) return null;
@@ -96,6 +100,6 @@ export function follow(view, who) {
 export function place(who) {
   const { is, s, i, p } = who;
   if (is === 'ranks') return { x: s.px[i], z: s.pz[i], tall: s.foot ? FOOT : HORSE };
-  if (is === 'fallen') return { x: p.x, z: p.z, tall: LYING };
+  if (is === 'fallen' || p?.lies) return { x: p.x, z: p.z, tall: LYING };
   return { x: p.x, z: p.z, tall: is === 'rider' || (is === 'people' && !s.foot) ? HORSE : FOOT };
 }

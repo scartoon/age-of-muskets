@@ -32,3 +32,14 @@ seen; nobody here is counted in the battle.
 | Where the surgeons' place lies, how many lie there, for the Allies too | ours                                                | guess      |
 | Riderless horses: how many run, how far, and that they then stand      | ours                                                | guess      |
 | Men who are shot lose their hats                                       | ours                                                | guess      |
+
+## Behind the army, and on the march
+
+`train.js`, `waggon.js`: the baggage. The map says where it stands (`B.train`). `dust.js`: behind whoever moves, thicker behind horse and at speed.
+
+| What one sees                                                    | Source                                                                    | Confidence |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------- | ---------- |
+| The Allied army has waggons: 150 to 200 were taken               | Saint-Hilaire, II, p. 134; _Relation_ (1690), pp. 192-193                 | good       |
+| Where they stand, 45 and 24 of them drawn, their shape, the rows | ours                                                                      | guess      |
+| Drivers and horses leave when the enemy comes near               | ours                                                                      | guess      |
+| Dust                                                             | ours: 1 July and thousands of hooves. Nobody mentions it, nor the weather | guess      |
