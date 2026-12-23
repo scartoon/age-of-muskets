@@ -71,7 +71,12 @@ export class Hurt {
       if (hypot(p.x - eye.x, p.z - eye.z) > set.reach + 60 || p.gone > HURT.far) return false;
       if (p.gone < p.sinks) return true;
       const b = troops.body(p.u, p.x, p.z, p.h, p.seed, 0);
-      Object.assign(b, { h: p.h, clip: C.dieBack, stirs: HURT.stirs[0] + random() * (HURT.stirs[1] - HURT.stirs[0]) });
+      Object.assign(b, {
+        h: p.h,
+        bears: 2,
+        clip: C.dieBack,
+        stirs: HURT.stirs[0] + random() * (HURT.stirs[1] - HURT.stirs[0]),
+      });
       return false;
     });
     for (const p of this.list) {

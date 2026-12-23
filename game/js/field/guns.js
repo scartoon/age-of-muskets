@@ -1,6 +1,7 @@
 // Batteries for the closer view of the command map: the pieces, their crews at the steps of Saint-Remy's drill, and their smoke.
 // Like troops.js it only shows what the map's battle says: a battery fires, moves, stands or has fled.
 import * as THREE from 'three';
+import { goesDown } from '../minds/struck.js';
 import { round as way } from '../minds/way.js';
 import { post, STEPS } from '../cannon/crew.js';
 import { PIECES } from '../cannon/data.js';
@@ -30,7 +31,7 @@ export const GUN_SETTINGS = {
   reach: 460, // metres from the camera within which a battery is drawn whole
   guns: 10, // pieces in a battery
   gap: 13, // metres between them, as in army-command/js/army.js
-  cycle: 75, // seconds from shot to shot, as in battle.js
+  cycle: 75, // seconds of work from shot to shot; the battle may leave the crew longer
   piece: u => PIECES[u.side ? 3 : 8], // French 8-pounders and Dutch 3-pounders: which guns stood at Fleurus is not known
 };
 
@@ -270,7 +271,7 @@ export class Guns {
     } else s.moving = false;
     this.look(s);
     s.guns.forEach((g, k) => {
-      if (!left) this.load(s, g, dt, u.state === 'firing' && s.men.some(m => m.g === g));
+      if (!left) this.load(s, g, dt, u.state === 'firing' && s.men.some(m => m.g === g), this.set.guns - 1 - k);
       this.place(s, g, k, dt);
       g.moving = s.moving;
       if (s.moving) g.wheel += s.go;
@@ -319,11 +320,19 @@ export class Guns {
     for (const m of s.men) m.at = apart.man(m.x, m.z, 0.8, m.v > 0.4 ? 1 : 0, s.u.side);
   }
 
-  /** Where a gun is in its round. It goes on loading if the enemy leaves, and then waits, loaded. */
-  load(s, g, dt, firing) {
+  /**
+   * Where a gun is in its round. It goes on loading if the enemy leaves, and then waits, loaded. The battle says when gun i fires
+   * (u.lay[i]: the next time, u.shot[i]: the last), for it is the battle's ball that is seen to fly: the crew is ready by then.
+   */
+  load(s, g, dt, firing, i) {
     const { cycle } = this.set,
       busy = cycle - 6,
-      p = g.piece;
+      p = g.piece,
+      due = firing && s.u.lay ? s.u.lay[i] - this.t : null,
+      last = s.u.shot?.[i] ?? null,
+      went = last !== null && g.last !== undefined && last !== g.last && this.t - last < 2;
+    if (g.last === undefined && last !== null) g.since = max(0, min(cycle - LIT, this.t - last)); // seen for the first time: as far on as he would be
+    g.last = last;
     if (s.moving) {
       g.back = 0;
       g.stage = 'ready';
@@ -332,15 +341,15 @@ export class Guns {
     }
     if (dt > cycle / 3)
       g.since = random() * (firing ? cycle : busy); // the battle ran on unseen
-    else if (g.since < cycle - LIT) g.since = min(firing ? cycle : cycle - LIT, g.since + dt);
-    else if (!firing)
-      g.wait = random() * 25; // loaded and waiting: when the order comes, each gun is laid and fired in its own time
-    else if (g.wait > 0) g.wait -= dt;
-    else g.since += dt;
-    if (g.since >= cycle) {
-      g.since -= cycle;
+    else if (g.since < cycle - LIT) {
+      const haste = due === null ? 1 : max(1, min(2, (cycle - LIT - g.since) / max(1, due - LIT)));
+      g.since = min(cycle - LIT, g.since + dt * haste);
+    } else g.since = due === null ? cycle - LIT : min(cycle, max(cycle - LIT, cycle - due));
+    g.wait = due === null || due > LIT ? 1 : 0; // loaded and waiting for the word
+    if (went) {
+      g.since = 0;
       g.shots++;
-      this.shoot(s, g);
+      this.shoot(s, g, i);
     }
     const q = g.since,
       wet = g.shots % 10 === 0, // sponged every tenth shot: Chandler p. 206
@@ -372,7 +381,7 @@ export class Guns {
     }
   }
 
-  shoot(s, g) {
+  shoot(s, g, i) {
     const { smoke, height } = this.troops,
       { t } = this,
       p = g.piece,
@@ -436,15 +445,26 @@ export class Guns {
         0,
         reach * 0.55,
       );
-    this.set.onShot?.(x, y, z, s.u);
+    this.set.onShot?.(x, y, z, s.u, i);
   }
 
   lose(s) {
     const { u } = s;
     while (s.men.length > max(0, u.men)) {
-      const [m] = s.men.splice(floor(random() * s.men.length), 1);
+      const hit = this.troops.struck(u),
+        far = hit && s.men.map(m => hypot(m.x - hit.x, m.z - hit.z)),
+        [m] = s.men.splice(hit ? far.indexOf(min(...far)) : floor(random() * s.men.length), 1);
       if (m.hand) this.lay(m);
-      this.troops.body({ type: 'foot', side: u.side, look: u.side ? 'gunD' : 'gunF' }, m.x, m.z, m.h, m.seed, 0);
+      const b = this.troops.body(
+        { type: 'foot', side: u.side, look: u.side ? 'gunD' : 'gunF' },
+        m.x,
+        m.z,
+        m.h,
+        m.seed,
+        0,
+      );
+      b.bears = 2;
+      goesDown(b, hit, { h: m.h });
       // those who wait behind take the empty places
       const next = s.men.filter(o => o.g === m.g && o.r > m.r).sort((a, b) => b.r - a.r)[0];
       if (next) next.r = m.r;

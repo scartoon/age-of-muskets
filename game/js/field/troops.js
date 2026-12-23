@@ -15,6 +15,7 @@ import { Harness, Kit } from '../draw/kit.js';
 import { LOOKROW } from '../draw/looks.js';
 import { HURT } from '../minds/hurt.js';
 import { Minds } from '../minds/minds.js';
+import { byBall, goesDown, moves } from '../minds/struck.js';
 import { People } from '../regiment/people.js';
 
 const { random } = Math; // looks only
@@ -356,25 +357,26 @@ export class Troops {
   /** One man of a unit in view falls, most often in front; those behind him in his file step up. */
   fall(s) {
     const { grid, files, form } = s,
-      hit = s.u.struck, // a cannonball has just gone through here (js/shots.js)
-      file = hit && this.t > hit.t - 1 && this.t < hit.t + 9 ? this.fileAt(s, hit) : -1;
+      hit = this.struck(s.u),
+      own = hit ? this.manAt(s, hit) : -1;
     for (let tries = 0; tries < 20; tries++) {
       const r = min(form.ranks - 1, floor(-Math.log(1 - random()) * 0.9)),
-        q =
-          r * files +
-          (file >= 0 && tries < 6 ? min(files - 1, max(0, file + floor(random() * 3) - 1)) : floor(random() * files)),
+        q = own >= 0 && !tries ? own : r * files + floor(random() * files),
         i = grid[q];
       if (i < 0) continue;
-      const ball = file >= 0,
+      const ball = byBall(hit),
         fate = s.foot ? this.minds.hurt.fate(s.u, ball) : 0;
       if (!(fate > 1 && this.minds.hurt.walk(s, i, fate, LOOKROW[s.u.look] ?? 0))) {
         const b = this.body(s.u, s.px[i], s.pz[i], s.ph[i], s.seed[i], 0);
         if (s.pike?.[i]) b.figure = 'pike';
-        if (fate && b.figure === 'musket')
+        const lives = fate && b.figure === 'musket';
+        if (lives)
           Object.assign(b, { clip: C.dieBack, stirs: HURT.stirs[0] + random() * (HURT.stirs[1] - HURT.stirs[0]) });
+        Object.assign(b, { was: s.clip[i], wasT: s.ct[i], bears: this.bears(s, i) });
+        goesDown(b, hit, { h: s.ph[i], v: s.v[i], lives, solid: this.set.solid });
       }
       this.minds.lost(s, s.px[i], s.pz[i], ball);
-      this.people?.hit(s);
+      this.people?.hit(s, ball ? hit : null);
       for (let p = q; p < grid.length; p += files) {
         grid[p] = grid[p + files] ?? -1;
         if (grid[p] >= 0) this.minds.steps(s, grid[p]);
@@ -383,20 +385,37 @@ export class Troops {
     }
   }
 
-  /** The file nearest to a place. */
-  fileAt(s, { x, z }) {
+  /** What he carries, as flags of Men.put(). Some throw their arms away when they run. */
+  bears(s, i) {
+    if (!s.foot) return 0;
+    const pike = s.pike?.[i],
+      lost = s.u.state === 'broken' && this.minds.drops(s, i, pike ? pikes.PIKES.lost : 0.4) ? 2 : 0;
+    return pike ? lost : s.bay[i] + lost + (s.u.side ? 0 : 4);
+  }
+
+  /** The next man of this unit whom a cannonball has hit (js/shots.js) and who has not been seen to fall: { t, x, z, h, v, case, stone }. */
+  struck(u) {
+    const hit = u.struck?.find(q => !q.seen && q.t > this.t - 3);
+    if (hit) hit.seen = true;
+    return hit ?? null;
+  }
+
+  /** The place in the grid of the man nearest to where the ball went. */
+  manAt(s, { x, z }) {
     let best = -1,
-      d = 12;
-    for (let f = 0; f < s.files; f++) {
-      const i = s.grid[f];
+      d = 5;
+    for (let q = 0; q < s.grid.length; q++) {
+      const i = s.grid[q];
       if (i < 0) continue;
       const e = hypot(s.px[i] - x, s.pz[i] - z);
-      if (e < d) [d, best] = [e, f];
+      if (e < d) [d, best] = [e, q];
     }
     return best;
   }
 
   fallUnseen(u) {
+    const hit = this.struck(u);
+    if (hit) return void this.body(u, hit.x, hit.z, u.h, random(), 9);
     const l = (random() - 0.5) * u.w,
       b = (random() - 0.5) * 6;
     this.body(u, u.x - cos(u.h) * l - sin(u.h) * b, u.z + sin(u.h) * l - cos(u.h) * b, u.h, random(), 9);
@@ -414,6 +433,7 @@ export class Troops {
       row: LOOKROW[u.look] ?? 0,
       seed,
       side: u.side,
+      bears: 0, // flags of Men.put(): 2, no weapon lies with him
     });
   }
 
@@ -422,11 +442,17 @@ export class Troops {
     for (const b of this.bodies.list) {
       if ((b.x - eye.x) ** 2 + (b.z - eye.z) ** 2 > R) continue;
       b.t += dt;
+      const { h, bl } = moves(b, dt);
       const down = b.stirs && b.t - CLIPS.foot[b.clip].dur; // he lies wounded, and moves less and less
-      if (down > 0) {
-        b.stir = ((b.stir ?? 0) + dt * max(0, 1 - down / b.stirs)) % CLIPS.foot[C.lieHurt].dur;
-        this.men.put(b.figure, b.x, b.z, b.h, C.lieHurt, b.stir, b.clip, b.t, max(0, 1 - down), 2, b.row, b.seed, 0.5, b.side); // prettier-ignore
-      } else this.men.put(b.figure, b.x, b.z, b.h, b.clip, b.t, b.clip, b.t, 0, 2, b.row, b.seed, 0.5, b.side);
+      if (down > 0) b.stir = ((b.stir ?? 0) + dt * max(0, 1 - down / b.stirs)) % CLIPS.foot[C.lieHurt].dur;
+      const now =
+        down > 0
+          ? [C.lieHurt, b.stir, b.clip, b.t, max(0, 1 - down)]
+          : bl > 0
+            ? [b.clip, b.t, b.was, b.wasT, bl]
+            : [b.clip, b.t, b.clip, b.t, 0];
+      const q = this.men.put(b.figure, b.x, b.z, h, ...now, b.bears, b.row, b.seed, 0.5, b.side);
+      if (b.figure === 'pike') this.arms.worn(q, b.x, b.z, h, ...now, b.row, b.seed);
       if (b.thing) this.people.drop(b);
     }
   }
@@ -562,13 +588,7 @@ export class Troops {
         s.pc[i],
         s.pt[i],
         s.bl[i],
-        pike
-          ? broken && this.minds.drops(s, i, pikes.PIKES.lost)
-            ? 2
-            : 0
-          : foot
-            ? s.bay[i] + (broken && this.minds.drops(s, i, 0.4) ? 2 : 0) + (u.side ? 0 : 4)
-            : 0, // some throw their arms away
+        this.bears(s, i),
         row,
         seed,
         min(1, s.fired[i] / 9),

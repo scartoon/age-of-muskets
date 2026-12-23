@@ -9,6 +9,7 @@ import { FLAGS } from '../draw/flags.js';
 import { LOOKROW } from '../draw/looks.js';
 import { keepOut, part } from '../field/obstacles.js';
 import { half, square, stand } from '../field/shape.js';
+import { goesDown } from '../minds/struck.js';
 import { run } from '../minds/way.js';
 import { ON_FOOT, ON_HORSE } from './shapes.js';
 
@@ -346,14 +347,19 @@ export class People {
 
   // ---------- losses ----------
   /** A man of the unit has fallen: now and then it is one of these as well. */
-  hit(s) {
+  hit(s, ball) {
     const { crew, u } = s;
-    if (!crew.length || random() > crew.length / max(1, u.men)) return;
-    const p = crew[floor(random() * crew.length)];
+    if (!crew.length) return;
+    let p;
+    // a cannonball goes on through whoever stands in its way behind the ranks
+    if (ball) p = random() < 0.5 && crew.find(o => inWay(o, ball));
+    else if (random() < crew.length / max(1, u.men)) p = crew[floor(random() * crew.length)];
+    if (!p) return;
     crew.splice(crew.indexOf(p), 1);
     const b = this.troops.body(u, p.x, p.z, p.h, p.seed, 0);
     b.row = p.row;
-    if (s.foot) b.figure = 'person';
+    if (s.foot) Object.assign(b, { figure: 'person', bears: 2 });
+    goesDown(b, ball, { h: p.h, v: p.v });
     b.thing = s.foot ? THING[p.kind] : undefined;
     if (!p.flag) return;
     // the colour lies where it fell until somebody takes it up
@@ -541,4 +547,11 @@ export class People {
     f.way.lerp(WAY.set(sin(way), 0.02, cos(way)), k).normalize();
     set.flags.hold(f, f.at, f.way, 0, 0, f.lies);
   }
+}
+
+/** Does he stand where this cannonball goes on, within some metres behind the man it struck? */
+function inWay(p, { x, z, h }) {
+  const on = (p.x - x) * sin(h) + (p.z - z) * cos(h),
+    aside = (p.x - x) * cos(h) - (p.z - z) * sin(h);
+  return on > -0.5 && on < 12 && Math.abs(aside) < 0.45;
 }
