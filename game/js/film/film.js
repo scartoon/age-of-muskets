@@ -65,6 +65,7 @@ export class Film {
 
     this.land = new Land(G);
     this.height = this.land.height;
+    B.wear = this.land.wear; // the map draws the worn ground too
     this.scene.add(this.land.mesh, ...this.land.tufts);
     this.sky = new Sky(this);
     this.sky.material.uniforms.uLow.value = 0.09; // one sees further here than in the game
@@ -135,7 +136,7 @@ export class Film {
     this.slip.hide();
     this.troops.frame(this.B.units, this.B.t, 0, { x: 1e6, y: 0, z: 1e6 });
     this.guns.clear();
-    this.land.trample(this.B.units);
+    this.land.trample(this.B.units, this.B.t);
     this.last = this.B.t;
   }
 
@@ -169,7 +170,7 @@ export class Film {
       up = eye.y - this.height(eye.x, eye.z),
       air = this.scene.fog.density;
     this.shadows(yaw, d);
-    land.trample(B.units);
+    land.trample(B.units, B.t);
     land.follow(cam, yaw, up);
     this.growth.frame(eye);
     this.town.frame(real);
