@@ -7,6 +7,9 @@ import { cos, floor, hypot, min, sin } from '../core/maths.js';
 import { HAZE, SUN, wind } from './light.js';
 
 const { random } = Math; // looks only: the smoke that hides men from each other is in js/sim/smoke.js
+// Places in the list of puffs. Each kind has its own, so none can push out another; flames come last and shine through their smoke.
+const SLOTS = { cloud: [0, 12000], big: [12000, 2500], jet: [14500, 7000], flame: [21500, 1000] },
+  ALL = 22500;
 const JET = [
   [0.07, 0.02],
   [0.2, 0.05],
@@ -22,7 +25,7 @@ export class Smoke {
   /** view: { cam, scale, alpha, land }. land: the ground's height for shaders, { glsl: 'float groundY(vec2 p){...}', uniforms }. */
   constructor(view) {
     this.view = view;
-    const N = (this.SN = 20000),
+    const N = ALL,
       g = new THREE.InstancedBufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
     g.setIndex([0, 1, 2, 0, 2, 3]);
@@ -38,8 +41,7 @@ export class Smoke {
       g.setAttribute('aJ', b);
       this.sa.push(b);
     }
-    this.si = this.ji = 0;
-    this.sLast = 0;
+    this.next = { cloud: 0, big: 0, jet: 0, flame: 0 };
     g.instanceCount = N;
     const S = 128,
       c = new Uint8Array(S * S * 4),
@@ -115,7 +117,7 @@ export class Smoke {
           vec2 ax=(viewMatrix*vec4(dir,0.)).xy; float al=length(ax); ax=al>.001?ax/al:vec2(1.,0.); vec2 q=position.xy*r*1.35; mv.xy+=q+ax*sign(dot(position.xy,ax))*min(1.,abs(dot(position.xy,ax))*1.4)*len*al;
           vI=vec4(tau,seed,age,flash?1.-age/life:-1.); vZ=-mv.z; vR=r; gl_Position=projectionMatrix*mv; }`,
       fragmentShader: `uniform sampler2D uTex,uDepth; uniform vec2 uRes,uNF; uniform vec3 uHaze; uniform float uAir; varying vec2 vP; varying vec4 vI; varying float vZ,vR,vG,vHot; varying vec3 vL;
-        void main(){ float q=dot(vP,vP); if(q>1.) discard; float z=texture2D(uDepth,gl_FragCoord.xy/uRes).x; z=uNF.x*uNF.y/(uNF.y-z*(uNF.y-uNF.x)); float soft=clamp((z-vZ+vR*.35)/(vR*.9),0.,1.); if(soft<=0.) discard;
+        void main(){ float q=dot(vP,vP); if(q>1.) discard; vec2 at=gl_FragCoord.xy/uRes, e=.25/uRes; /* smoke is drawn coarser than the scene: four looks at what stands before it, or its edge shimmers behind corn and men */ vec4 z=vec4(texture2D(uDepth,at+e).x,texture2D(uDepth,at-e).x,texture2D(uDepth,at+vec2(e.x,-e.y)).x,texture2D(uDepth,at+vec2(-e.x,e.y)).x); z=uNF.x*uNF.y/(uNF.y-z*(uNF.y-uNF.x)); float soft=dot(clamp((z-vZ+vR*.35)/(vR*.9),0.,1.),vec4(.25)); if(soft<=0.) discard;
           if(vI.w>=0.){ float e=texture2D(uTex,vP*.3+vI.y*7.+vI.z*3.).r, f=pow(1.-q,1.6)*smoothstep(.15,.6,e+.5-q*.6)*vI.w; gl_FragColor=vec4(mix(vec3(4.2,1.3,.25),vec3(7.,4.6,1.9),f)*f*soft,f*.35*soft); return; }
           vec2 uv=vP*.27+vI.y*vec2(7.3,3.9); float n=texture2D(uTex,uv+vI.z*.006).r, n2=texture2D(uTex,uv*2.6-vI.z*.012).r; float body=pow(1.-q,1.15)*2.1; float n3=texture2D(uTex,uv*5.3+vI.z*.009).r; float d=body*smoothstep(.02,.5,n*.95+n2*.5+n3*.25-.42-q*.62)*1.35; float nearCam=smoothstep(.6,4.5,vZ);
           float a=(1.-exp(-vI.x*d))*soft*nearCam; vec3 nm=normalize(vec3(vP+(vec2(n,n2)-.45)*1.9+(n3-.45)*.8,sqrt(max(0.,1.-q))+.25)); float l=dot(nm,vL)*.5+.5; float rim=pow(max(0.,-vL.z),3.)*.5;
@@ -130,6 +132,7 @@ export class Smoke {
   begin() {
     this.sa[0].array.fill(-1e4);
     this.dirty = true;
+    this.from = undefined;
   }
 
   frame(sim) {
@@ -137,19 +140,22 @@ export class Smoke {
       for (const a of this.sa) a.needsUpdate = true;
       this.dirty = false;
     }
-    this.mesh.material.uniforms.uNow.value = sim.t - (1 - this.view.alpha) / 30;
+    this.mesh.material.uniforms.uNow.value = this.clock(sim.t) - (1 - this.view.alpha) / 30;
   }
 
-  // Clouds, flames and jets each have their own slots, so none can push out another. Flames come last and shine through their smoke.
-  puff(x, y, z, h, t, kind, area = 0, s = 0, reach = 3.9) {
-    const i =
-        kind & 1
-          ? 19000 + (this.fi = ((this.fi || 0) + 1) % 1000)
-          : kind === 4
-            ? 12000 + (this.ji++ % 7000)
-            : this.si++ % 12000,
+  /** Seconds since the first puff. The graphics card counts too coarsely for the time of day: smoke would leave the muzzle in jerks. */
+  clock(t) {
+    this.from ??= t;
+    return t - this.from;
+  }
+
+  /** big: smoke of a cannon, which a battalion's hundreds of muskets must not push out. */
+  puff(x, y, z, h, t, kind, area = 0, s = 0, reach = 3.9, big = false) {
+    const list = kind & 1 ? 'flame' : kind === 4 ? 'jet' : big ? 'big' : 'cloud',
+      [first, n] = SLOTS[list],
+      i = first + (this.next[list]++ % n),
       [o, d, j] = this.sa;
-    o.array.set([x, y, z, t], i * 4);
+    o.array.set([x, y, z, this.clock(t)], i * 4);
     d.array.set([sin(h), cos(h), random(), kind + min(0.99, area / 100)], i * 4);
     j.array.set([s, reach], i * 2);
     this.dirty = true;
