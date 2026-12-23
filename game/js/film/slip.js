@@ -63,9 +63,11 @@ export class Slip {
     const side = SIDES[u.side],
       // many have no name that we know: 'Squadron, squadron 10'
       name = u.name.replace(/^(?:Squadron|Battalion|Guns), (.)/, (_, first) => first.toUpperCase()),
+      // what the map's battle says it is about, for the player's own side; what the enemy means to do he has to guess
+      doing = (!u.side && u.why) || (STATES[u.state] ?? u.state),
       text = `${side.name}. ${round(u.men)} ${u.type === 'gun' ? 'gunners' : u.type === 'horse' ? 'riders' : 'men'}${
         u.men < u.men0 - 0.5 ? ` left of ${u.men0}` : ''
-      }, ${STATES[u.state] ?? u.state}.`;
+      }, ${doing}.`;
     if (this.name.textContent !== name) this.name.textContent = name;
     if (this.text.textContent !== text) this.text.textContent = text;
     this.el.style.borderColor = side.ink;
