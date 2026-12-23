@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { CLIPS, FPS } from '../content/clips.js';
 import { PI, abs, cos, floor, hypot, max, min, sin, sqrt } from '../core/maths.js';
-import { bakeClips } from './bake.js';
+import { bakeClips, place } from './bake.js';
 import { crowdMaterial } from './crowd-shader.js';
 import { palette } from './looks.js';
 import { draftHorse, horseman, soldier, VARIANTS } from './models.js';
@@ -251,7 +251,7 @@ export class Men {
       ])
         if (w > 0)
           for (let r = 0; r < 3; r++)
-            for (let k = 0; k < 4; k++) e[k * 4 + r] += w * data[(i * width + b * 3 + r) * 4 + k];
+            for (let k = 0; k < 4; k++) e[k * 4 + r] += w * data[place(width, i, b) + r * 4 + k];
     e[15] = 1;
     const [, stoop, turn] = this.mind;
     if (set === 'foot' && (stoop > 0.01 || abs(turn) > 0.01))

@@ -311,7 +311,7 @@ export const TOOLS = {
     ]),
   ],
   // straight down from the mouth of the sack while he tips it
-  grains: () => [[new THREE.CylinderGeometry(0.02, 0.01, 0.13, 6).rotateX(PI / 2).translate(0, 0, 0.065).rotateX(0.72).translate(0, 0, 0.17), S.powder, HELD]], // prettier-ignore
+  grains: () => [[new THREE.CylinderGeometry(0.014, 0.02, 0.25, 6).rotateX(PI / 2).translate(0, 0, 0.125).rotateX(0.72).translate(0, 0, 0.17), S.powder, HELD]], // prettier-ignore
   // on his belt until he takes it in his right hand
   horn: () => [spout(horn, S.leather, HAND.right), [new THREE.CylinderGeometry(0.004, 0.006, 0.05, 5).rotateX(PI / 2).translate(0, 0, 0.13), S.brass, HAND.right]], // prettier-ignore
   hornWorn: () => [worn(spout(horn, S.leather, 0))],

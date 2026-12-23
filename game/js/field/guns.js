@@ -12,6 +12,7 @@ import { C, CLIPS } from '../content/clips.js';
 import { F } from '../content/facts.js';
 import { PI, abs, atan2, ceil, cos, floor, hypot, max, min, sin, wrap } from '../core/maths.js';
 import { handmade } from '../draw/kit.js';
+import { matchSmoke } from '../draw/match-smoke.js';
 import { LOOKROW } from '../draw/looks.js';
 import { keepOut, OPEN, part } from './obstacles.js';
 
@@ -84,6 +85,12 @@ export class Guns {
     this.material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     this.parts = new Map(); // piece: its meshes, each drawn once a gun
     this.tools = new Map();
+    this.smoke = matchSmoke(
+      troops.men,
+      [{ bone: 11, at: [0.03, 0, 0.725], high: 1, wide: 0.07, thick: 0.75, steps: 16 }],
+      most,
+      160,
+    ); // of the match on the linstock
     for (const p of Object.values(PIECES)) {
       const mesh = (g, n) => {
         const m = new THREE.InstancedMesh(g, this.material, n);
@@ -526,31 +533,18 @@ export class Guns {
       far = hypot(g.x - this.eye.x, g.z - this.eye.z, height(g.x, g.z) - this.eye.y);
     if (far > 200) return;
     const P = {};
-    const one = (item, shape) => {
+    const one = (item, shape, layer = this.tools.get(g.piece)[shape]) => {
       const t = GRIP * CLIPS.foot[C[item.take]].dur;
       spot(g, item.from, P);
       const y = height(P.x, P.z),
         h = turned(g, item.from);
-      men.pose(
-        this.tools.get(g.piece)[shape],
-        'musket',
-        P.x,
-        y,
-        P.z,
-        h,
-        C[item.take],
-        t,
-        C[item.take],
-        t,
-        0,
-        0,
-        0,
-        0,
-        0,
-        size,
-      );
+      men.pose(layer, 'musket', P.x, y, P.z, h, C[item.take], t, C[item.take], t, 0, 0, 0, 0, 0, size);
     };
-    for (const [k, item, shape] of LYING) if (g.lies[k]) one(item, shape);
+    for (const [k, item, shape] of LYING)
+      if (g.lies[k]) {
+        one(item, shape);
+        if (shape === 'linstock') one(item, shape, this.smoke);
+      }
     one(ITEMS.fresh, 'sack'); // there is always one more in the rear
   }
 
@@ -679,34 +673,18 @@ export class Guns {
       far = hypot(m.x - this.eye.x, m.z - this.eye.z, y - this.eye.y);
     if (far > 200) return; // beyond this nobody can make out a rammer
     const size = men.swell?.(far) ?? 1,
-      show = k =>
-        men.pose(
-          this.tools.get(g.piece)[k],
-          'musket',
-          m.x,
-          y,
-          m.z,
-          m.h,
-          clip,
-          m.t,
-          m.was,
-          m.wasT,
-          m.bl,
-          0,
-          row,
-          m.seed,
-          0,
-          size,
-        );
+      show = (k, layer = this.tools.get(g.piece)[k]) =>
+        men.pose(layer, 'musket', m.x, y, m.z, m.h, clip, m.t, m.was, m.wasT, m.bl, 0, row, m.seed, 0, size);
     if (tool) show(tool);
+    if (tool === 'linstock') show(tool, this.smoke);
     if (more) show(more);
     if (!m.r && more !== 'horn') show('hornWorn');
   }
 
   /** What the drill asks of a man now: { place, act, part }. Whoever is late does not skip his task. */
   job(g, r) {
-    const [, , place, act] = duty(min(r, 9), g.stage, g.part);
-    return { place, act, part: g.part };
+    const [stage, , place, act] = duty(min(r, 9), g.stage, g.part);
+    return { place, act, part: stage === g.stage ? g.part : 1 }; // what belongs to a stage that is over, or was left out, is done
   }
 
   /** How a gunner does it: movement, its speed, how far through it he is if that is set, which way he faces, what he holds. */

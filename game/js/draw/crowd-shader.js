@@ -3,12 +3,13 @@
 import * as THREE from 'three';
 import { sides, time } from './light.js';
 import { ORIGINS } from './models.js';
+import { FOLD } from './bake.js';
 import { HAND } from './pose.js';
 
-const SKIN_HEAD = `
+export const SKIN_HEAD = `
 attribute vec4 aBone; attribute vec4 aCol; attribute vec4 iPos; attribute vec4 iAnim; attribute vec4 iTint; attribute vec4 iMind;
 uniform sampler2D uClips; uniform float uT; uniform vec2 uSides; flat varying vec4 vDress; flat varying vec2 vPlain; varying float vLow; varying vec4 vCol; varying vec3 vBind; uniform vec3 uBind[${HAND.bones}];
-mat4 boneRow(int b, int f){ vec4 a=texelFetch(uClips,ivec2(b*3,f),0),c=texelFetch(uClips,ivec2(b*3+1,f),0),d=texelFetch(uClips,ivec2(b*3+2,f),0); return transpose(mat4(a,c,d,vec4(0.,0.,0.,1.))); }
+mat4 boneRow(int b, int f){ ivec2 o=ivec2(b*3+f/${FOLD}*${3 * HAND.bones},f%${FOLD}); vec4 a=texelFetch(uClips,o,0),c=texelFetch(uClips,o+ivec2(1,0),0),d=texelFetch(uClips,o+ivec2(2,0),0); return transpose(mat4(a,c,d,vec4(0.,0.,0.,1.))); }
 mat4 boneAt(int b, float f){ int i=int(f); float t=f-float(i); mat4 m=boneRow(b,i); return t<.02?m:m*(1.-t)+boneRow(b,i+1)*t; }
 // On top of any movement: how he stoops and turns to look (bone() in men.js does the same sums). iMind: head to the left, stoop, body to the left, head down
 mat4 about(vec3 o, float yaw, float bend, float drop){ float c=cos(yaw),s=sin(yaw),k=cos(bend),n=sin(bend); mat3 r=mat3(c,0.,-s, s*n,k,c*n, s*k,-n,c*k); mat4 m=mat4(r); m[3]=vec4(o-r*o-vec3(0.,drop,0.),1.); return m; }
@@ -67,20 +68,24 @@ void placeMan(inout vec3 p, inout vec3 n){
   if(!(dot(n,n)>1e-6)) n=vec3(0.,1.,0.);
   vDress=vec4(iTint.x,slot==19.?8.:slot,iTint.y,iTint.z);
 }`;
+/** What SKIN_HEAD needs to know. */
+export const crowdUniforms = (clips, dress, foot) => ({
+  uClips: { value: clips },
+  uT: time,
+  uSides: sides,
+  uBind: {
+    value: Array.from(
+      { length: HAND.bones },
+      (_, b) => new THREE.Vector3(...((foot && HAND.bind[b]) || ORIGINS(foot)[b] || [0, 0, 0])),
+    ),
+  },
+  uDress: { value: dress },
+});
 /** Makes a material pose the crowd. depth: only for shadows. near: with the weave of the cloth. */
 export function crowdMaterial(mat, clips, dress, foot, depth, near) {
   mat.defines = { ...(mat.defines || {}), ...(foot ? { FOOT: 1 } : {}), ...(near ? { NEAR: 1 } : {}) };
   mat.onBeforeCompile = sh => {
-    sh.uniforms.uClips = { value: clips };
-    sh.uniforms.uT = time;
-    sh.uniforms.uSides = sides;
-    sh.uniforms.uBind = {
-      value: Array.from(
-        { length: HAND.bones },
-        (_, b) => new THREE.Vector3(...((foot && HAND.bind[b]) || ORIGINS(foot)[b] || [0, 0, 0])),
-      ),
-    };
-    sh.uniforms.uDress = { value: dress };
+    Object.assign(sh.uniforms, crowdUniforms(clips, dress, foot));
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + SKIN_HEAD);
     if (depth)
       sh.vertexShader = sh.vertexShader.replace(
@@ -140,7 +145,7 @@ export function crowdMaterial(mat, clips, dress, foot, depth, near) {
         )
         .replace(
           '#include <opaque_fragment>',
-          'if(vPlain.y>1.5){ float edge=1.-abs(dot(normalize(normal),normalize(vViewPosition))); outgoingLight=outgoingLight*1.15+vec3(1.,.8,.42)*(.025+.6*edge*edge*edge*edge); } // the man pointed at\n outgoingLight=clamp(outgoingLight,vec3(0.),vec3(3.)); if(outgoingLight.r!=outgoingLight.r) outgoingLight=vec3(.05); if(int(vDress.y+.5)==21) outgoingLight+=vec3(1.3,.32,.05);\n#include <opaque_fragment>',
+          'if(vPlain.y>1.5){ float edge=1.-abs(dot(normalize(normal),normalize(vViewPosition))); outgoingLight=outgoingLight*1.15+vec3(1.,.8,.42)*(.025+.6*edge*edge*edge*edge); } // the man pointed at\n outgoingLight=clamp(outgoingLight,vec3(0.),vec3(3.)); if(outgoingLight.r!=outgoingLight.r) outgoingLight=vec3(.05); if(int(vDress.y+.5)==21) outgoingLight=outgoingLight*.6+vec3(1.05,.2,.03); // a live coal\n#include <opaque_fragment>',
         );
     }
   };

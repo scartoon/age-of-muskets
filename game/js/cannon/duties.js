@@ -128,7 +128,7 @@ export const DUTIES = [
   ],
   // 3 left of the muzzle: the rammer is his
   [
-    ['clear', 0, [-2.0, .1], watch], ['sponge', 0, [-.42, .45, M], along('gSpongeL')], ['powder', .4, [-1.2, .1, M], has('rammer', 'muzzle')],
+    ['clear', 0, [-2.0, .1], watch], ['sponge', 0, [-.42, .45, M], along('gSpongeL')], ['powder', 0, [-1.4, .1, M], rest], ['powder', .4, [-1.2, .1, M], has('rammer', 'muzzle')],
     ['ram', 0, [-.42, .25, M], along('gRamL', 'rammer')], ['ball', 0, [-1.1, .8, M], has('rammer', 'muzzle')],
     ['wad', .1, [-.42, .25, M], along('gRam4L', 'rammer', .1)], ['prime', 0, [-1.0, -1.75], has('spikeL')], ['up', 0, [-1.0, -1.75], heave('spikeL', 1.13)],
     ['lay', 0, [-1.2, -.2, V], act('gLift', { tool: 'spikeL', face: 'breech', rate: 1.1 })], ['ready', 0, [-2.0, .1], rest],
@@ -149,13 +149,13 @@ export const DUTIES = [
   [
     ['clear', 0, [2.3, -.6], watch], ['clear', .3, [.5, -.18, V], thumb], ['powder', .27, [1.1, .95, M], act('', { tool: 'wad', face: 'muzzle' })], ['powder', .93, [.42, .2, M], wad],
     ['ram', .15, [1.6, .95, M], act('', { tool: 'wad', face: 'muzzle' })], ['ball', .72, [.42, .2, M], wad], ['wad', .3, [1.6, .4], rest],
-    ['up', 0, [.98, -.4], wheel('R')], ['lay', .1, [2.4, -.9], act('gStretch')], ['ready', .3, [2.4, -.9], rest],
+    ['up', 0, [1.13, -.4], wheel('R')], ['lay', .1, [2.4, -.9], act('gStretch')], ['ready', .3, [2.4, -.9], rest],
   ],
   // 7 left wheel: the balls
   [
     ['clear', 0, [-2.3, -.3], watch], ['stop', 0, [-1.9, .1], rest], ['ram', .35, [-1.3, .75, M], act('', { tool: 'ball', face: 'muzzle' })],
     ['ball', 0, [-.42, .12, M], act('gServe', { tool: 'ball', face: 'across', by: [.08, .66], gone: .74 })], ['wad', 0, [-1.6, .1], act('gWipe')],
-    ['up', 0, [-.98, -.4], wheel('L')], ['lay', .1, [-2.4, -.3], act('gStretch')], ['ready', .2, [-2.4, -.5], watch],
+    ['up', 0, [-1.13, -.4], wheel('L')], ['lay', .1, [-2.4, -.3], act('gStretch')], ['ready', .2, [-2.4, -.5], watch],
   ],
   // 8 for every round a ball and a sack of powder from the rear, and the empty sack back
   [

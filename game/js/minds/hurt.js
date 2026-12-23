@@ -3,6 +3,7 @@
 import { C, CLIPS } from '../content/clips.js';
 import { F } from '../content/facts.js';
 import { atan2, cos, hypot, max, min, sin, wrap } from '../core/maths.js';
+import { fusil } from '../draw/kit.js';
 import { keepOut, OPEN } from '../field/obstacles.js';
 import { round } from './way.js';
 
@@ -122,7 +123,8 @@ export class Hurt {
       if (p.clip !== C.stagger) p.t %= CLIPS.foot[p.clip].dur;
       p.bl = max(0, p.bl - dt * 4);
       men.bear(0.3 * sin(this.minds.troops.t * 0.6 + p.seed * 30) || 1e-4, 0.1, 0, 0.15);
-      men.put('musket', p.x, p.z, p.h, p.clip, p.t, p.was, p.wasT, p.bl, p.clip === C.stagger ? 0 : 2, p.row, p.seed, 0.5, p.side); // prettier-ignore
+      const q = men.put('musket', p.x, p.z, p.h, p.clip, p.t, p.was, p.wasT, p.bl, p.clip === C.stagger ? 0 : 2, p.row, p.seed, 0.5, p.side); // prettier-ignore
+      if (p.clip === C.stagger) this.minds.troops.kit.lock(q, fusil(p.seed, p.side), p.x, p.z, p.h, p.clip, p.t, p.was, p.wasT, p.bl, p.row, p.seed); // prettier-ignore
     }
     men.bear();
   }

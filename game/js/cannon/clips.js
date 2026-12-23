@@ -4,17 +4,11 @@
 export const GUN_CLIPS = [
   ['gHold', 4, 1],
   ['gVent', 2.4, 1],
-  ['gVent3', 2.4, 1],
   ['gPoint', 3.2, 1],
   ['gFire', 1.4, 0],
-  ['gFire3', 1.4, 0],
   ['gHeave', 1.8, 1],
   ['gLift', 2.2, 1],
   ['gPush', 1.5, 1],
-  ['gPullR', 1.5, 1],
-  ['gPullL', 1.5, 1],
-  ['gWheelR', 1.5, 1],
-  ['gWheelL', 1.5, 1],
   ['gCarry', 1.2, 1],
   ['gSponge', 9, 0],
   ['gLadle', 10, 0],
@@ -29,9 +23,7 @@ export const GUN_CLIPS = [
   ['gRam4L', 7, 0],
   // small tasks
   ['gPrick', 4, 0],
-  ['gPrick3', 4, 0],
   ['gPrime', 4.5, 0],
-  ['gPrime3', 4.5, 0],
   ['gPour', 5, 0],
   ['gDip', 3, 1],
   ['gTwist', 2, 1],
@@ -62,6 +54,17 @@ export const GUN_CLIPS = [
   ['gTakeSack', 1.2, 0],
   ['gTakeBall', 1.4, 0],
   ['gTakeWad', 1.5, 0],
+];
+/** Later ones, last of all in the list of clips: the number of a clip is part of the recorded battles in tests/. */
+export const MORE_GUN_CLIPS = [
+  ['gVent3', 2.4, 1],
+  ['gFire3', 1.4, 0],
+  ['gPullR', 1.5, 1],
+  ['gPullL', 1.5, 1],
+  ['gWheelR', 1.5, 1],
+  ['gWheelL', 1.5, 1],
+  ['gPrick3', 4, 0],
+  ['gPrime3', 4.5, 0],
 ];
 /** The clips with a 3 after their name are for a 3-pounder, whose vent is so much lower. */
 const LOWER = -0.062;
@@ -140,12 +143,12 @@ export function gunnerPoses({ track, gait, flat, REST }) {
     return flat(
       side({
         root: [0.02, 0.84 - 0.03 * k, 0.06 * k],
-        rot: [0.2 + 0.12 * k, 0, 0],
+        rot: [0.2 + 0.12 * k, 0.4, 0],
         ch: [0.12, 0.5, 0.1],
         hd: [-0.25, -0.2],
         fl: [0.12, 0.07, 0.22],
         fr: [-0.16, 0.07, -0.38],
-        w: [0.24, 1.0, 0.46 + 0.08 * k],
+        w: [0.38, 1.0, 0.36 + 0.08 * k],
         d: [0, 0.86, 0.5],
         hl: 0.14,
         hr: -0.12,

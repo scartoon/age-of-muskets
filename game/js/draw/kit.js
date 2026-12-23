@@ -3,15 +3,21 @@
 // step at which he puts it back (LOADING in load-poses.js). Only for men near the eye; further off nobody could make them out.
 import * as THREE from 'three';
 import { C, CLIPS } from '../content/clips.js';
+import { F } from '../content/facts.js';
 import { PI } from '../core/maths.js';
 import { merge } from './mesh.js';
+import { matchSmoke } from './match-smoke.js';
 import { LOADING } from './load-poses.js';
 import { ON_FOOT } from '../regiment/shapes.js';
 import { S } from './looks.js';
 import { HAND, LOCK } from './pose.js';
 
+/** Has he a flintlock? The rest carry matchlocks. Shares, with their sources: content/facts.js. */
+export const fusil = (seed, side) => (seed * 57) % 1 < (side ? F.fusilShareDutch : F.fusilShare);
+
 export const KIT = {
   reach: 45, // metres from the eye
+  smoke: 170, // metres to which the smoke of a match can still be made out
   most: 2500, // of each thing
 };
 
@@ -204,24 +210,41 @@ export class Kit {
     this.most = most;
     this.layers = {};
     for (const [k, make] of Object.entries(things)) this.layers[k] = men.tool(handmade(make()), most);
+    // near by a thread from each coal; further off one paler wisp for both
+    const thread = bone => ({ bone, high: 0.75, wide: 0.05, thick: 0.7, steps: 16 });
+    this.smoke = matchSmoke(men, [thread(HAND.left), thread(HAND.end)], most, KIT.reach * 1.6);
+    this.wisp = matchSmoke(men, [{ bone: HAND.left, high: 1.3, wide: 0.13, thick: 0.42, steps: 7 }], most, KIT.smoke);
   }
 
-  /** After Men.put(), which returns q. flint: he has a fusil and no match. charges: he carries a bandolier, not flasks. steel: bayonet fixed. */
-  put(q, { flint, charges, steel }, x, z, h, clip, t, pclip, pt, blend, row, seed, dirt) {
-    if (!(q < KIT.reach * KIT.reach)) return;
+  /** After Men.put(), which returns q. flint: he has a fusil and no match. charges: he carries a bandolier, not flasks. steel: bayonet fixed. bare: he has thrown his arms away. */
+  put(q, { flint, charges, steel, bare }, x, z, h, clip, t, pclip, pt, blend, row, seed, dirt) {
+    if (!(q < KIT.smoke * KIT.smoke)) return;
+    const lit = !flint && !bare && !DROPPED.has(clip) && !dies[clip],
+      near = q < KIT.reach * KIT.reach;
+    if (!near && !lit) return;
     const { men, layers } = this,
       y = men.height(x, z),
       size = men.swell ? min(7, men.swell(Math.sqrt(q))) : 1,
-      draw = k => men.pose(layers[k], 'musket', x, y, z, h, clip, t, pclip, pt, blend, 0, row, seed, dirt, size),
+      draw = (k, layer = layers[k]) =>
+        men.pose(layer, 'musket', x, y, z, h, clip, t, pclip, pt, blend, 0, row, seed, dirt, size),
       f = t / CLIPS.foot[clip].dur;
+    if (lit) draw('', near ? this.smoke : this.wisp);
+    if (!near) return;
     let now = '';
     for (const [from, to, thing] of HAS[clip] ?? []) if (f >= from && f < to) now = thing;
-    draw(flint ? 'flintlock' : 'matchlock');
+    if (!bare) draw(flint ? 'flintlock' : 'matchlock');
     if (now) draw(now);
     if (now !== 'horn') draw('minor');
     if (!charges && now !== 'flask') draw('major');
     if (!steel && now !== 'bayonet') draw('hilt');
-    if (!flint && !DROPPED.has(clip) && !dies[clip]) draw('match');
+    if (lit) draw('match');
+  }
+
+  /** Only the lock of a musket, for one who has fallen or is falling. The numbers are those given to Men.put(), which returns q. */
+  lock(q, flint, x, z, h, clip, t, pclip, pt, blend, row, seed) {
+    if (!(q < KIT.reach * KIT.reach)) return;
+    const { men } = this;
+    men.pose(this.layers[flint ? 'flintlock' : 'matchlock'], 'musket', x, men.height(x, z), z, h, clip, t, pclip, pt, blend, 0, row, seed, 0.5, 1); // prettier-ignore
   }
 }
 
