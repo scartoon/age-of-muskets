@@ -85,6 +85,10 @@ const ABOUT = {
     'An aide-de-camp, a young officer who carries orders by word of mouth. If he is hit on the way, the order is lost with him.',
   carter:
     'He leads a cart with powder and ball from the park behind the lines to the battalions. Drivers are often hired men, not soldiers.',
+  waggoner:
+    'He drives a baggage waggon with the officers’ things, tents and bread. After the battle the French counted 150 to 200 waggons taken from the Allies.',
+  tended:
+    'He was hit in the fighting and has been brought back here, behind the line. There are many more wounded than surgeons.',
   aide: 'An officer of the brigadier’s small staff. He rides with orders and brings back word of what he has seen.',
 };
 
@@ -161,6 +165,7 @@ function kind(w) {
   if (is === 'gunner' || p?.kind === 'gunner') return 'gunner';
   if (is === 'people' || is === 'rider') return p.kind;
   if (is === 'carter') return 'carter';
+  if (is === 'behind') return p.kind;
   if (is === 'fallen' && p.kind) return p.kind;
   if (u?.type === 'horse' || p?.figure === 'horse') return dragoons(u) ? 'dragoon' : 'horse';
   if (s?.pike?.[i] || p?.figure === 'pike') return 'pike';
@@ -180,6 +185,8 @@ function title(w, k) {
   if (k === 'horse') return 'Trooper';
   if (k === 'officer') return 'Company officer';
   if (k === 'carter') return 'Carter';
+  if (k === 'waggoner') return 'Waggon driver';
+  if (k === 'tended') return 'Wounded man';
   return TITLES[k] ?? cap(k);
 }
 
@@ -407,15 +414,19 @@ export function tell(view, w) {
             ? gunner(w)
             : is === 'rider'
               ? rider(w, k)
-              : is === 'carter'
-                ? w.p.v > 0.3
-                  ? 'He walks beside his horses'
-                  : 'He waits with his cart'
-                : is === 'hurt'
-                  ? w.p.fate === 2
-                    ? 'He was hit in the leg and limps to the rear by himself'
-                    : 'He holds his wounded arm and makes for the rear by himself'
-                  : fallen(w, k),
+              : is === 'behind'
+                ? w.p.now
+                : is === 'carter'
+                  ? w.p.v > 0.3
+                    ? 'He walks beside his horses'
+                    : 'He waits with his cart'
+                  : is === 'hurt'
+                    ? w.p.led
+                      ? 'He was hit in the leg, and a comrade leads him to the rear'
+                      : w.p.fate === 2
+                        ? 'He was hit in the leg and limps to the rear by himself'
+                        : 'He holds his wounded arm and makes for the rear by himself'
+                    : fallen(w, k),
     feels = mood(w, k);
   return {
     title:

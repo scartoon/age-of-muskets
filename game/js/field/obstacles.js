@@ -23,6 +23,13 @@ export class Obstacles {
     const key = `${floor(x / CELL)},${floor(z / CELL)}`;
     if (!this.cells.has(key)) this.cells.set(key, []);
     this.cells.get(key).push(o);
+    return o;
+  }
+
+  /** Takes away what add() gave. */
+  take(o) {
+    const at = this.cells.get(`${floor(o.x / CELL)},${floor(o.z / CELL)}`);
+    if (at?.includes(o)) at.splice(at.indexOf(o), 1);
   }
 
   /**
