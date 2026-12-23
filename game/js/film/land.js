@@ -8,6 +8,8 @@ import { SUN, time, wind } from '../draw/light.js';
 const LOW = 130; // metres above the sea that count as nought here
 const FAR = 24; // metres from a road or stream within which the distance to it is known
 const NEAR = 0.36; // metres between tufts at your feet
+// The corn at Fleurus stood so high that it helped to hide the French right wing (Saint-Hilaire, II, p. 129; Relation, 1690, p. 153): rye
+// is drawn about as high as a man, wheat to his chest. The exact heights are ours; old kinds of corn were much taller than today's.
 // By the chart's kinds of ground: colour in full daylight, and how high things stand there (240 corn, 95 young corn, 40 grass, 8 stubble).
 // The first five colours are the game's own fields.
 const KINDS = [
@@ -184,7 +186,7 @@ export class Land {
       vertexShader: `attribute vec4 aB; uniform float uSide,uT,uFade,uInner; uniform vec2 uEye,uWind; uniform sampler2D uCrops,uTread,uWays; varying vec3 vC; varying float vU; ${this.glsl}
         float h(vec2 p){return fract(sin(dot(mod(p,511.),vec2(12.9898,78.233)))*43758.5453);} ${CRISP}
         void main(){ float S=${gap}; vec2 id=vec2(mod(float(gl_InstanceID),uSide),floor(float(gl_InstanceID)/uSide))-uSide*.5+floor(uEye/S); vec2 j=vec2(h(id),h(id+7.3)); vec2 c=(id+j)*S; vec4 cr=textureLod(uCrops,crisp(c/uSize+.5,.1),0.);
-          float tall=cr.a, H=tall>.8?1.25:tall>.3?.5:tall>.1?.16:tall>.06?.3:.0; float d=length(c-uEye)/(uSide*S*.5); float tr=smoothstep(.1,.6,textureLod(uTread,c/uSize+.5,0.).r+.3*(h(floor(c*.7))-.5)); H*=(.75+.5*h(id+3.1))*(1.-smoothstep(.45,1.,d+.3*h(id+1.7)-.15))*uFade*(1.-.85*tr*(.7+.3*h(id+5.))); vec2 way=textureLod(uWays,c/uSize+.5,0.).rg*${FAR}.; if(way.x<3.||way.y<2.4||length(c-cameraPosition.xz)<uInner*(.8+.4*j.x)) H=0.; float a=j.x*6.28; vec2 b=vec2(aB.x*cos(a)-aB.z*sin(a),aB.x*sin(a)+aB.z*cos(a))*(tall>.8?.62:1.35)*${broad.toFixed(2)};
+          float tall=cr.a, H=tall>.965?1.7:tall>.8?1.35:tall>.3?.5:tall>.1?.16:tall>.06?.3:.0; float d=length(c-uEye)/(uSide*S*.5); float tr=smoothstep(.1,.6,textureLod(uTread,c/uSize+.5,0.).r+.3*(h(floor(c*.7))-.5)); H*=(.75+.5*h(id+3.1))*(1.-smoothstep(.45,1.,d+.3*h(id+1.7)-.15))*uFade*(1.-.85*tr*(.7+.3*h(id+5.))); vec2 way=textureLod(uWays,c/uSize+.5,0.).rg*${FAR}.; if(way.x<3.||way.y<2.4||length(c-cameraPosition.xz)<uInner*(.8+.4*j.x)) H=0.; float a=j.x*6.28; vec2 b=vec2(aB.x*cos(a)-aB.z*sin(a),aB.x*sin(a)+aB.z*cos(a))*(tall>.8?.62:1.35)*${broad.toFixed(2)};
           float sway=sin(uT*1.7+c.x*.35+c.y*.2)*.05+sin(uT*3.1+c.x*1.3)*.02; vec2 lean=(uWind*.05+sway*normalize(uWind+.001))*aB.y*aB.y*H*2.+vec2(cos(aB.w),sin(aB.w))*aB.y*aB.y*H*.16;
           vec3 p=vec3(c.x+b.x+lean.x,groundY(c)+aB.y*H-.02,c.y+b.y+lean.y); vec3 k=cr.rgb*cr.rgb; vU=aB.y; vC=k*(tall>.8?1.2:1.35)*(.78+.44*j.y); if(tall>.8) vC=mix(vC*vec3(.75,.85,.6),vC*vec3(1.25,1.12,.85),aB.y);
           gl_Position=H<.01?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(p,1.); }`,
