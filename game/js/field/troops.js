@@ -4,8 +4,9 @@
 import { C, CLIPS } from '../content/clips.js';
 import { F } from '../content/facts.js';
 import { GUNS } from '../content/weapons.js';
-import { ceil, cos, floor, hypot, max, min, sin, sqrt, wrap } from '../core/maths.js';
+import { atan2, ceil, cos, floor, hypot, max, min, sin, sqrt, wrap } from '../core/maths.js';
 import { FLAGS } from '../draw/flags.js';
+import { keepOut, OPEN, part } from './obstacles.js';
 import { firer, flashPan, MUZZLE } from '../draw/shot.js';
 import { LOOKROW } from '../draw/looks.js';
 
@@ -34,6 +35,7 @@ export const SETTINGS = {
   bayonets: u => !!u.b?.steel,
   flags: null, // Flags, if battalions should carry their colours
   colours: u => (u.side ? 'dutch' : 'navarre'), // which of FLAGS a battalion carries
+  solid: null, // Obstacles: houses and trees, which men go round
   onShot: null, // (x, y, z, unit) for each musket fired, for sound
 };
 
@@ -75,6 +77,7 @@ export class Troops {
       if (s) for (let k = 0; k < lost; k++) this.fall(s);
       else this.near.set(u, (s = this.muster(u)));
       this.glide(s, dt);
+      this.look(s);
       this.drill(s, units, dt);
       this.carry(s);
     }
@@ -125,15 +128,37 @@ export class Troops {
       };
     const { flags, colours } = this.set;
     if (flags && foot) s.colours = Array.from({ length: FLAGS[colours(u)].count }, (_, k) => flags.make(colours(u), k));
+    this.look(s);
     for (let i = 0; i < n; i++) {
       s.grid[i] = i;
-      const [x, z] = this.place(s, i);
+      const p = this.place(s, i);
+      keepOut(s.near, p, s.room);
+      const [x, z] = p;
       s.px[i] = x;
       s.pz[i] = z;
       s.ph[i] = u.h;
       s.ct[i] = random() * 4;
     }
     return s;
+  }
+
+  /** What stands in the way of the unit where it is now. */
+  look(s) {
+    const { solid } = this.set,
+      { u, form, files } = s,
+      loose = u.state === 'broken' ? 17 : 0;
+    s.room = s.foot ? 0.4 : 0.9; // metres from a man's or a horse's middle to its side, and a little more
+    s.near = solid
+      ? solid.near(
+          s.x,
+          s.z,
+          s.h,
+          (files * form.file) / 2 + loose,
+          (form.ranks * form.rank) / 2 + 2 + loose,
+          s.room,
+          s.late ?? 0,
+        )
+      : OPEN;
   }
 
   leave(s) {
@@ -145,7 +170,8 @@ export class Troops {
   carry(s) {
     s.colours.forEach((f, k) => {
       f.group.visible = s.u.state !== 'broken';
-      this.set.flags.stand(f, k - (s.colours.length - 1) / 2, s.x, s.z, s.h, 0);
+      const l = part(s.near, (k - (s.colours.length - 1) / 2) * 2.6, 0);
+      this.set.flags.stand(f, 0, s.x - cos(s.h) * l, s.z + sin(s.h) * l, s.h, 0);
     });
   }
 
@@ -171,8 +197,9 @@ export class Troops {
     const { form, files } = s,
       own = (seed * 917) % 1,
       loose = s.u.state === 'broken',
-      l = ((q % files) - (files - 1) / 2) * form.file + (seed - 0.5) * (loose ? 14 : 0.22),
+      file = ((q % files) - (files - 1) / 2) * form.file + (seed - 0.5) * (loose ? 14 : 0.22),
       b = (floor(q / files) - (form.ranks - 1) / 2) * form.rank + (own - 0.5) * (loose ? 34 : 0.24) - on,
+      l = s.near.solid.length ? part(s.near, file, -b) : file, // files part before a house and close up behind it
       k = cos(s.h),
       n = sin(s.h);
     return [s.x - k * l - n * b, s.z + n * l - k * b];
@@ -237,27 +264,39 @@ export class Troops {
       pull = min(1, dt / 0.45);
     if (foot && u.state === 'firing') s.fire = s.fire < 0 ? cycle : s.fire + dt;
     else s.fire = -1;
+    s.late = 0;
     for (let q = 0; q < grid.length; q++) {
       const i = grid[q];
       if (i < 0) continue;
       const seed = s.seed[i],
-        [x, z] = this.place(s, q, seed, on),
+        to = this.place(s, q, seed, on),
+        [x, z] = to,
         dx = x - s.px[i],
         dz = z - s.pz[i],
         d = hypot(dx, dz);
+      if (d > s.late) s.late = min(150, d);
       if (dt > 0) {
-        if (d > 60) {
-          s.px[i] = x; // the battle has jumped, or runs too fast to follow
-          s.pz[i] = z;
+        if (d > (s.near.solid.length ? 150 : 60)) {
+          keepOut(s.near, to, s.room);
+          s.px[i] = to[0]; // the battle has jumped, or runs too fast to follow
+          s.pz[i] = to[1];
           s.v[i] = 0;
         } else {
-          const go = min(d * pull, top * dt),
-            k = d > 0.01 ? go / d : 0;
-          s.px[i] += dx * k;
-          s.pz[i] += dz * k;
-          s.v[i] += (go / dt - s.v[i]) * min(1, dt * 6);
+          const ox = s.px[i],
+            oz = s.pz[i],
+            most = s.near.solid.length ? (d > 9 ? max(foot ? 2.8 : 6, top * 1.25) : top * 1.25) : top, // the way round is longer
+            go = min(d * pull, most * dt),
+            k = d > 0.01 ? go / d : 0,
+            p = [ox + dx * k, oz + dz * k];
+          if (s.near.solid.length) keepOut(s.near, p, s.room, d > 0.5 ? to : null, [ox, oz], go);
+          s.px[i] = p[0];
+          s.pz[i] = p[1];
+          s.v[i] += (hypot(p[0] - ox, p[1] - oz) / dt - s.v[i]) * min(1, dt * 6);
         }
-        const face = broken ? s.h + (seed - 0.5) * 1.2 : s.h;
+        // a man who goes round something looks where he is going
+        const aside =
+            s.near.solid.length && s.v[i] > 0.5 && d > 0.3 ? max(-0.7, min(0.7, wrap(atan2(dx, dz) - s.h))) : 0,
+          face = broken ? s.h + (seed - 0.5) * 1.2 : s.h + aside;
         s.ph[i] += wrap(face - s.ph[i]) * min(1, dt * 3);
       }
       const r = floor(q / files),

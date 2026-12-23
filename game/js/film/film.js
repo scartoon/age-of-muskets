@@ -10,6 +10,7 @@ import { QUALITY } from '../draw/quality.js';
 import { Sky } from '../draw/sky.js';
 import { Smoke } from '../draw/smoke.js';
 import { Guns } from '../field/guns.js';
+import { Obstacles } from '../field/obstacles.js';
 import { Troops } from '../field/troops.js';
 import { Far } from './far.js';
 import { Growth } from './growth.js';
@@ -60,8 +61,9 @@ export class Film {
     this.scene.add(this.land.mesh, ...this.land.tufts);
     this.sky = new Sky(this);
     this.sky.material.uniforms.uLow.value = 0.09; // one sees further here than in the game
-    this.growth = new Growth(this.land, this.scene);
-    this.town = new Town(this.land, this.scene);
+    this.solid = new Obstacles(); // what nobody can go through
+    this.growth = new Growth(this.land, this.scene, this.solid);
+    this.town = new Town(this.land, this.scene, this.solid);
     this.smoke = new Smoke(this);
     this.smoke.begin();
     this.vapour = new Vapour(B.smoke, this.land);
@@ -70,6 +72,7 @@ export class Film {
     this.troops = new Troops(this.men, this.smoke, this.height, {
       reach: FILM.reach,
       dead: FILM.dead,
+      solid: this.solid,
       flags: new Flags(this),
     });
     this.guns = new Guns(this.troops, this.scene, { reach: FILM.reach });

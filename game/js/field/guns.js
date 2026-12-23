@@ -9,6 +9,7 @@ import { C, CLIPS } from '../content/clips.js';
 import { F } from '../content/facts.js';
 import { PI, abs, atan2, ceil, cos, floor, hypot, max, min, sin, wrap } from '../core/maths.js';
 import { LOOKROW } from '../draw/looks.js';
+import { keepOut, OPEN, part } from './obstacles.js';
 
 const { random } = Math; // looks only
 const ORDER = Object.keys(STEPS);
@@ -98,7 +99,8 @@ export class Guns {
 
   muster(u) {
     const piece = this.set.piece(u),
-      s = { u, piece, x: u.x, z: u.z, h: u.h, guns: [], men: [] };
+      s = { u, piece, x: u.x, z: u.z, h: u.h, guns: [], men: [], near: OPEN, late: 0 };
+    this.look(s);
     for (let k = 0; k < this.set.guns; k++) {
       const g = {
         piece,
@@ -118,12 +120,14 @@ export class Guns {
       const g = s.guns[i % s.guns.length],
         r = floor(i / s.guns.length);
       post(null, g, r, at);
+      const p = [at.x, at.z];
+      keepOut(s.near, p, 0.4);
       const seed = (((i + 1) * 0.618034 + u.seed * 7.13) % 1) * 0.998 + 0.001;
       s.men.push({
         g,
         r,
-        x: at.x,
-        z: at.z,
+        x: p[0],
+        z: p[1],
         h: u.h,
         v: 0,
         clip: C.gStand,
@@ -137,11 +141,33 @@ export class Guns {
     return s;
   }
 
-  place(s, g, k) {
-    const off = (k - (this.set.guns - 1) / 2) * this.set.gap,
-      b = -2.4 - g.back;
-    g.x = s.x - cos(s.h) * off + sin(s.h) * b;
-    g.z = s.z + sin(s.h) * off + cos(s.h) * b;
+  /** Houses and trees in the way of the battery where it is now: Obstacles, from Troops. */
+  look(s) {
+    const { solid } = this.troops.set;
+    if (solid) s.near = solid.near(s.x, s.z, s.h, (this.set.guns * this.set.gap) / 2 + 6, 20, 1.7, s.late);
+    s.late = 0;
+  }
+
+  place(s, g, k, dt = 0) {
+    // the gun itself goes round a house, no faster than it can be dragged; then it stands as far back as it has recoiled
+    const off = part(s.near, (k - (this.set.guns - 1) / 2) * this.set.gap, -2.4),
+      x = s.x - cos(s.h) * off - sin(s.h) * 2.4,
+      z = s.z + sin(s.h) * off - cos(s.h) * 2.4,
+      room = 1.3;
+    let p = [x, z];
+    if (g.stood) {
+      const [ox, oz] = g.stood,
+        d = hypot(x - ox, z - oz),
+        go = min(d, max(1, s.u.speed * 1.6) * dt);
+      s.late = max(s.late, min(150, d));
+      if (d < 150 && d > 1e-6) {
+        p = [ox + ((x - ox) / d) * go, oz + ((z - oz) / d) * go];
+        if (s.near.solid.length) keepOut(s.near, p, room, d > 0.5 ? [x, z] : null, g.stood, go);
+      } else if (d > 0) keepOut(s.near, p, room);
+    } else keepOut(s.near, p, room);
+    g.stood = p;
+    g.x = p[0] - sin(s.h) * g.back;
+    g.z = p[1] - cos(s.h) * g.back;
     g.h = s.h;
   }
 
@@ -160,9 +186,10 @@ export class Guns {
       s.moving = u.speed > 0.2;
       s.go = ((s.x - x) * sin(s.h) + (s.z - z) * cos(s.h)) / s.piece.wheel; // how far the wheels turn
     } else s.moving = false;
+    this.look(s);
     s.guns.forEach((g, k) => {
       if (!left) this.load(s, g, dt, u.state === 'firing' && s.men.some(m => m.g === g));
-      this.place(s, g, k);
+      this.place(s, g, k, dt);
       g.moving = s.moving;
       if (s.moving) g.wheel += s.go;
       this.draw(g);
@@ -358,14 +385,20 @@ export class Guns {
     const dx = P.x - m.x,
       dz = P.z - m.z,
       d = hypot(dx, dz);
+    s.late = max(s.late, min(150, d));
     if (dt > 0) {
-      if (d > 90) Object.assign(m, { x: P.x, z: P.z, v: 0 });
-      else {
+      if (d > (s.near.solid.length ? 150 : 90)) {
+        const p = [P.x, P.z];
+        keepOut(s.near, p, 0.4);
+        Object.assign(m, { x: p[0], z: p[1], v: 0 });
+      } else {
         const most = fled ? 3.4 : job ? (d > 5 ? 1.7 : 1.5) : d > 9 ? 2.4 : max(1.5, u.speed * 1.5),
           go = min(d * min(1, dt / 0.3), most * dt);
         if (d > 0.01) {
-          m.x += (dx / d) * go;
-          m.z += (dz / d) * go;
+          const p = [m.x + (dx / d) * go, m.z + (dz / d) * go];
+          if (s.near.solid.length) keepOut(s.near, p, 0.4, d > 0.5 ? [P.x, P.z] : null, [m.x, m.z], go);
+          m.x = p[0];
+          m.z = p[1];
         }
         m.v += (go / dt - m.v) * min(1, dt * 6);
       }
