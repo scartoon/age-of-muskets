@@ -5,7 +5,9 @@ import { C, CLIPS } from '../content/clips.js';
 import { F } from '../content/facts.js';
 import { atan2, cos, hypot, max, min, sin, wrap } from '../core/maths.js';
 import { fusil } from '../draw/kit.js';
+import { stain } from '../draw/stains.js';
 import { keepOut, OPEN } from '../field/obstacles.js';
+import { hurts } from './lying.js';
 import { round } from './way.js';
 
 const { random } = Math; // looks only
@@ -15,7 +17,6 @@ export const HURT = {
   led: [0.4, 0], // share of the French, of the Allies, whom a comrade leads back: see walk()
   sinks: 0.25, // share who do not get that far, and lie down
   legWalks: 0.35, // share of the hits in the leg after which a man can still limp, as in js/sim/wounds.js
-  stirs: [50, 150], // seconds for which one who lies wounded still moves
 };
 
 export class Hurt {
@@ -24,12 +25,19 @@ export class Hurt {
     this.list = [];
   }
 
-  /** What becomes of a man of a unit on foot who is hit: 0 dead, 1 down and wounded, 2 limps, 3 holds his arm. ball: by a cannonball. */
+  /**
+   * What becomes of a man of a unit on foot who is hit: 0 dead, 1 down and wounded, 2 limps, 3 holds his arm. ball: by a cannonball.
+   * this.where: the part of him that was hit.
+   */
   fate(u, ball) {
     const a = random(),
       b = random(),
       { hitHead, hitBody, hitArm } = F;
-    if (ball) return b < 0.75 ? 0 : 1;
+    if (ball) {
+      this.where = b < 0.75 ? 'chest' : a < 0.7 ? 'leg' : 'arm';
+      return b < 0.75 ? 0 : 1;
+    }
+    this.where = a < hitHead ? 'head' : a < hitHead + hitBody ? (random() < 0.5 ? 'chest' : 'belly') : a < hitHead + hitBody + hitArm ? 'arm' : 'leg'; // prettier-ignore
     if (a < hitHead) return 0;
     if (a < hitHead + hitBody) return b < 0.5 ? 0 : 1;
     if (u.state === 'broken' || u.state === 'melee') return 1;
@@ -47,6 +55,7 @@ export class Hurt {
       row,
       seed,
       fate,
+      since: this.minds.troops.t,
       x: s.px[i],
       z: s.pz[i],
       h: s.ph[i],
@@ -78,11 +87,10 @@ export class Hurt {
       Object.assign(b, {
         h: p.h,
         bears: 2,
-        lives: true,
         walked: true,
         clip: C.dieBack,
-        stirs: HURT.stirs[0] + random() * (HURT.stirs[1] - HURT.stirs[0]),
       });
+      hurts(b, p.fate === 2 ? 'leg' : 'arm', false, t);
       return false;
     });
     for (const p of this.list) {
@@ -129,7 +137,7 @@ export class Hurt {
       if (p.clip !== C.stagger) p.t %= CLIPS.foot[p.clip].dur;
       p.bl = max(0, p.bl - dt * 4);
       men.bear(0.3 * sin(this.minds.troops.t * 0.6 + p.seed * 30) || 1e-4, 0.1, 0, 0.15);
-      const q = men.put('musket', p.x, p.z, p.h, p.clip, p.t, p.was, p.wasT, p.bl, p.clip === C.stagger ? 0 : 2, p.row, p.seed, 0.5, p.side); // prettier-ignore
+      const q = men.put('musket', p.x, p.z, p.h, p.clip, p.t, p.was, p.wasT, p.bl, p.clip === C.stagger ? 0 : 2, p.row, p.seed, 0.5 + stain(p.fate === 2 ? 'leg' : 'arm', this.minds.troops.t - p.since), p.side); // prettier-ignore
       if (p.clip === C.stagger) this.minds.troops.kit.lock(q, fusil(p.seed, p.side), p.x, p.z, p.h, p.clip, p.t, p.was, p.wasT, p.bl, p.row, p.seed); // prettier-ignore
       if (!p.led || p.clip === C.stagger) continue;
       const x = p.x - cos(p.h) * 0.46,

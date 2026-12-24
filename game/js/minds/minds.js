@@ -14,6 +14,7 @@ const { random } = Math; // looks only
 export const HAPPENS = {
   ball: { R: 11, stoop: 1, look: 1.6, fear: 0.3 }, // a cannonball strikes the ground, or the men
   pass: { R: 6, stoop: 0.85, look: 0.5, fear: 0.07 }, // and flies past
+  roll: { R: 4, stoop: 0.1, look: 1.4, fear: 0.08 }, // one comes rolling
   bullet: { R: 1.7, stoop: 0.45, look: 0.2, fear: 0.05 }, // musket balls that miss
   fall: { R: 2.7, stoop: 0, look: 1.5, fear: 0.12, down: 0.55 }, // the next man falls
   rout: { R: 16, stoop: 0, look: 2, fear: 0.16 }, // friends come running past

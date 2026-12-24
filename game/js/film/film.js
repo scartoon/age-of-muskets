@@ -13,6 +13,7 @@ import { Between } from '../field/between.js';
 import { Guns } from '../field/guns.js';
 import { Obstacles } from '../field/obstacles.js';
 import { Troops } from '../field/troops.js';
+import { Blood } from './blood.js';
 import { Far } from './far.js';
 import { Growth } from './growth.js';
 import { Land } from './land.js';
@@ -85,6 +86,7 @@ export class Film {
       solid: this.solid,
       flags: new Flags(this),
     });
+    this.blood = this.troops.set.blood = new Blood(this);
     this.dust = new Dust(this); // behind troops on the march
     this.train = new Train(this); // the baggage behind each army
     this.guns = new Guns(this.troops, this.scene, { reach: FILM.reach });
@@ -182,6 +184,7 @@ export class Film {
     this.troops.show(eye, dt);
     this.guns.show(dt);
     this.balls?.frame(); // cannonballs in the air and the earth they throw up: the map gives them (balls.js)
+    this.blood.frame(dt);
     this.between.show();
     this.train.frame(B.train, B.units, B.t, eye);
     this.dust.frame(B.units, B.t, eye);
