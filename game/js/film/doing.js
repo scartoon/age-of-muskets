@@ -402,6 +402,13 @@ function find(u, t, B) {
   if (u.afoot && u.afoot.on !== 'foot' && REASONS[u.why]) return REASONS[u.why];
   if (u.post?.drop && !u.fall && u.post.until > t)
     return REASONS['its nerve is gone: it stays behind the others until it has it again'];
+  // js/rally.js
+  if (u.rests)
+    return u.fall
+      ? ['They are going back behind the lines', 'They have been beaten. Out of reach of the enemy their officers will form them again']
+      : u.rested < u.need
+        ? ['They are forming again behind the lines', 'The officers call the men back to their colours and put the ranks in order. It takes a quarter of an hour or more']
+        : ['They are in order again', 'They have fewer men than before, and less courage, but they will go up again when the way is free']; // prettier-ignore
   if (state === 'reforming')
     return u.fall ? REASONS['beaten, and going back to form again'] : REASONS['putting its ranks in order'];
   // js/battle.js, bank(): what a brook costs
