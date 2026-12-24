@@ -331,7 +331,7 @@ function moment(u, t, B) {
 
 /** Foot with cavalry at its side or back: u.brace (js/brace.js). */
 function braced(u, t) {
-  const { kind, side, whole, column, ready } = u.brace,
+  const { kind, side, whole, column, ready, tail } = u.brace,
     now = t < ready,
     end = side > 0 ? 'left' : 'right';
   if (kind === 'fold')
@@ -356,6 +356,11 @@ function braced(u, t) {
       `The rear ranks ${now ? 'are turning' : 'have turned'} about, and grenadiers guard both ends`,
       'Enemy horsemen are on several sides, and there is no time or room for a square',
     ];
+  if (tail)
+    return [
+      now ? 'Their grenadiers are going to the rear while the rest march on' : 'They march on, with their grenadiers close behind them',
+      'Enemy horsemen are behind them. The grenadiers can keep a few off, but they will not stop a determined charge',
+    ]; // prettier-ignore
   return [
     `Grenadiers and pikemen ${now ? 'run' : 'stand'} at both ends of the line, facing outward`,
     'Enemy horsemen are near, and the end of a line is where it is weakest. This helps, but it will not stop a determined charge',
