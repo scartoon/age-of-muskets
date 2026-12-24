@@ -345,6 +345,9 @@ function people(w, k, { people }) {
 }
 
 const WORK = {
+  tend: 'The gun has just fired and is hot. It is cleaned and left to cool while balls, powder and wads are made ready',
+  aim: 'The gun is loaded. They lay it on its mark',
+  wait: 'The gun is loaded. There is nobody to fire at',
   clear: 'The gun has just fired and jumped back',
   stop: 'The vent is being closed before the barrel is cleaned',
   sponge: 'The barrel is being sponged out, for a spark in it would kill them',
@@ -385,18 +388,30 @@ const BY = {
   ball: 'A cannonball hit him',
   case: 'Case shot hit him: a tin of musket balls fired from a cannon',
   stone: 'A stone thrown up by a cannonball hit him',
+  bone: 'A cannonball struck the man beside him, and a splinter of bone or of his musket hit this one',
   steel: 'He was struck down hand to hand',
   shot: 'A musket ball hit him',
 };
+const DOES = {
+  [C.lieStill]: 'He lies still, but he is alive',
+  [C.lieFront]: 'He lies still, but he is alive',
+  [C.sitUp]: 'He raises himself and looks round for help',
+  [C.writheBelly]: 'He is in great pain, and holds the wound with both hands',
+  [C.writheChest]: 'He is in great pain, and fights for breath',
+  [C.writheLeg]: 'He is in great pain, and holds the leg with both hands',
+  [C.writheArm]: 'He is in great pain, and holds the arm against him',
+};
 function fallen({ p }, k) {
   const how = BY[p.by] ?? (p.walked ? 'He was wounded, and could walk no farther' : 'He fell earlier in the battle'),
-    stirs = p.stirs && p.t < p.stirs;
+    { hurt, lives } = p,
+    where = hurt && (hurt.off ? `. It took off his ${hurt.where}` : ` in the ${hurt.where}`);
   if (k === 'horse' || k === 'dragoon' || p.figure === 'horse')
     return `${how.replace(/\bhim\b/, 'him or his horse')}. He lies with his horse`;
-  if (stirs) return `${how}. He is alive. Nobody may leave the ranks to help him, on pain of death`;
-  if (p.lives)
-    return `${how}. He lies still, and may yet be living. The wounded are gathered when the fighting is over`;
-  return `${how}. He is dead`;
+  if (lives) {
+    const does = p.tended ? 'Somebody is with him' : p.crawls ? 'He crawls away from the fighting' : DOES[p.lie?.clip] ?? 'He is alive'; // prettier-ignore
+    return `${how}${where ?? ''}. ${does}`;
+  }
+  return hurt ? `${how}${where}. He has died of it` : `${how}. He is dead`;
 }
 
 // ---------- how he feels ----------
@@ -457,7 +472,7 @@ export function tell(view, w) {
     feels = SHARED.test(does) ? '' : mood(w, k);
   return {
     title:
-      is === 'fallen' && !w.p.stirs
+      is === 'fallen' && !w.p.lives
         ? `${title(w, k)}, fallen`
         : is === 'hurt' || is === 'fallen'
           ? `${title(w, k)}, wounded`

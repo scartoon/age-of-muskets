@@ -21,6 +21,7 @@ import { gait } from './troops.js';
 const { random } = Math; // looks only
 const ORDER = Object.keys(STEPS);
 const LIT = 1.1; // seconds from the match to the shot
+const AIM = 22; // of the time that is left over between two rounds, so many seconds go to laying the gun, the rest to cleaning and cooling it before it is loaded again
 const FLIGHT = 40; // seconds for which gunners who leave their guns are seen running
 const PATIENT = 8; // seconds he waits for a tool that another still has
 /** Where each thing lies that there is one of: [the word in g.lies, the item, its place, its shape]. */
@@ -335,7 +336,7 @@ export class Guns {
     for (const g of s.guns) {
       if (only && g !== only) continue;
       g.lies = Object.fromEntries(LYING.map(([k]) => [k, k !== 'empty']));
-      g.stopped = !['prime', 'up', 'lay', 'ready', 'fire', 'clear'].includes(g.stage);
+      g.stopped = !['prime', 'up', 'lay', 'aim', 'wait', 'ready', 'fire', 'clear'].includes(g.stage);
     }
     for (const m of s.men) {
       if (only && m.g !== only) continue;
@@ -396,31 +397,50 @@ export class Guns {
       return;
     }
     if (fresh)
-      g.since = max(0, min(cycle - LIT, max(last === null ? cycle : this.t - last, due === null ? 0 : cycle - due)));
-    else if (g.since < cycle - LIT) {
+      g.since =
+        due === null || last === null
+          ? max(0, min(cycle - LIT, max(last === null ? cycle : this.t - last, due === null ? 0 : cycle - due)))
+          : max(min(2.2, this.t - last), min(busy, cycle - due + AIM), min(cycle - LIT, cycle - due));
+    else if (
+      g.since >= 2.2 &&
+      g.since < 2.2 + dt + 0.01 &&
+      !g.tended &&
+      due !== null &&
+      due - (cycle - g.since) > AIM + 1
+    ) {
+      this.chore(g, 'tend', dt);
+      g.back = p.recoil;
+      g.wait = 1;
+      if (!went) return;
+    } else if (g.since >= busy && g.since < busy + dt + 0.01 && (due === null || due - (cycle - g.since) > 1)) {
+      this.chore(g, due === null ? 'wait' : 'aim', dt);
+      g.back = 0;
+      g.prog = g.wait = 1;
+      if (!went) return;
+    } else if (g.since < cycle - LIT) {
+      if (g.since > 2.2) g.tended = true;
       const haste = due === null ? 1 : max(1, min(2, (cycle - LIT - g.since) / max(1, due - LIT)));
-      g.since = min(cycle - LIT, g.since + dt * haste);
+      const to = min(cycle - LIT, g.since + dt * haste);
+      g.since = g.since < 2.2 && to > 2.2 ? 2.2 : g.since < busy && to > busy ? busy : to; // no step is passed over
     } else g.since = due === null ? cycle - LIT : min(cycle, max(cycle - LIT, cycle - due));
     g.wait = due === null || due > LIT ? 1 : 0; // loaded and waiting for the word
     if (went) {
       g.since = 0;
+      g.tended = false;
       g.shots++;
       this.shoot(s, g, i);
     }
     const q = g.since,
       wet = g.shots % 10 === 0, // sponged every tenth shot: Chandler p. 206
       from = wet ? 0 : STEPS.sponge;
-    if (q < 2.2) {
+    if (q <= 2.2) {
       g.stage = 'clear';
       g.part = q / 2.2;
       g.prog = 0;
       g.back = p.recoil * (1 - (1 - min(1, q / 1.1)) ** 2);
-    } else if (q < busy) {
+    } else if (q <= busy) {
       g.prog = from + ((1 - from) * (q - 2.2)) / (busy - 2.2);
-      const k = max(
-          0,
-          ORDER.findIndex(n => g.prog < STEPS[n]),
-        ),
+      const k = max(0, g.prog < 1 ? ORDER.findIndex(n => g.prog < STEPS[n]) : ORDER.length - 1),
         a = k ? STEPS[ORDER[k - 1]] : 0;
       g.stage = ORDER[k];
       g.part = (g.prog - a) / (STEPS[g.stage] - a);
@@ -435,6 +455,13 @@ export class Guns {
       g.stage = lit ? 'fire' : 'ready';
       g.part = lit ? 1 - (cycle - q) / LIT : firing && !(g.wait > 0) ? (q - busy) / (cycle - LIT - busy) : 0;
     }
+  }
+
+  /** Work that goes on until it is time for the next step. */
+  chore(g, stage, dt) {
+    if (g.stage !== stage) g.spent = 0;
+    g.stage = stage;
+    g.spent += dt;
   }
 
   shoot(s, g, i) {
@@ -749,7 +776,8 @@ export class Guns {
 
   /** What the drill asks of a man now: { place, act, part }. Whoever is late does not skip his task. */
   job(g, r) {
-    const [stage, , place, act] = duty(min(r, 9), g.stage, g.part);
+    const [stage, , place, act, part] = duty(min(r, 9), g.stage, g.part, g.spent);
+    if (part !== undefined) return { place, act, part };
     return { place, act, part: stage === g.stage ? g.part : 1 }; // what belongs to a stage that is over, or was left out, is done
   }
 

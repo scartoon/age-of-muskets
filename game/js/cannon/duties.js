@@ -9,6 +9,7 @@
 /** Stages of a round in their order. The stage 'stop' and 'sponge' are left out except every tenth round. */
 export const STAGES = [
   'clear',
+  'tend',
   'stop',
   'sponge',
   'powder',
@@ -18,6 +19,7 @@ export const STAGES = [
   'prime',
   'up',
   'lay',
+  'aim',
   'ready',
   'fire',
 ];
@@ -114,7 +116,7 @@ export const DUTIES = [
   ],
   // 1 second gunner, left: plants the linstock, brings the powder in its sack, pours it into the ladle, then takes the match and fires
   [
-    ['clear', 0, [-1.35, -1.1], has('linstock')], ['clear', .1, [-.05, .98, SPOON], act('', { tool: 'sack', face: 'spoon' })],
+    ['clear', 0, [-1.35, -1.1], has('linstock')], ['stop', 0, [-.05, .98, SPOON], act('', { tool: 'sack', face: 'spoon' })],
     ['powder', 0, [-.05, .98, SPOON], act('gPour', { tool: 'sack', face: 'spoon', by: [.46, .67] })], ['powder', .68, [-2.4, -1.9], rest],
     ['prime', .1, [-2.1, -1.3], has('linstock')], ['lay', .2, [-1.2, -.35, V], act('gBlow', { tool: 'linstock' })], ['ready', 0, [-1.2, -.35, V], has('linstock')],
     ['ready', .6, [-1.2, -.35, V], act('gBlow', { tool: 'linstock' })], ['fire', 0, [-1.2, -.35, V], act('gFire', { tool: 'linstock', face: 'vent', by: [0, 1] })],
@@ -141,7 +143,7 @@ export const DUTIES = [
   ],
   // 5 trail, left: keeps the match alight and covered while the gun is loaded, then the lever
   [
-    ['clear', 0, [-2.4, -.3, T], watch], ['clear', .9, [-2.6, -3.0], act('gBlow', { tool: 'linstock' })], ['ram', .4, [-2.6, -3.0], has('linstock')],
+    ['clear', 0, [-2.4, -.3, T], watch], ['stop', 0, [-2.6, -3.0], act('gBlow', { tool: 'linstock' })], ['ram', .4, [-2.6, -3.0], has('linstock')],
     ['ball', .3, [-2.6, -3.0], act('gBlow', { tool: 'linstock' })], ['wad', .3, [-1.35, .35, T], has('spikeTL', 'trail')], ['up', 0, [-.38, -1.2, T], heave('spikeTL', 1.17)],
     ['lay', 0, [-1.35, .35, T], heave('spikeTL', 1.35, 'trail')], ['lay', .55, [-2.4, -.3, T], rest],
   ],
@@ -170,9 +172,57 @@ export const DUTIES = [
   ],
 ];
 
+// Between two rounds there is time: a gun could be loaded in little more than a minute, but fired far more slowly, for it grew hot and its 100 balls were
+// to last a whole day (Chandler p. 209). What each man does then, over and over: [seconds, place, task]. The tasks are those Saint-Remy names for
+// them (Chandler pp. 206-207: at least 50 balls kept by the gun, wads, the match kept burning and covered, sponging, levers at trail and wheels); how the time is shared out is OURS.
+const CHEST = [-1.68, -3.9, GROUND],
+  look = act('gHands', { face: 'stores' }),
+  prick = act('gPrick', { face: 'vent', once: true, belt: 'pricker' }),
+  twist = act('gTwist', { tool: 'wad', face: 'gun' }),
+  blow = () => act('gBlow', { tool: 'linstock' });
+// prettier-ignore
+export const CHORES = {
+  // the gun has fired and is still where it ran back to: clean it, let it cool, bring up what is wanted
+  tend: [
+    [[9, [.5, -.18, V], prick], [11, [1.35, .35, T], heave('lever', 1, 'trail')], [9, [1.1, .6, M], act('gHands', { face: 'muzzle' })], [8, [.5, -.18, V], act('gVent', { face: 'vent' })], [12, [-1.1, -5.2, GROUND], look], [7, [1.9, -1.1], aside]],
+    [[13, [-2.6, -3.0], blow()], [12, CHEST, look], [9, [-1.2, .5, M], act('gHands', { face: 'muzzle' })], [12, [-2.6, -3.0], blow()], [8, [-2.4, -1.9], rest]],
+    [[8, BUCKET, act('gDip', { tool: 'sponge', face: 'stores' })], [15, [.42, .25, M], along('gSponge', 'sponge')], [7, BUCKET, act('gDip', { tool: 'sponge', face: 'stores' })], [12, [1.0, -1.75], heave('spikeR', 1)], [9, [2.0, .2], rest], [8, [1.1, .6, M], act('gWipe', { face: 'muzzle' })]],
+    [[8, [-1.1, .8, M], has('rammer', 'muzzle')], [15, [-.42, .45, M], along('gSpongeL')], [12, [-1.0, -1.75], heave('spikeL', 1.1)], [9, [-1.7, .3, M], watch], [15, PILE, act('gHands', { face: 'stores' })]],
+    [[10, [2.4, -.3, T], watch], [14, [1.35, .35, T], heave('spikeTR', 1.1, 'trail')], [15, [2.3, -3.14, GROUND], look], [16, [1.6, -1.2], twist], [8, [2.4, -2.2], rest]],
+    [[34, [-2.4, 1.7, GROUND], act('', { tool: 'shot' })], [9, [-2.2, .4], act('gWipe', { face: 'gun' })], [13, [-1.35, .35, T], heave('spikeTL', 1.2, 'trail')], [8, [-2.4, -.3, T], rest]],
+    [[8, [.5, -.18, V], thumb], [17, [1.7, .4], twist], [11, [1.13, -.4], wheel('R')], [10, [2.3, -3.14, GROUND], look], [16, [2.2, -1.4], twist]],
+    [[7, [-2.3, -.3], watch], [36, [-2.3, 2.1, GROUND], act('', { tool: 'shot' })], [10, [-1.13, -.4], wheel('L')], [12, PILE, look], [7, [-1.9, .1], rest]],
+    [[16, [-1.1, -5.3, GROUND], look], [14, [.6, -13.6, GROUND], look], [10, [-1.5, -5.6, GROUND], act('gStretch')]],
+    [[11, [-3.4, .3], watch], [9, [-1.6, 1.4, M], act('gHands', { face: 'muzzle' })], [10, [-3.3, -4.4], act('gHands', { face: 'gun' })], [10, [1.4, -5.4], act('gWord', { face: 'gun', once: true })], [12, [3.4, .3], watch], [9, [1.1, -1.9, T], act('gHands', { face: 'gun' })]],
+  ],
+  // it is loaded and run up: laid again and again, until he is content
+  aim: [
+    [[7, [1.9, -.2, GROUND], has('lever')], [6, [1.5, .9], heave('lever', 1, 'wheel')]], [[9, [-1.2, -.35, V], blow()], [4, [-1.2, -.35, V], has('linstock')]],
+    [[8, [1.2, -.2, V], act('gLift', { tool: 'spikeR', face: 'breech' })], [5, [1.2, -.2, V], has('spikeR', 'breech')]], [[8, [-1.2, -.2, V], act('gLift', { tool: 'spikeL', face: 'breech', rate: 1.1 })], [5, [-1.2, -.2, V], has('spikeL', 'breech')]],
+    [[7, [1.35, .35, T], heave('spikeTR', 1.2, 'trail')], [6, [.45, -.45, V], act('gPoint', { face: 'vent' })]], [[7, [-1.35, .35, T], heave('spikeTL', 1.3, 'trail')], [6, [-1.35, .35, T], has('spikeTL', 'trail')]],
+    [[14, [2.4, -.9], twist], [8, [2.4, -.9], watch]], [[12, PILE, look], [9, [-2.4, -.3], watch]], [[12, [-1.1, -5.3, GROUND], look], [9, [-1.5, -5.6, GROUND], act('gStretch')]],
+    [[7, [0, -1.0, T], act('gSight')], [6, [0, -2.2, T], act('gSign', { rate: .8 })]],
+  ],
+  // nobody to fire at: the match is kept burning, balls and wads are made ready, and the others rest
+  wait: [
+    [[14, [1.9, -1.1], rest], [8, [.5, -.18, V], act('gVent', { face: 'vent' })], [13, [-1.1, -5.2, GROUND], look]], [[12, [-2.4, -1.9], blow()], [15, [-2.4, -1.9], rest]],
+    [[22, [2.0, .2], rest], [9, [1.1, .6, M], act('gWipe', { face: 'muzzle' })]], [[18, [-2.0, .1], rest], [12, PILE, look]], [[16, [2.4, -.3, T], rest], [16, [1.6, -1.2], twist]],
+    [[17, [-2.4, -.3, T], rest], [36, [-2.4, 1.7, GROUND], act('', { tool: 'shot' })]], [[18, [2.2, -1.4], twist], [14, [2.4, -.9], rest]], [[15, [-2.4, -.5], watch], [12, [-1.13, -.4], wheel('L')], [16, [-2.4, -.5], rest]],
+    [[17, [-1.5, -5.6, GROUND], rest], [13, [.6, -13.6, GROUND], look]], [[14, [-2.7, -1.9], watch], [10, [2.7, -2.6], act('gHands', { face: 'gun' })], [12, [3.4, .3], watch], [9, [-3.4, .3], watch]],
+  ],
+};
+
 const at = (stage, part) => STAGES.indexOf(stage) + part;
-/** The entry of DUTIES that holds for a man: [stage, part, place, task]. */
-export function duty(role, stage, part) {
+/** The entry of DUTIES that holds for a man: [stage, part, place, task]. time: seconds since the chores of this stage began; then how far he is with this one comes fifth. */
+export function duty(role, stage, part, time = 0) {
+  if (CHORES[stage]) {
+    const list = CHORES[stage][role];
+    let t = time % list.reduce((n, q) => n + q[0], 0);
+    for (const [secs, place, task] of list) {
+      if (t < secs) return [stage, 0, place, task, t / secs];
+      t -= secs;
+    }
+  }
   const list = DUTIES[role],
     now = at(stage, part);
   let d = list[0];

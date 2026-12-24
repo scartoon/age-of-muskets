@@ -5,6 +5,7 @@ import { sin, cos, PI } from '../core/maths.js';
 import { alivePoses } from '../alive/clips.js';
 import { gunnerPoses } from '../cannon/clips.js';
 import { impactFootPoses } from '../impact/clips.js';
+import { lyingPoses } from '../minds/lying-clips.js';
 import { peoplePoses } from '../regiment/clips.js';
 import { CHARGE, LOADING, PAN, PORT } from './load-poses.js';
 import { pikePoses } from './pike-poses.js';
@@ -462,4 +463,5 @@ Object.assign(
   peoplePoses({ gait, flat, REST }),
   pikePoses({ ...STAFF, REST }),
   alivePoses({ track, gait, flat, REST }),
+  lyingPoses({ flat, REST, dead, off }),
 );

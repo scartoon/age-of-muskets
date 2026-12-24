@@ -22,7 +22,7 @@ export const SEEN = {
 const BALLS = 260,
   GRAINS = 14000,
   DUST = 900,
-  SCARS = 500,
+  SCARS = 12000, // enough for every ball of a battle: they stay to the end
   G = 9.81;
 const between = (a, b) => a + (b - a) * random();
 const COLOURS = {
@@ -177,7 +177,8 @@ export class Balls {
 
   clear() {
     for (const r of [this.grains, this.dust, this.streaks, this.shades]) r.clear();
-    this.scars.count = this.marked = 0;
+    this.scars.count = this.marked = this.known = 0;
+    for (const m of this.shots.scars ?? []) m.drawn = false;
   }
 
   /** Scars in the ground, in the light and shadow of the ground itself. */
@@ -245,6 +246,12 @@ export class Balls {
         o.updateMatrix();
         this.balls.setMatrixAt(n++, o.matrix);
       };
+    // what fell while nobody looked
+    for (const old = shots.scars ?? []; this.known < old.length; this.known++) {
+      const m = old[this.known];
+      if (!m.drawn) this.furrow(m);
+      m.drawn = true;
+    }
     this.streaks.clear();
     this.shades.clear();
     const trail = max(SEEN.trail, min(0.25, dt));
@@ -253,9 +260,10 @@ export class Balls {
         if (m.t > now) break;
         if (m.drawn) continue;
         m.drawn = true;
-        if (m.v > 25 && m.kind !== 'roll' && !(b.few && random() < 0.7))
+        if (m.v > 25 && m.kind !== 'roll' && now - m.t < 6 && !(b.few && random() < 0.7))
           minds?.happen(b.few ? 'bullet' : 'ball', m.x, m.z); // men near by duck
         if (now - m.t < 6 && hypot(m.x - eye.x, m.z - eye.z) < SEEN.reach) this.strike(m);
+        else this.furrow(m);
       }
       if (Shots.at(b, now + 0.25, P) && P[1] - sea - film.height(P[0], P[2]) < 4) minds?.happen('pass', P[0], P[2]);
       if (!Shots.at(b, now, P)) continue;
@@ -328,7 +336,7 @@ export class Balls {
 
   /** The ball strikes. Earth goes forward and up along its way, most of it in a fan; dust stays behind and drifts. */
   strike(m) {
-    const { x, z, h, v, t, soil: S, kind, into } = m,
+    const { x, z, h, v, t, soil: S, kind } = m,
       eye = this.film.cam.position,
       d = hypot(x - eye.x, z - eye.z),
       y = this.film.height(x, z) + max(0, m.up),
@@ -338,11 +346,7 @@ export class Balls {
     if (m.few) return this.patter(m, y, many);
     if (kind === 'roll') return;
     const wall = kind === 'wall' || kind === 'tree',
-      k =
-        SEEN.high *
-        sqrt(m.r / 0.05) *
-        min(1.3, 0.6 + v / 400) *
-        (kind === 'bury' ? 1.25 : wall ? 0.9 : 0.8 + min(0.5, into / 25)),
+      k = this.force(m),
       way = wall ? -0.35 : kind === 'bury' ? 0.15 : 1, // which way it is thrown, and how far forward
       n = ceil(420 * S.dirt * k * many),
       over = S.tall > 1 && !wall ? 1.3 : 1, // what does not come up above the corn is not seen
@@ -439,8 +443,24 @@ export class Balls {
         S.dusty,
       );
     }
-    if (!wall && S.name !== 'water')
-      this.scar(x, z, h, k * (kind === 'bury' ? 1 : min(1.5, 0.6 + v / 300)), k * 0.3, S);
+    this.furrow(m);
+  }
+
+  /** How much earth it moves, against what looks right for four kilograms. */
+  force({ r, v, kind, into }) {
+    return (
+      SEEN.high *
+      sqrt(r / 0.05) *
+      min(1.3, 0.6 + v / 400) *
+      (kind === 'bury' ? 1.25 : kind === 'graze' ? 0.8 + min(0.5, into / 25) : 0.9)
+    );
+  }
+  /** What stays of a strike. */
+  furrow(m) {
+    if (m.few || (m.kind !== 'graze' && m.kind !== 'bury') || m.soil.name === 'water') return;
+    const k = this.force(m);
+    this.scar(m.x, m.z, m.h, k * (m.kind === 'bury' ? 1 : min(1.5, 0.6 + m.v / 300)), k * 0.3, m.soil);
+    this.film.land?.dig?.(m.x, m.z); // the earth round it crumbles a little
   }
 
   /** One small ball of case shot. */
@@ -562,6 +582,13 @@ export class Balls {
       i = this.marked++ % SCARS;
     m.setPosition(x + on.x * long * 0.3, height(x, z) + 0.03, z + on.z * long * 0.3);
     this.scars.setMatrixAt(i, m);
+    if (this.wrote?.t !== this.last) this.wrote = { t: this.last, a: i, b: i }; // only what is new goes to the graphics card
+    if (i < this.wrote.a) Object.assign(this.wrote, { a: 0, b: SCARS - 1 });
+    this.wrote.b = max(this.wrote.b, i);
+    for (const [q, n] of [[this.scars.instanceMatrix, 16], [this.scars.instanceColor, 3]]) {
+      q.clearUpdateRanges();
+      q.addUpdateRange(this.wrote.a * n, (this.wrote.b - this.wrote.a + 1) * n);
+    } // prettier-ignore
     this.scars.instanceColor.setXYZ(i, ...S.clod.map((q, j) => q * 0.35 + [0.05, 0.043, 0.034][j]));
     this.scars.count = min(SCARS, this.marked);
     this.scars.instanceMatrix.needsUpdate = this.scars.instanceColor.needsUpdate = true;

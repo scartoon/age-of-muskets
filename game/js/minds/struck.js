@@ -60,9 +60,10 @@ export function goesDown(b, hit, { h, v = 0, lives = false, solid = null }) {
 
 /** A man on foot: how he falls. Returns whether the ball carries him along. */
 function carried(b, hit, from, h, lives) {
-  const where = hit.v < BLOW.spent ? 1 : random();
+  const where = lives ? (b.where === 'leg' ? 1 : 0) : hit.v < BLOW.spent ? 1 : random();
   if (where < BLOW.head && !lives) {
     b.clip = random() < 0.6 ? C.dieDrop : C.dieKnees; // all at once, where he stands
+    b.where = 'head';
     b.h = h;
     return false;
   }
@@ -70,6 +71,7 @@ function carried(b, hit, from, h, lives) {
     front = Math.abs(from) > PI * 0.7,
     back = Math.abs(from) < PI * 0.3;
   b.from = h;
+  if (!lives) b.where = legs ? 'leg' : 'chest';
   if (legs) {
     // his feet go with the ball, and he falls the other way
     if (front && !lives) [b.clip, b.h] = [C.knockFront, hit.h + PI];

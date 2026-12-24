@@ -5,6 +5,7 @@ import { TEXH, TEXW } from './bake.js';
 import { sides, time } from './light.js';
 import { ORIGINS } from './models.js';
 import { HAND } from './pose.js';
+import { STAIN_FRAGMENT, STAIN_VERTEX } from './stains.js';
 
 export const SKIN_HEAD = `
 attribute vec4 aBone; attribute vec4 aCol; attribute vec4 iPos; attribute vec4 iAnim; attribute vec4 iTint; attribute vec4 iMind;
@@ -37,8 +38,14 @@ void turn(inout vec3 v, float a){ float c=cos(a), s=sin(a); v=vec3(c*v.x+s*v.z,v
 #define HEAD 13
 #define HAT 19
 #endif
+${STAIN_VERTEX}
 void placeMan(inout vec3 p, inout vec3 n){
   int b=int(aBone.x+.5); int part=int(aBone.w+.5); bool hat=b==HEAD&&(part==6||part==7||part==8);
+  #ifdef FOOT
+  bleed(p+uBind[b],false,p,b); if(hat&&hatless()) p=vec3(0.,.1,0.);
+  #else
+  bleed(p+uBind[b],true,p,b); if(b>11) vWound=vec4(0.);
+  #endif
   if(b==HEAD){                                     // hat set, hair length and the way he looks are his own
     if(hat){ turn(p,(own(3.1)-.5)*1.1); p.xz*=.94+.14*own(5.7); p.y+=p.x*(own(7.3)-.5)*.22; }
     if(part==5){ p.y=max(p.y,-.17+.2*own(9.1)*own(4.4)); p.xz*=.93+.13*own(8.2); }
@@ -66,7 +73,7 @@ void placeMan(inout vec3 p, inout vec3 n){
   float hd=iPos.w+(fract(iTint.y*97.1)-.5)*.16, c=cos(hd), d=sin(hd); float large=max(1.,mod(iTint.w,8.)); vPlain=vec2(max(smoothstep(1.05,1.7,large),.85*smoothstep(uSides.x,uSides.y,distance(iPos.xyz,cameraPosition))),step(8.,mod(iTint.w,16.))+2.*step(16.,iTint.w));  // seen from high up: larger than life, in plain blue or red
   p=vec3(c*q.x+d*q.z,q.y,-d*q.x+c*q.z)*large+iPos.xyz; n=vec3(c*k.x+d*k.z,k.y,-d*k.x+c*k.z);
   if(!(dot(n,n)>1e-6)) n=vec3(0.,1.,0.);
-  vDress=vec4(iTint.x,slot==19.?8.:slot,iTint.y,iTint.z);
+  vDress=vec4(iTint.x,slot==19.?8.:slot,iTint.y,mod(iTint.z,2.));
 }`;
 /** What SKIN_HEAD needs to know. */
 export const crowdUniforms = (clips, dress, foot) => ({
@@ -102,7 +109,7 @@ export function crowdMaterial(mat, clips, dress, foot, depth, near) {
       sh.fragmentShader = sh.fragmentShader
         .replace(
           '#include <common>',
-          '#include <common>\nuniform sampler2D uDress; flat varying vec4 vDress; flat varying vec2 vPlain; varying float vLow; varying vec4 vCol; varying vec3 vBind; float hs(float n){return fract(sin(n*78.233)*43758.5453);} float h3(vec3 p){p=fract(p*.3183099+vec3(.1,.2,.3));p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));} float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}',
+          '#include <common>\nuniform sampler2D uDress; flat varying vec4 vDress; flat varying vec2 vPlain; varying float vLow; varying vec4 vCol; varying vec3 vBind; varying vec4 vWound; float hs(float n){return fract(sin(n*78.233)*43758.5453);} float h3(vec3 p){p=fract(p*.3183099+vec3(.1,.2,.3));p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));} float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}',
         )
         .replace(
           '#include <color_fragment>',
@@ -122,11 +129,12 @@ export function crowdMaterial(mat, clips, dress, foot, depth, near) {
           float fine=1.-smoothstep(4.,14.,length(vViewPosition)); bool cloth=sl<4||sl==12||sl==16||sl==6||sl==8;
           if(cloth) dc*=1.+((n3(vBind*26.+sd*60.)-.5)*.34+(n3(vBind*420.)-.5)*.34*fine); if(sl==5) dc*=.72+.56*n3(vec3(vBind.x*260.,vBind.y*9.,vBind.z*260.)); if(sl==4) dc*=.93+.14*n3(vBind*170.); if(sl==9) dc*=.75+.5*n3(vec3(vBind.xy*160.,vBind.z*9.));
           #endif
+          ${STAIN_FRAGMENT}
           diffuseColor.rgb=dc;`,
         )
         .replace(
           '#include <roughnessmap_fragment>',
-          'float roughnessFactor=sl==10||sl==15?.46:sl==17?.38:sl==20?.12:sl==13?.56:sl==4?.62:sl==11?.5:sl==8||sl==9?.6:.96;',
+          'float roughnessFactor=sl==10||sl==15?.46:sl==17?.38:sl==20?.12:sl==13?.56:sl==4?.62:sl==11?.5:sl==8||sl==9?.6:.96; roughnessFactor=mix(roughnessFactor,.42,soaked);',
         )
         .replace(
           '#include <normal_fragment_maps>',
