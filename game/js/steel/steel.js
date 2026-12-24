@@ -8,6 +8,7 @@ import { handmade } from '../draw/kit.js';
 import { ON_FOOT } from '../regiment/shapes.js';
 import { LANDS, WARDS } from './clips.js';
 import { pistol } from './pistol.js';
+import { blow, radius, stand, Touch } from './touch.js';
 
 const { random } = Math; // looks only
 const PI = Math.PI;
@@ -20,13 +21,19 @@ export const STEEL = {
   stuck: 1.2, // seconds in which a rider who cannot come to his enemy gives him up for a nearer one
   leash: { horse: 36, foot: 4.5 }, // metres that he follows him from his own place
   // where two riders have each other: to the right and ahead. Knee to knee would be 0.9
-  beside: 1.16,
-  ahead: 0.85,
+  beside: 1.25,
+  ahead: 0.95,
   room: 3.3, // metres between two pairs of riders, if there is room at the sides
   back: 1.5, // metres that those riders hold back who have no enemy
-  apart: { bayonet: 2, sword: 1.55, club: 1.6, wrestle: 0.66 }, // metres between two on foot
-  rest: [0.15, 1.15], // seconds between two blows of one man
-  answers: 0.62, // share of the wards that are followed by a blow at once
+  // metres between two on foot who watch each other: neither can be reached without a step forward
+  apart: { bayonet: 2.55, sword: 2.35, club: 2.45, wrestle: 0.84 },
+  rest: { foot: [0.5, 2.9], horse: [0.3, 1.7] }, // seconds between two blows of one man
+  menaces: 0.3, // share of the times when he only stamps and half thrusts
+  steps: { foot: 1.5, horse: 1.6 }, // metres a second at which he comes in for a blow
+  comes: 1.8, // seconds that he tries to come near enough for the blow he has in mind
+  holds: 0.1, // seconds that a weapon stays where it has struck
+  grazes: { point: 0.14, edge: 0.2 }, // metres past the skin at which a blow still counts: coat, arms and the brim of the hat
+  answers: 0.5, // share of the wards that are followed by a blow at once
   spreads: 7, // seconds over which the battle's losses are shared out among the blows
   late: 14, // and after which the next blow kills in any case
   pistols: [0.06, 0.14], // share of French and Allied riders who still have a shot for the fight
@@ -43,7 +50,10 @@ const seconds = o => ['foot', 'horse'].map(k => CLIPS[k].map(c => o[c.name])),
   WARD = seconds(WARDS),
   RISES = { [C.knockBack]: C.riseBack, [C.knockFront]: C.riseFront, [C.knockSide]: C.riseBack },
   LOW = new Set([C.knockBack, C.knockFront, C.knockSide, C.riseBack, C.riseFront]),
-  POINT = [C.thrust, C.thrustHigh, C.thrustUp, C.swordThrust, C.stabDown],
+  POINT = new Set([C.thrust, C.thrustHigh, C.thrustLow, C.thrustUp, C.swordThrust, C.stabDown]),
+  THRUSTS = [C.thrust, C.thrust, C.thrustHigh, C.thrustLow],
+  CLUBS = new Set([C.club, C.clubSide, C.buttStroke]),
+  DIES = new Set([C.dieBack, C.dieFront, C.dieSide, C.dieKnees, C.dieDrop]),
   down = (s, i) => s.foot && LOW.has(s.steel.act[i]), // he lies on the ground
   grips = (s, i) => s.foot && s.steel.act[i] === C.wrestle,
   STEPS = [
@@ -52,13 +62,17 @@ const seconds = o => ['foot', 'horse'].map(k => CLIPS[k].map(c => o[c.name])),
     [C.clubGuard, C.clubStep, C.clubStep],
   ],
   one = (...list) => C[list[floor(random() * list.length)]],
-  rest = () => STEEL.rest[0] + (STEEL.rest[1] - STEEL.rest[0]) * random() ** 1.4;
+  rest = foot => {
+    const [a, b] = STEEL.rest[foot ? 'foot' : 'horse'];
+    return a + (b - a) * random() ** 1.5;
+  };
 const ARM = { bayonet: 0, sword: 1, club: 2 },
   REACH = [STEEL.apart.bayonet, STEEL.apart.sword, STEEL.apart.club];
 
 export class Steel {
   constructor(troops) {
     this.troops = troops;
+    this.touch = new Touch(troops.men);
     this.sword = troops.men.tool(handmade(ON_FOOT.sword()), 600);
     this.pistol = troops.men.tool(handmade(pistol()), 200, 'horse');
   }
@@ -80,10 +94,20 @@ export class Steel {
       at: new Float32Array(n), // seconds into it
       done: new Uint8Array(n), // 1 the other has been warned, 2 it has arrived
       ends: new Uint8Array(n), // how it will end: see begin()
+      plan: new Int16Array(n).fill(-1), // the blow he means to give, and is coming nearer for
+      tries: new Float32Array(n), // seconds since he has meant to
+      to: new Array(n).fill(null), // where his weapon will be when it arrives: Touch.reach()
+      mark: new Array(n).fill(null), // the place he strikes at, if the other is no longer there
+      hold: new Float32Array(n), // seconds that his weapon still stays where it struck
+      slow: new Float32Array(n), // how softly he goes over into the next movement
+      hurt: new Int16Array(n).fill(-1), // the blow that struck him last
       next: new Float32Array(n), // seconds until he may strike again
       seek: new Float32Array(n),
       stuck: new Float32Array(n),
       way: new Float32Array(n),
+      eye: new Float32Array(n), // seconds until he looks again who else is near: wary()
+      back: new Float32Array(n), // metres that he must go back from him
+      from: new Float32Array(n), // and in which direction he is
       arm: new Uint8Array(n),
       drawn: new Uint8Array(n), // he has the sword in his hand, and has let go of the musket
       shot: new Uint8Array(n),
@@ -200,18 +224,20 @@ export class Steel {
             : min(20, STEEL.finds.horse + STEEL.widens * (this.troops.t - st.since)),
         runs = o.u.state === 'broken',
         most = foot && !o.foot ? 4 : !foot && !o.foot && (s.seed[i] * 53) % 1 > STEEL.thirds && !runs ? 1 : 2;
-      for (const k of o.grid) {
-        if (k < 0) continue;
+      for (let q = 0; q < o.grid.length; q++) {
+        const k = o.grid[q];
+        // no horse goes on to a pike, nor to those who stand beside one
+        if (k < 0 || (!foot && o.pike && [-2, -1, 0, 1, 2].some(a => o.pike[o.grid[q + a]]))) continue;
         const d = (o.px[k] - x) ** 2 + (o.pz[k] - z) ** 2;
         if (d > R * R || o.steel.met[k] >= most + (o.steel.rival[k] >= 0 && !o.steel.pair[k] ? 1 : 0)) continue;
         // rather one who is free, and rather one before him than behind
         const m = o.steel.met[k],
           side = foot ? 0 : abs(wrap(atan2(o.px[k] - x, o.pz[k] - z) - s.ph[i])) * 5,
-          q = d + m * (foot ? 3 : 45) + side + (runs ? 12 : 0) + (foot && o.pike?.[k] ? 2 : 0);
-        if (q < best) [best, who, j] = [q, o, k];
+          cost = d + m * (foot ? 3 : 45) + side + (runs ? 12 : 0) + (foot && o.pike?.[k] ? 2 : 0);
+        if (cost < best) [best, who, j] = [cost, o, k];
       }
     }
-    if (!who) return;
+    if (!who || (foot && this.covered(s, i, who.px[j], who.pz[j]))) return;
     this.take(s, i, who, j);
     const f = who.steel;
     if (who.foot !== foot || who.u.state === 'broken' || !f.on || f.pair[j] || who.pike?.[j]) return;
@@ -230,13 +256,31 @@ export class Steel {
     st.pair[i] = f.pair[j] = p;
   }
 
+  /** Does a comrade stand between him and that place? Then he waits for his turn, and does not strike over his shoulder. */
+  covered(s, i, x, z) {
+    const dx = x - s.px[i],
+      dz = z - s.pz[i],
+      l = hypot(dx, dz);
+    if (l < 0.5) return false;
+    for (const k of s.grid) {
+      if (k < 0 || k === i) continue;
+      const ax = s.px[k] - s.px[i],
+        az = s.pz[k] - s.pz[i],
+        on = (ax * dx + az * dz) / l;
+      if (on > 0.25 && on < l && abs(ax * dz - az * dx) / l < 0.42) return true;
+    }
+    return false;
+  }
+
   // ---------- where ----------
   /** One step of a man who fights. Returns false if he goes by the ranks like the others. home: his place. */
   leads(s, i, q, dt) {
-    const { steel: st, foot, u } = s;
+    const { steel: st, foot } = s;
     if (down(s, i)) return true;
     if (!st.on || s.pike?.[i]) return false;
     if (!(dt > 0)) return st.rival[i] >= 0;
+    if (this.strikes(s, i) && st.to[i] && this.alive(s, i)) return this.goesIn(s, i, dt);
+    if (st.hold[i] > 0) return true; // his weapon is in the other man, or on him
     const home = this.troops.place(s, q);
     if (st.rival[i] >= 0) {
       const o = st.who[i],
@@ -264,9 +308,9 @@ export class Steel {
       fz = o.pz[j],
       to = atan2(fx - x, fz - z),
       gap = hypot(fx - x, fz - z);
-    if (!foot && !o.foot) {
+    if (!foot && !(o.foot && this.shuns(s, o))) {
       st.stuck[i] = gap > 2.6 && s.v[i] < 0.7 ? st.stuck[i] + dt : 0;
-      if (st.stuck[i] > STEEL.stuck && !this.strikes(s, i)) {
+      if (st.stuck[i] > STEEL.stuck * (o.foot ? 2 : 1) && !this.strikes(s, i)) {
         st.stuck[i] = 0;
         this.drop(s, i);
         this.find(s, i);
@@ -278,13 +322,25 @@ export class Steel {
       if (p.a === s) this.turns(p, s, i, o, j, dt);
       const k = p.a === s ? -0.5 : 0.5;
       if (foot) {
-        const l = p.grip > 0 ? STEEL.apart.wrestle : (REACH[st.arm[i]] + REACH[o.steel.arm[j]]) / 2 + 0.28 * sin(p.beat * 1.7); // prettier-ignore
-        tx = p.x + sin(p.h) * l * k;
-        tz = p.z + cos(p.h) * l * k;
+        const l = p.grip > 0 ? STEEL.apart.wrestle : (REACH[st.arm[i]] + REACH[o.steel.arm[j]]) / 2 + 0.2 * sin(p.beat * 1.7); // prettier-ignore
         h = to;
+        if (st.plan[i] >= 0) {
+          const { gap: g, aside } = this.stands(s, i, o, st.plan[i]);
+          tx = fx - sin(to) * (g + 0.06);
+          tz = fz - cos(to) * (g + 0.06);
+          h = to - aside;
+        } else if ((o.steel.plan[j] >= 0 || this.strikes(o, j)) && !p.grip) {
+          // the other comes on: he stands to receive him
+          tx = x;
+          tz = z;
+        } else {
+          tx = p.x + sin(p.h) * l * k;
+          tz = p.z + cos(p.h) * l * k;
+        }
       } else {
-        const a = STEEL.beside,
-          b = STEEL.ahead;
+        // as far apart as the blow needs that one of them has in mind
+        const clip = st.plan[i] >= 0 ? st.plan[i] : o.steel.plan[j],
+          [a, b] = BESIDE[clip] ?? [STEEL.beside, STEEL.ahead];
         tx = p.x + (-cos(p.h) * a + sin(p.h) * b) * k;
         tz = p.z + (sin(p.h) * a + cos(p.h) * b) * k;
         h = p.a === s ? p.h : p.h + PI;
@@ -292,23 +348,28 @@ export class Steel {
     } else if (foot) {
       if (o.foot) {
         // two upon one: he comes from the side
-        const a = to + (st.met[i] ? 0 : i % 2 ? 0.5 : -0.5) * min(1, gap / 2);
-        tx = fx - sin(a) * REACH[st.arm[i]];
-        tz = fz - cos(a) * REACH[st.arm[i]];
+        const a = to + (st.met[i] ? 0 : i % 2 ? 0.5 : -0.5) * min(1, gap / 2) * (st.plan[i] < 0 ? 1 : 0),
+          l = st.plan[i] >= 0 ? this.stands(s, i, o, st.plan[i]).gap + 0.06 : REACH[st.arm[i]];
+        tx = fx - sin(a) * l;
+        tz = fz - cos(a) * l;
       } else {
-        // beside the horse, out of the way of its breast
-        const l = clamp(gap, 1.7, 2.15);
-        tx = fx - sin(to) * l;
-        tz = fz - cos(to) * l;
+        // beside the horse, out of the way of its breast and its heels
+        const l = st.plan[i] >= 0 ? this.stands(s, i, o, st.plan[i]).gap + 0.06 : 2.5,
+          b = wrap(to + PI - o.ph[j]),
+          g = o.ph[j] + (b < 0 ? -1 : 1) * clamp(abs(b), 1.05, 2.1),
+          waits = o.steel.rival[j] === i && o.steel.who[j] === s && (o.steel.plan[j] >= 0 || this.strikes(o, j));
+        // he who is struck at from the saddle stands and looks to his ward
+        tx = waits ? x : fx + sin(g) * l;
+        tz = waits ? z : fz + cos(g) * l;
       }
       h = to;
     } else if (o.foot) {
       if (this.shuns(s, o)) {
         // the horses will not go on to the points: they stop short, rear and turn aside
-        const l = 2.9 + 0.7 * ((s.seed[i] * 91) % 1);
+        const l = 3.2 + 0.7 * ((s.seed[i] * 91) % 1);
         tx = fx - sin(st.way[i]) * l;
         tz = fz - cos(st.way[i]) * l;
-        h = st.way[i] + 0.5 * sin(this.troops.t * 0.8 + i);
+        h = st.way[i] + (i % 2 ? 1 : -1) * (0.75 + 0.3 * sin(this.troops.t * 0.8 + i));
       } else {
         // he rides past with the man on his sword hand
         h = st.way[i] + 0.6;
@@ -322,15 +383,27 @@ export class Steel {
       tz = fz - sin(g) * 1.2 - cos(g) * 1.35;
       h = g;
     }
+    this.wary(s, i, dt);
+    if (st.rival[i] < 0) return true;
+    if (st.plan[i] < 0 || !foot) {
+      if (st.back[i] > 0) {
+        // a horse that has the points before it cares for nothing else
+        const l = foot ? st.back[i] : st.back[i] + 0.6;
+        tx = (foot ? tx : x) - sin(st.from[i]) * l;
+        tz = (foot ? tz : z) - cos(st.from[i]) * l;
+      }
+    }
     const dx = tx - x,
       dz = tz - z,
       d = hypot(dx, dz),
       // the speed of the charge is spent in the first seconds
       rush = foot ? 0 : 5 * exp(-(this.troops.t - st.since) / 1.5),
       runs = o.u.state === 'broken' && !foot;
-    top = foot ? (d > 2 ? 2.6 : 1.5) : runs ? 5.5 : 2.5 + rush;
+    top = foot ? (d > 2 ? 2.6 : STEEL.steps.foot) : runs ? 5.5 : 2.5 + rush;
     if (st.act[i] >= 0 && !runs) top *= foot ? 0.5 : 0.7;
-    const go = min(d, min(top, 0.25 + d * (foot ? 2.6 : 1.5)) * dt) * (d < 0.06 ? 0 : 1);
+    // he does not shift his feet for a hand's breadth
+    const still = foot && st.plan[i] < 0 && s.v[i] < 0.2 ? 0.2 : 0.06,
+      go = min(d, min(top, 0.25 + d * (foot ? 2.6 : 1.5)) * dt) * (d < still ? 0 : 1);
     if (d > 0.001) {
       s.px[i] += (dx / d) * go;
       s.pz[i] += (dz / d) * go;
@@ -349,6 +422,93 @@ export class Steel {
     return true;
   }
 
+  /** Who else is so near that his weapon would be in him, or whose pike reaches this far? He keeps off. */
+  wary(s, i, dt) {
+    const { steel: st, foot } = s;
+    if ((st.eye[i] -= dt) > 0) return;
+    st.eye[i] = 0.2 + 0.1 * random();
+    st.back[i] = 0;
+    const x = s.px[i],
+      z = s.pz[i],
+      r = st.who[i];
+    if (foot && r && !st.pair[i] && st.act[i] < 0 && this.covered(s, i, r.px[st.rival[i]], r.pz[st.rival[i]])) {
+      this.drop(s, i);
+      return;
+    }
+    let near = 0;
+    for (const o of st.foes) {
+      if (foot && !o.foot) continue;
+      if (!foot && !o.foot) continue;
+      const bay = !foot && this.troops.set.bayonets(o.u);
+      for (const k of o.grid) {
+        if (k < 0 || (k === st.rival[i] && o === st.who[i])) continue;
+        const dx = o.px[k] - x,
+          dz = o.pz[k] - z,
+          q = dx * dx + dz * dz;
+        if (foot) {
+          if (q > 3.61) continue;
+          const d = Math.sqrt(q),
+            h = atan2(dx, dz);
+          if (abs(wrap(h - s.ph[i])) > 0.7 || 1.9 - d < near) continue;
+          [near, st.from[i]] = [1.9 - d, h];
+        } else if (q < 21 && (bay || o.pike?.[k])) {
+          const h = o.ph[k],
+            on = -dx * sin(h) - dz * cos(h),
+            aside = -dx * cos(h) + dz * sin(h),
+            [far, wide] = o.pike?.[k] ? [4.4, 1.4] : [2.5, 0.7],
+            d = Math.sqrt(q);
+          if (o.pike?.[k] && 1.7 - d > near) {
+            // he is in among them already: out, whichever way
+            [near, st.from[i]] = [1.7 - d, atan2(dx, dz)];
+            continue;
+          }
+          if (on < 0.3 || abs(aside) > wide || far - on < near) continue;
+          [near, st.from[i]] = [far - on, h + PI];
+        }
+      }
+    }
+    st.back[i] = near;
+  }
+
+  /** Where he must stand for this blow at man o: { gap, aside }, see stand(). */
+  stands(s, i, o, clip) {
+    const b = blow(s.foot, clip, o.foot);
+    if (!b) return { gap: 1.8, aside: 0 };
+    const { steel: st } = s;
+    if (st.to[i]?.clip !== clip) st.to[i] = Object.assign(this.touch.reach(s, i, clip), { clip });
+    // a blow that is warded off is stopped before the skin, and one that misses falls short
+    return stand(st.to[i], radius(b[1]), this.strikes(s, i) && st.ends[i] < 2 ? (st.ends[i] ? -0.08 : -0.24) : b[2]);
+  }
+
+  /** In the middle of a blow: he moves so that the weapon is where the other man is at the moment when it arrives. */
+  goesIn(s, i, dt) {
+    const { steel: st, foot } = s,
+      o = st.who[i],
+      j = st.rival[i],
+      clip = st.act[i],
+      b = blow(foot, clip, o.foot);
+    // one who steps back is missed: the blow goes where he was
+    const at = st.mark[i] ?? this.touch.part(o, j, b[1]),
+      { gap, aside } = this.stands(s, i, o, clip),
+      to = atan2(at.x - s.px[i], at.z - s.pz[i]),
+      left = max(dt, AT[+!foot][clip] - st.at[i]),
+      // a man turns to the blow; a horse goes on as it stands, and only he who sits on it moves with it
+      h = foot ? to - aside : s.ph[i] + clamp(wrap(to - aside - s.ph[i]), -0.8 * dt, 0.8 * dt),
+      dx = at.x - sin(h + aside) * gap - s.px[i],
+      dz = at.z - cos(h + aside) * gap - s.pz[i],
+      d = hypot(dx, dz),
+      go = min(d, (d / left) * dt, (foot ? 2.4 : 2.8) * dt);
+    if (st.ends[i] === 0 && st.done[i] > 0 && !st.mark[i]) st.mark[i] = at;
+    if (d > 0.001) {
+      s.px[i] += (dx / d) * go;
+      s.pz[i] += (dz / d) * go;
+    }
+    s.ph[i] += wrap(h - s.ph[i]) * (foot ? min(1, dt / left) : 1);
+    s.off[i] = 0.3;
+    s.mind.toLook[i] = clamp(wrap(to - s.ph[i]), -1.2, 1.2);
+    return true;
+  }
+
   /** A rider without an enemy keeps out of the crowd, behind his own, until one comes free. */
   waits(s, i, home, dt) {
     const tx = home[0] - sin(s.h) * STEEL.back,
@@ -357,7 +517,12 @@ export class Steel {
       dz = tz - s.pz[i],
       d = hypot(dx, dz),
       go = d < 1.2 ? 0 : min(d, min(2, d * 0.6) * dt);
-    if (go) {
+    this.wary(s, i, dt);
+    if (s.steel.back[i] > 0) {
+      const l = min(2, 0.4 + s.steel.back[i]) * dt;
+      s.px[i] -= sin(s.steel.from[i]) * l;
+      s.pz[i] -= cos(s.steel.from[i]) * l;
+    } else if (go) {
       s.px[i] += (dx / d) * go;
       s.pz[i] += (dz / d) * go;
     }
@@ -477,6 +642,8 @@ export class Steel {
     st.act[i] = clip;
     st.at[i] = 0;
     st.done[i] = 2;
+    st.plan[i] = -1;
+    st.hold[i] = 0;
   }
 
   /** Is he in the middle of a blow that has not arrived? */
@@ -490,6 +657,15 @@ export class Steel {
       set = CLIPS[foot ? 'foot' : 'horse'];
     if (st.act[i] < 0 && (!st.on || s.pike?.[i])) return false;
     if (st.next[i] > 0) st.next[i] -= dt;
+    if (st.slow[i] > 0) {
+      // Troops lets one movement pass into the next in a quarter of a second; a man who draws back his weapon takes longer
+      s.bl[i] = min(1, s.bl[i] + dt * 2.6);
+      st.slow[i] -= dt;
+    }
+    if (st.plan[i] >= 0 && ((st.tries[i] += dt) > STEEL.comes || !this.alive(s, i))) {
+      st.plan[i] = -1;
+      st.next[i] = 0.3 + 0.6 * random();
+    }
     if (st.act[i] < 0 && st.rival[i] >= 0 && st.next[i] <= 0 && dt > 0) this.begin(s, i);
     if (st.act[i] >= 0) {
       const a = st.act[i],
@@ -499,12 +675,25 @@ export class Steel {
         troops.play(s, i, a, dt, 1, true);
         return true;
       }
+      if (st.hold[i] > 0) {
+        st.hold[i] -= dt;
+        troops.play(s, i, a, dt, 1, false, hits);
+        if (st.hold[i] > 0 || POINT.has(a)) return true;
+        // a cut or a blow with the butt stops on him: it does not go on through him
+        st.act[i] = -1;
+        st.slow[i] = 0.4;
+        return this.acts(s, i, 0);
+      }
       st.at[i] += dt;
       if (st.done[i] < 2) {
         if (!this.alive(s, i)) st.done[i] = 2;
         else {
           if (st.done[i] < 1 && st.at[i] >= hits - this.warned(s, i)) this.warn(s, i);
-          if (st.at[i] >= hits) this.lands(s, i, a);
+          if (st.at[i] >= hits) {
+            st.at[i] = hits;
+            this.lands(s, i, a);
+            if (st.act[i] !== a) return this.acts(s, i, 0);
+          }
         }
       }
       if (st.at[i] < set[a].dur) {
@@ -523,8 +712,21 @@ export class Steel {
     const v = s.v[i];
     if (foot) {
       const [guard, step, run] = STEPS[st.arm[i]];
+      if (st.rival[i] < 0 && s.rank[i] > 0 && st.arm[i] === ARM.bayonet) {
+        // those behind hold their points up, or they would have them in their comrades' backs
+        if (v > 0.35)
+          this.troops.play(s, i, v > 2 ? C.run : C.portStep, dt, v > 2 ? v / 3 : (this.troops.way(s, i) * v) / 0.8, true); // prettier-ignore
+        else this.troops.play(s, i, C.ready, dt, 1, true);
+        return true;
+      }
       if (st.arm[i] === ARM.sword && !st.drawn[i]) return false;
       if (st.rival[i] < 0 && (s.u.state !== 'melee' || s.rank[i] > 2)) return false;
+      if (st.back[i] > 0.2 && st.arm[i] === ARM.bayonet && v < 2) {
+        // no room for his point
+        if (v > 0.35) this.troops.play(s, i, C.portStep, dt, (this.troops.way(s, i) * v) / 0.8, true);
+        else this.troops.play(s, i, C.ready, dt, 1, true);
+        return true;
+      }
       if (v > 0.35)
         this.troops.play(s, i, v > 2 ? run : step, dt, v > 2 ? v / 3 : (this.troops.way(s, i) * v) / 0.8, true); // prettier-ignore
       else this.troops.play(s, i, guard, dt, 0.9 + s.seed[i] * 0.3, true);
@@ -536,78 +738,109 @@ export class Steel {
     return true;
   }
 
-  /** He strikes, if the other is within reach. How it ends is settled now, so that the ward can meet the blow. */
+  /**
+   * He makes up his mind to a blow, comes as near as it needs, and strikes. How it ends is settled at that moment, so that the ward can meet
+   * the blow. Between two blows they watch each other, out of reach.
+   */
   begin(s, i) {
     const { steel: st, foot } = s,
       o = st.who[i],
-      j = st.rival[i],
-      loaded = st.shot[i] && this.troops.t - st.since > ((s.seed[i] * 331) % 1) * STEEL.saves;
+      j = st.rival[i];
     if (!this.alive(s, i)) return;
     const gap = hypot(o.px[j] - s.px[i], o.pz[j] - s.pz[i]),
-      at = wrap(atan2(o.px[j] - s.px[i], o.pz[j] - s.pz[i]) - s.ph[i]),
-      low = down(o, j);
-    let clip = -1;
-    if (foot) {
-      const arm = st.arm[i],
-        reach = REACH[arm] + (o.foot ? 0.45 : 0.55);
-      if (gap > reach || abs(at) > 0.7) return;
-      if (st.pair[i]?.grip > 0 || (low && gap > 1.9)) return;
-      if (arm === ARM.bayonet) {
-        const p = st.pair[i];
-        if (!o.foot) clip = C.thrustUp;
-        else if (low) clip = C.stabDown;
-        else if (p && !this.strikes(o, j) && o.steel.arm[j] === ARM.bayonet && random() < STEEL.wrestles) {
-          p.grip = 1.6 + 2.2 * random();
-          for (const [q, k] of [[s, i], [o, j]]) [q.steel.act[k], q.steel.at[k], q.steel.done[k]] = [C.wrestle, 0, 2]; // prettier-ignore
-          return void this.sounds('knock', s, i);
-        } else clip = gap < 1.35 ? C.buttStroke : random() < 0.6 ? C.thrust : C.thrustHigh;
-      } else if (arm === ARM.sword) clip = random() < 0.55 ? C.swordCut : C.swordThrust;
-      else clip = random() < 0.6 ? C.clubSide : C.club;
-    } else {
-      const near = this.shuns(s, o) && o.foot;
-      if (gap > (near ? 4.4 : 2.5) && !(loaded && gap < 6)) return;
-      if (abs(at) > 2.1 || at > 1.5) return; // behind his back he can do nothing
-      if (loaded && at < 0.3 && at > -1.4 && random() < 0.5) {
-        clip = C.hShoot;
-        st.shot[i] = 0;
-      } else if (gap > (near ? 4.4 : 2.3)) return;
-      else if (near) clip = random() < 0.45 ? C.hRearCut : random() < 0.5 ? C.hFaceCut : C.hCutDown;
-      else if (at > 0.3) clip = C.hCutLeft;
-      else if (o.foot) clip = random() < 0.1 ? C.hRearCut : C.hCutDown;
-      else clip = random() < STEEL.points[s.u.side] ? C.hThrust : random() < 0.6 ? C.hCut : C.hBackCut;
-      if (clip === C.hFaceCut) {
-        // the horse shies back from the bayonets
-        this.does(s, i, clip);
-        st.next[i] = CLIPS.horse[clip].dur + rest();
+      at = wrap(atan2(o.px[j] - s.px[i], o.pz[j] - s.pz[i]) - s.ph[i]);
+    if (st.plan[i] < 0) {
+      // while the other comes on, or strikes, he has enough to do with that
+      const facing = o.steel.rival[j] === i && o.steel.who[j] === s;
+      if (facing && (this.strikes(o, j) || o.steel.plan[j] >= 0)) {
+        st.next[i] = 0.12 + 0.2 * random();
         return;
       }
+      const clip = this.chooses(s, i, o, j, gap, at);
+      if (clip === undefined) return;
+      st.plan[i] = clip;
+      st.tries[i] = 0;
     }
-    // a man does not strike and get struck at the same moment too often: he waits for the other's blow to be over
-    if (o.steel.rival[j] === i && o.steel.who[j] === s && this.strikes(o, j) && random() < 0.85) {
-      st.next[i] = 0.12 + 0.2 * random();
-      if (!foot && clip === C.hShoot) st.shot[i] = 1;
-      return;
+    const clip = st.plan[i];
+    if (clip !== C.hShoot) {
+      const { gap: g, aside } = this.stands(s, i, o, clip);
+      if (foot ? abs(gap - g) > 0.28 || abs(at) > 0.6 : abs(gap - g) > 0.26 || abs(wrap(at - aside)) > 0.4) return;
     }
+    st.plan[i] = -1;
     st.act[i] = clip;
     st.at[i] = 0;
     st.done[i] = 0;
-    st.next[i] = CLIPS[foot ? 'foot' : 'horse'][clip].dur + rest();
+    st.mark[i] = null;
+    if (clip === C.hShoot) {
+      st.to[i] = null;
+      st.shot[i] = 0;
+    }
+    st.next[i] = CLIPS[foot ? 'foot' : 'horse'][clip].dur + rest(foot);
     st.ends[i] = this.fate(s, o, clip);
+  }
+
+  /** Which blow, for the place where the other is. Nothing if there is none, or if he does something else. */
+  chooses(s, i, o, j, gap, at) {
+    const { steel: st, foot } = s,
+      low = down(o, j),
+      loaded = st.shot[i] && this.troops.t - st.since > ((s.seed[i] * 331) % 1) * STEEL.saves;
+    if (foot) {
+      const arm = st.arm[i],
+        p = st.pair[i];
+      if (gap > REACH[arm] + 0.7 || abs(at) > 0.7 || p?.grip > 0) return;
+      if (arm === ARM.bayonet) {
+        if (low) return C.stabDown;
+        if (!o.foot) return random() < 0.4 ? C.thrust : C.thrustUp; // at the horse, or at him
+        if (gap < 1.35) return C.buttStroke;
+        if (p && o.steel.arm[j] === ARM.bayonet && o.steel.act[j] < 0 && random() < STEEL.wrestles) {
+          p.grip = 1.6 + 2.2 * random();
+          for (const [q, k] of [[s, i], [o, j]]) [q.steel.act[k], q.steel.at[k], q.steel.done[k], q.steel.plan[k]] = [C.wrestle, 0, 2, -1]; // prettier-ignore
+          return void this.sounds('knock', s, i);
+        }
+        if (random() < STEEL.menaces && !o.steel.owes) {
+          this.does(s, i, C.menace);
+          st.next[i] = CLIPS.foot[C.menace].dur + 0.4 * rest(true);
+          // the other does not know that it is nothing
+          if (o.steel.act[j] < 0 && o.steel.arm[j] === ARM.bayonet && random() < 0.6)
+            this.does(o, j, random() < 0.5 ? C.giveBack : C.beatLeft);
+          return;
+        }
+        return THRUSTS[floor(random() * THRUSTS.length)];
+      }
+      if (low || !o.foot) return arm === ARM.sword ? (low ? undefined : C.swordThrust) : low ? undefined : C.clubSide;
+      return arm === ARM.sword ? one('swordCut', 'swordThrust') : random() < 0.6 ? C.clubSide : C.club;
+    }
+    if (low) return; // from the saddle he cannot reach a man on the ground
+    const near = this.shuns(s, o) && o.foot;
+    if (gap > (near ? 4.4 : 2.8) && !(loaded && gap < 6)) return;
+    if (abs(at) > 2.1 || at > 1.5) return; // behind his back he can do nothing
+    if (loaded && at < 0.3 && at > -1.4 && random() < 0.5) return C.hShoot;
+    if (gap > (near ? 4.4 : 2.8)) return;
+    if (near) {
+      // the horse shies back from the bayonets, or rears
+      this.does(s, i, random() < 0.6 ? C.hFaceCut : C.hRear);
+      st.next[i] = CLIPS.horse[st.act[i]].dur + rest(false);
+      return;
+    }
+    if (at > 0.25) return o.foot ? undefined : C.hCutLeft;
+    if (o.foot) return random() < 0.1 ? C.hRearCut : C.hCutDown;
+    return random() < STEEL.points[s.u.side] ? C.hThrust : random() < 0.6 ? C.hCut : C.hBackCut;
   }
 
   /** 3 it kills, 2 it wounds or shakes him, 1 he wards it off, 0 it misses, 4 it strikes his horse in the face. */
   fate(s, o, clip) {
     const { owes, owed, blows } = o.steel;
     if (owes > 0) {
-      const rate = max(1, blows) * 0.55, // blows a second that this unit takes
+      const rate = max(1, blows) * 0.4, // blows a second that this unit takes
         k = owes / (STEEL.spreads * rate);
       if (this.troops.t - owed > STEEL.late || random() < clamp(k, 0.05, 0.6)) return 3;
     }
     const k = random();
     if (!s.foot && clip === C.hShoot) return k < 0.25 ? 2 : 0;
     if (o.u.state === 'broken') return k < 0.45 ? 2 : 0;
-    if (!o.foot && s.foot) return k < 0.4 ? 1 : k < 0.62 ? 4 : 0;
-    return k < 0.64 ? 1 : k < 0.79 ? 2 : k < (o.foot ? 0.79 : 0.88) ? 4 : 0;
+    if (!o.foot && s.foot)
+      return blow(true, clip, false)[1] === 'flank' ? (k < 0.45 ? 4 : 0) : k < 0.6 ? 1 : k < 0.7 ? 2 : 0;
+    return k < 0.66 ? 1 : k < 0.82 ? 2 : 0;
   }
 
   /** The ward he will need. */
@@ -616,15 +849,14 @@ export class Steel {
       j = s.steel.rival[i],
       a = s.steel.act[i],
       arm = o.steel.arm[j];
-    if (!o.foot) return (s.foot ? POINT.includes(a) : a === C.hThrust) ? C.hWardLow : !s.foot && a === C.hBackCut ? C.hWardOut : random() < 0.7 ? C.hWardHead : C.hWardOut; // prettier-ignore
+    if (!o.foot) return (s.foot ? POINT.has(a) : a === C.hThrust) ? C.hWardLow : !s.foot && a === C.hBackCut ? C.hWardOut : random() < 0.7 ? C.hWardHead : C.hWardOut; // prettier-ignore
     if (arm === ARM.sword) return C.swordWard;
-    if (!s.foot || a === C.club || a === C.swordCut || a === C.clubSide)
-      return random() < 0.8 ? C.coverHead : C.giveBack;
-    return random() < 0.25 ? C.giveBack : one('beatLeft', 'beatRight');
+    if (!s.foot || a === C.club || a === C.swordCut || a === C.clubSide) return C.coverHead;
+    return a === C.thrustHigh || random() < 0.25 ? C.beatRight : C.beatLeft;
   }
 
-  warned(s, i) {
-    return s.steel.ends[i] < 2 ? 0.24 : 0;
+  warned() {
+    return 0.26;
   }
 
   /** The other sees it coming. */
@@ -634,7 +866,12 @@ export class Steel {
       j = st.rival[i],
       f = o.steel;
     st.done[i] = 1;
-    if (st.ends[i] >= 2 || o.pike?.[j]) return;
+    if (o.pike?.[j]) return;
+    if (st.ends[i] >= 2) {
+      // He is too late with his ward: his point is out of the way, and he is open
+      if (o.foot && f.act[j] < 0 && f.arm[j] === ARM.bayonet && o.u.state !== 'broken') this.does(o, j, C.beatLeft);
+      return;
+    }
     // he who is striking himself, or lies on the ground, cannot ward
     if (this.strikes(o, j) || down(o, j) || grips(o, j) || o.u.state === 'broken') {
       st.ends[i] = 0;
@@ -659,26 +896,37 @@ export class Steel {
     st.done[i] = 2;
     if (shot) this.fires(s, i, o, j);
     let end = st.ends[i];
-    if (gap > (shot ? 9 : s.foot ? 3 : 3.2)) end = 0; // he is no longer there
+    // he is no longer there, or could not be reached in the crowd
+    if (shot ? gap > 9 : end > 1 && !this.touches(s, i, o, j, a)) end = 0;
     if (o.u.fall) end = min(end, 1);
-    if (end === 3 && f.owes > 0) return this.kills(o, j, s, i);
+    if (end && !shot) st.hold[i] = STEEL.holds;
+    if (end === 3 && f.owes > 0) {
+      f.hurt[j] = shot ? -1 : s.foot ? a : a === C.hThrust ? C.thrust : C.swordCut;
+      return this.kills(o, j);
+    }
     if (end === 1) {
       this.sounds(s.foot && o.foot && st.arm[i] !== ARM.sword ? 'knock' : 'clash', o, j);
+      // his weapon is thrown off
+      const off = !s.foot ? C.hBeatOff : CLUBS.has(a) ? C.clubOff : st.arm[i] === ARM.sword ? C.swordOff : a === C.thrustUp || f.act[j] === C.beatRight ? C.beatUp : C.beatOff; // prettier-ignore
+      this.does(s, i, off);
+      st.next[i] = max(st.next[i], 0.9);
       // "parie his stroak and doe you Redouble upon the back of your parade"
-      if (f.rival[j] >= 0 && random() < STEEL.answers) f.next[j] = 0.02;
+      if (f.rival[j] >= 0 && random() < STEEL.answers) f.next[j] = 0.15;
       return;
     }
     if (end < 2 || o.pike?.[j]) return;
     this.sounds('thud', o, j);
     if (down(o, j)) return;
-    if (!o.foot) this.does(o, j, end === 4 ? C.hFaceCut : C.hStruck);
+    const part = shot ? 'chest' : blow(s.foot, a, o.foot)[1];
+    if (!o.foot) this.does(o, j, end === 4 ? C.hFaceCut : part === 'head' ? C.hStruckHead : C.hStruck);
     else {
-      const hard = !s.foot || butt || a === C.club || a === C.clubSide;
+      const hard = !s.foot || CLUBS.has(a);
       if (o.u.state === 'broken') this.does(o, j, C.knockFront);
-      else if (hard && random() < 0.4) this.does(o, j, C.knockBack);
-      else this.does(o, j, hard ? C.shoved : C.stagger);
+      else if (hard && random() < 0.35) this.does(o, j, a === C.clubSide ? C.knockSide : C.knockBack);
+      else if (part === 'head') this.does(o, j, random() < 0.7 ? C.hitHead : C.hitArm);
+      else this.does(o, j, a === C.thrustLow || random() < 0.6 ? C.hitBody : C.hitArm);
     }
-    f.next[j] = max(f.next[j], 0.5 + 0.6 * random());
+    f.next[j] = max(f.next[j], 1.2 + 1.2 * random());
     if (end === 2 && !butt)
       troops.set.blood?.hit(
         { row: 0, figure: o.foot ? 'musket' : 'horse' },
@@ -687,9 +935,23 @@ export class Steel {
           z: o.pz[j],
           h: atan2(o.px[j] - s.px[i], o.pz[j] - s.pz[i]),
           how: 'steel',
-          up: o.foot ? 1.3 : 2.1,
+          up: (o.foot ? 1.3 : 2) + (part === 'head' ? 0.3 : 0),
         },
       );
+  }
+
+  /** Is his weapon really on the other man? Nobody is hurt by a blow that can be seen to go past him. */
+  touches(s, i, o, j, clip) {
+    const [place, part] = blow(s.foot, clip, o.foot),
+      at = this.touch.part(o, j, part);
+    s.ct[i] = AT[+!s.foot][clip];
+    // a point is a point; a blade cuts anywhere along its outer half
+    const point = s.foot ? POINT.has(clip) : clip === C.hThrust,
+      near = at.r + STEEL.grazes[point ? 'point' : 'edge'];
+    return (point ? [0] : [-0.18, 0, 0.16]).some(l => {
+      const v = this.touch.at(s, i, [place[0], place[1], place[2], place[3] + l]);
+      return hypot(v.x - at.x, v.y - at.y, v.z - at.z) < near;
+    });
   }
 
   /** Man j of unit o is struck down. */
@@ -738,6 +1000,12 @@ export class Steel {
     st.out[i] = 1;
     if (!b) return;
     if (st.drawn[i]) b.bears = (b.bears & 16) | 2;
+    // He falls as he was struck: a thrust folds him up, a blow on the head drops him where he stands or throws him aside
+    const by = st.hurt[i];
+    if (by >= 0 && !lay && !b.lives && DIES.has(b.clip)) {
+      const k = random();
+      b.clip = POINT.has(by) ? (k < 0.55 ? C.dieKnees : k < 0.8 ? C.dieFront : C.dieBack) : CLUBS.has(by) ? (k < 0.5 ? C.dieDrop : C.dieSide) : k < 0.4 ? C.dieSide : k < 0.75 ? C.dieKnees : C.dieFront; // prettier-ignore
+    }
     if (lay) {
       // struck where he lay: he does not get up to fall again
       const on = a === C.riseBack || a === C.riseFront ? a : null,
@@ -767,4 +1035,6 @@ export class Steel {
     else if (s.clip[i] === C.hShoot && s.ct[i] > 0.45 && s.ct[i] < 1.7) draw(this.pistol, 'horse');
   }
 }
+// how far to the side and ahead two riders have each other for a blow: Touch.reach() and stand() for a middling man
+const BESIDE = { [C.hCut]: [1.2, 0.72], [C.hBackCut]: [1, 0.92], [C.hThrust]: [1.42, 1.04], [C.hCutLeft]: [STEEL.beside, STEEL.ahead] }; // prettier-ignore
 const STEEL_SMOKE = 0.35; // a pistol's charge against a musket's: F has no figure for it, OURS

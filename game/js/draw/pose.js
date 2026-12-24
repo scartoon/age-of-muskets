@@ -130,15 +130,15 @@ export function flat(k) {
 }
 export const mix = (a, b, t) => a.map((v, i) => lerp(v, b[i], t));
 export const track = keys => {
-  // [[time 0..1, pose], ...]
-  const K = keys.map(([t, p]) => [t, flat(p)]);
+  // [[time 0..1, pose, 'hard' if it is reached with gathering speed, as a blow is], ...]
+  const K = keys.map(([t, p, hard]) => [t, flat(p), hard]);
   return t => {
     let i = 0;
     while (i < K.length - 2 && t > K[i + 1][0]) i++;
     const [a, A] = K[i],
-      [b, B] = K[i + 1];
+      [b, B, hard] = K[i + 1];
     let u = min(1, max(0, (t - a) / (b - a || 1)));
-    u = u * u * (3 - 2 * u);
+    u = hard ? u * u : u * u * (3 - 2 * u);
     return mix(A, B, u);
   };
 };

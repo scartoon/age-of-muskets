@@ -315,43 +315,6 @@ export const FOOT_POSES = {
   ...Object.fromEntries(Object.entries(LOADING).map(([name, { keys }]) => [name, track(keys)])),
   chargeRun: gait(CHARGE, 0.5, 0.18, 0.14, 0.05),
   guard: breathe(CHARGE, 0.02),
-  thrust: track([
-    [0, CHARGE],
-    [0.22, { ...CHARGE, w: [-0.2, 1.08, -0.06], ch: [0.02, -0.8, 0] }],
-    [
-      0.42,
-      {
-        ...CHARGE,
-        w: [-0.08, 1.12, 0.55],
-        ch: [0.28, -0.15, 0],
-        hd: [-0.1, 0.1],
-        fl: [0.13, 0.07, 0.55],
-        root: [0, 0.8, 0.16],
-      },
-    ],
-    [0.6, { ...CHARGE, w: [-0.08, 1.1, 0.5], ch: [0.26, -0.2, 0], fl: [0.13, 0.07, 0.55], root: [0, 0.8, 0.14] }],
-    [1, CHARGE],
-  ]),
-  club: track([
-    [0, PORT],
-    [
-      0.3,
-      { ch: [-0.12, -0.5, 0], w: [-0.25, 1.75, -0.05], d: [0.2, -0.75, -0.6], hl: 0.75, hr: 0.4, root: [0, 0.9, 0] },
-    ],
-    [
-      0.5,
-      {
-        ch: [0.35, 0.2, 0],
-        w: [0, 1.0, 0.75],
-        d: [0.05, 0.35, -0.95],
-        hl: 0.75,
-        hr: 0.45,
-        fl: [0.13, 0.07, 0.4],
-        root: [0, 0.85, 0.1],
-      },
-    ],
-    [1, PORT],
-  ]),
   // his musket trailed in the right hand
   flee: t => {
     const z = 0.02 + 0.24 * cos(t * 2 * PI);
@@ -469,7 +432,7 @@ Object.assign(
   alivePoses({ track, gait, flat, REST }),
   carePoses({ track, gait, flat, REST }),
   lyingPoses({ flat, REST, dead, off }),
-  steelPoses({ track, breathe, flat, gait, CHARGE, PORT, REST }),
+  steelPoses({ track, breathe, flat, CHARGE, PORT, REST }),
   afootPoses({ track, gait, flat, REST }),
   grenadierPoses({ track, REST }),
 );

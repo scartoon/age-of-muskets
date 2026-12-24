@@ -215,7 +215,24 @@ function clear({ match }, go) {
   go(0.6, { ...PORT, hr: PAN, cord });
 }
 
-export const CHARGE = { ch: [0.12, -0.55, 0], hd: [0, 0.5], w: [-0.17, 1.06, 0.1], d: [0.12, 0.12, 1], hl: 0.38, hr: -0.08, fl: [0.13, 0.07, 0.26], fr: [-0.14, 0.07, -0.26], root: [0, 0.86, 0] }; // prettier-ignore
+/**
+ * "Charge Breast high, the palm of your hand open against the Butt-end, and your left elbow under", the left toe pointing with the weapon, the
+ * right foot fallen back, the body yielded forwards: An Abridgement of the English Military Discipline (1690), for the pike; it gives the
+ * same word, Charge, for the musket with the dagger in it. Giffart holds pike and esponton so too (figs 8 and 78). At the hip it came later.
+ */
+export const CHARGE = {
+  root: [0, 0.86, 0],
+  rot: [0, -0.3, 0],
+  ch: [0.08, -0.72, 0],
+  hd: [0.04, 0.95],
+  w: [-0.24, 1.27, 0.08],
+  d: [0.11, 0.02, 1],
+  hl: 0.2,
+  hr: -0.41,
+  gr: 0.35,
+  fl: [0.09, 0.07, 0.3],
+  fr: [-0.15, 0.07, -0.36],
+};
 /** The plug bayonet, from its sheath on the belt to the mouth of the barrel (figs 53 to 55). */
 function fix(arms, go) {
   const belt = { ...CAST, ch: [0.12, 0.1, 0], hd: [0.35, 0.35], hr: [0.13, 0.99, 0.19], tip: [0.25, -1, -0.15] };
