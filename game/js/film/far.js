@@ -7,12 +7,13 @@ import { ceil, floor, max, min } from '../core/maths.js';
 import { sides, SUN, time } from '../draw/light.js';
 import { FLAGS } from '../draw/flags.js';
 import { LOOKS } from '../draw/looks.js';
-import { CHANGE, closed, divisions, SQUARE_GLSL, STAND_GLSL } from '../field/shape.js';
+import { CHANGE, closed, divisions, extent, SQUARE_GLSL, STAND_GLSL } from '../field/shape.js';
 import { BEND_GLSL, braced, told } from '../field/brace.js';
 import { block } from '../field/pikes.js';
 import { SETTINGS } from '../field/troops.js';
+import { gaps, GAPS, packed, TUCK_GLSL } from '../field/gaps.js';
 
-const COLUMNS = 6, // of the table, for each unit
+const COLUMNS = 6 + GAPS.most, // of the table, for each unit
   PIKE = 3.4, // how many times as tall as a musket on the shoulder a pike stands
   CREW = 8, // men by each gun
   GUNS = 10,
@@ -100,10 +101,13 @@ const name = (kind, shadow) => {
 
 export class Far {
   /** land: Land. units: the map's; their number must not grow afterwards. */
-  constructor(land, scene, units) {
+  constructor(land, scene, units, solid = null, things = () => []) {
+    this.solid = solid; // Obstacles, and what else stands in the way: files break off before it as they do close by
+    this.things = things;
     this.paint = PAINT.map(p => new THREE.Color(p || '#000'));
     this.view = { value: 1000 };
     this.shapes = new WeakMap();
+    this.gaps = new WeakMap();
     this.land = land;
     this.scene = scene;
     this.ball = new THREE.Sphere();
@@ -136,7 +140,7 @@ export class Far {
         }),
       );
     const { file, rank } = SETTINGS[kind === 'horse' ? 'horse' : 'foot'];
-    const place = `${land.glsl} ${STAND_GLSL} ${SQUARE_GLSL} ${BEND_GLSL} attribute float aPaint; uniform highp sampler2D uUnits; uniform float uT,uView; uniform vec2 uSides; flat varying vec3 vC; varying vec2 vAt;
+    const place = `${land.glsl} ${STAND_GLSL} ${SQUARE_GLSL} ${BEND_GLSL} ${TUCK_GLSL} attribute float aPaint; uniform highp sampler2D uUnits; uniform float uT,uView; uniform vec2 uSides; flat varying vec3 vC; varying vec2 vAt;
         vec4 unit(int k){ return texelFetch(uUnits,ivec2(k,gl_InstanceID/${each}),0); } uniform vec3 uPaint[11]; uniform vec3 uSun;
         vec3 stand(vec3 p,inout vec3 n,bool shadow){ vec4 a=unit(0),b=unit(1),e=unit(2),f=unit(3),g=unit(4); float q=float(gl_InstanceID%${each}), seed=fract((q+1.)*.618034+f.w*7.13)*.998+.001, own=fract(seed*917.), loose=b.z==1.?1.:0., l,k, turn=0.;
           if(q>=b.w) return vec3(1e9);
@@ -157,6 +161,7 @@ export class Far {
                     `
                   : `vec2 spot=mix(inShape(q,b.x,g.y,b.y,${file.toFixed(2)},${rank.toFixed(2)}),inShape(q,b.x,g.x,b.y,${file.toFixed(2)},${rank.toFixed(2)}),clamp(g.z*1.4-own*.4,0.,1.)); l=spot.x+(seed-.5)*mix(.22,14.,loose); k=-spot.y-(own-.5)*mix(.24,34.,loose); if(b.z>1.5){ vec3 v=inSquare(q,b.x,b.y,${file.toFixed(2)},${rank.toFixed(2)},b.z-2.); l=v.x+(seed-.5)*.22; k=-v.y-(own-.5)*.24; turn=v.z; }${kind === 'foot' ? `else if(loose<.5){ vec2 at0=inShape(q,b.x,1.,b.y,${file.toFixed(2)},${rank.toFixed(2)}); if(pk.z!=0.){ if(g.x<1.5){ l=at0.x; k=-at0.y; } bend(q,b.x,b.y,${file.toFixed(2)},${rank.toFixed(2)},g.x,pk.zw,own,l,k,turn); if(g.x<1.5){ l+=(seed-.5)*.22; k-=(own-.5)*.24; } } }` : ''}`
           }
+          ${kind === 'foot' || kind === 'horse' ? `if(g.x<1.5&&b.z<.5){ float L=l,K=k; for(int i=0;i<${GAPS.most};i++){ tuck(unit(6+i),${((SETTINGS[kind].ranks * SETTINGS[kind].rank) / 2).toFixed(2)},${file.toFixed(2)},${rank.toFixed(2)},l,k); if(l!=L||k!=K) break; } }` : ''}
           float h=a.z+turn+(own-.5)*mix(.12,1.2,loose), c=cos(h), s=sin(h), C=cos(a.z), S=sin(a.z); vec2 at=vec2(a.x-C*l+S*k,a.y+S*l+C*k); vAt=at;
           // seen from very far a man would be thinner than a point of the screen, and the line would flicker
           float large=clamp(length(vec3(at.x,groundY(at),at.y)-cameraPosition)*2.2/uView/1.75,1.,2.2); p*=(1.+(seed-.5)*.12)*large;
@@ -218,6 +223,23 @@ export class Far {
     return s;
   }
 
+  /** What the unit goes round just now, for the table: js/field/gaps.js. Looked up a few times a second. */
+  passes(u, p, form, div, files, now, table, at) {
+    let k = this.gaps.get(u);
+    if (!k) this.gaps.set(u, (k = { t: -1e9, list: [] }));
+    const line = this.solid && p === u && div === 1 && u.state !== 'broken' && !u.box && !braced(u, now);
+    if (!line) k.list = [];
+    else if (Math.abs(now - k.t) > 0.3) {
+      k.t = now;
+      const [wide, deep] = extent(files, 1, form),
+        room = u.type === 'horse' ? 0.9 : 0.4,
+        { blocks } = this.solid.near(u.x, u.z, u.h, wide, deep + 2, room, 0, { early: 45, things: this.things() });
+      k.list = blocks.length ? packed(gaps(u, blocks, wide, deep, form, now)) : [];
+    }
+    table.fill(0, at, at + GAPS.most * 4);
+    k.list.forEach((g, i) => table.set(g, at + i * 4));
+  }
+
   /** now: seconds of battle. near(u): is this unit drawn properly? seen(u): may the player see it? view: screen points to the metre, one metre from the eye. */
   frame(cam, near, seen, view, now = 0, camp = () => false) {
     this.view.value = view;
@@ -268,6 +290,7 @@ export class Far {
         const s = this.shape(u, now);
         table[at + 16] = s.n;
         table[at + 17] = s.was;
+        if (form && kind !== 'flag') this.passes(u, p, form, s.n, table[at + 4], now, table, at + 24);
         table[at + 19] = u.side;
         table[at + 18] = min(1, (now - s.since) / CHANGE);
       }

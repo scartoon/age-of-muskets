@@ -6,6 +6,7 @@ import { abs, atan2, floor, hypot, max, min, round, wrap } from '../core/maths.j
 import { behind } from './shape.js';
 
 export const PIKES = {
+  beside: [0, 0.21, 0.3, 0.3, 0.3], // metres to the right, by rank
   share: F.pikeShare, // of the men
   none: /fusiliers|bombardiers|dragons|dragoons/i, // regiments of the artillery, and dragoons on foot: no pikes
   foot: 75, // metres, a hundred paces: the pikes come down against foot when attacking
@@ -111,6 +112,12 @@ export function watch(s, units, dt) {
   s.foe = e;
   s.idle = s.calm && !(s.u.speed > 0.1) ? (s.idle ?? 0) + dt : 0; // seconds they have stood with nothing to fear
 }
+
+/**
+ * A levelled pike reaches past the men in front of him: those of the second and third rank step half a file to the right,
+ * so that their shafts lie between the files and not in anybody's back. OURS: 'beside', chosen for files of 0.95 m.
+ */
+export const between = (s, i) => (s.low[i] > 0 ? (PIKES.beside[s.rank[i] % (s.form.ranks + 1)] ?? 0) * s.low[i] : 0);
 
 /** One pikeman. r: his rank from the front, or from the outside of the square. play is that of Troops. */
 export function handle(troops, s, i, r, dt) {

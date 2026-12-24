@@ -9,7 +9,7 @@ import { PI, atan2, cos, floor, hypot, max, min, sin, sqrt, wrap } from '../core
 import { LOOKROW } from '../draw/looks.js';
 import { cart, wheel } from './cart.js';
 import { ground } from './apart.js';
-import { keepOut } from './obstacles.js';
+import { keepOut, thing } from './obstacles.js';
 import { gait, SETTINGS } from './troops.js';
 
 const { random } = Math; // looks only
@@ -379,6 +379,9 @@ export class Between {
         for (const k of [-0.75, 0, 0.75]) apart.circle(a.bed.at, sin(a.bed.h) * k, cos(a.bed.h) * k, 0.45);
         for (const k of [-0.6, 0.6]) apart.circle(a.bed.at, cos(a.bed.h) * k, -sin(a.bed.h) * k, 0.45);
         a.man.at = apart.man(a.man.x, a.man.z, 1, 1, a.side);
+        const n = sin(a.bed.h),
+          c = cos(a.bed.h);
+        if (a.v < 0.3) troops.things.push((a.wide = thing(a.bed.x - n * 1.3, a.bed.z - c * 1.3, a.x + n * 1.3, a.z + c * 1.3, 1.1, a.side, a.wide))); // prettier-ignore
       }
     }
   }

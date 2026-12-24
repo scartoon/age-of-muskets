@@ -34,34 +34,40 @@ export class Obstacles {
 
   /**
    * All that a unit at x, z, facing h, half as wide as w and half as deep as d, may meet. room: metres kept clear of a wall; late: how
-   * far the last of them is from his place.
+   * far the last of them is from his place. early: metres before and behind it that matter too; things: what can move and is not in the list,
+   * as { id, x, z, c, s, a, b }; spread: how far to the side they make room, as a multiple of its breadth.
    * { solid: the things themselves, for keepOut(); blocks: what the files part before, for part() }
    */
-  near(x, z, h, w, d, room, late = 0) {
+  near(x, z, h, w, d, room, late = 0, { early = 0, things = [], spread = 1.3 } = {}) {
     const c = cos(h),
       s = sin(h);
     const look = late => {
-      const far = hypot(w, d) + this.largest + 15 + late,
-        found = [];
+      const far = hypot(w, d) + this.largest + 15 + late + early,
+        found = [],
+        see = o => {
+          const dx = o.x - x,
+            dz = o.z - z,
+            right = dz * s - dx * c,
+            ahead = dx * s + dz * c,
+            // its breadth and depth as the unit meets it
+            k = abs(o.c * c + o.s * s),
+            q = abs(o.s * c - o.c * s),
+            W = (o.round ? o.a : o.a * k + o.b * q) + room,
+            A = (o.round ? o.a : o.b * k + o.a * q) + room;
+          if (abs(right) - W * (1 + spread) - late > w || abs(ahead) - A - max(W * 1.8, early) - late > d) return;
+          found.push({ id: o.id, round: o.round, right, ahead, W, A, o });
+        };
+      for (const o of things) see(o);
       for (let i = floor((x - far) / CELL); i <= floor((x + far) / CELL); i++)
         for (let j = floor((z - far) / CELL); j <= floor((z + far) / CELL); j++)
-          for (const o of this.cells.get(`${i},${j}`) ?? []) {
-            const dx = o.x - x,
-              dz = o.z - z,
-              right = dz * s - dx * c,
-              ahead = dx * s + dz * c,
-              // its breadth and depth as the unit meets it
-              k = abs(o.c * c + o.s * s),
-              q = abs(o.s * c - o.c * s),
-              W = (o.round ? o.a : o.a * k + o.b * q) + room,
-              A = (o.round ? o.a : o.b * k + o.a * q) + room;
-            if (abs(right) - W * 2.3 - late > w || abs(ahead) - A - W * 1.8 - late > d) continue;
-            found.push({ id: o.id, round: o.round, right, ahead, W, A, o });
-          }
+          for (const o of this.cells.get(`${i},${j}`) ?? []) see(o);
       return found.sort((a, b) => a.id - b.id);
     };
     let found = look(LATE + late);
-    const blocks = joined(found.map(e => ({ ...e }))),
+    const blocks = joined(
+        found.map(e => ({ ...e })),
+        spread,
+      ),
       aside = 2 * blocks.reduce((a, e) => max(a, e.W), 0); // so far may men have to step aside, and there they may meet something else
     if (aside > LATE) found = look(LATE + late + aside);
     return { solid: found.map(e => e.o), blocks };
@@ -69,7 +75,7 @@ export class Obstacles {
 }
 
 /** Houses with no way through between them count as one. */
-function joined(blocks) {
+function joined(blocks, spread) {
   for (let again = true; again;) {
     again = false;
     for (let i = 0; i < blocks.length; i++)
@@ -88,7 +94,7 @@ function joined(blocks) {
       }
   }
   for (const a of blocks) {
-    a.crowd = a.W * 1.3 + 0.6; // men within this much of its side make room for the others
+    a.crowd = a.W * spread + 0.6; // men within this much of its side make room for the others
     a.begin = a.W * 1.8 + 1; // metres before it that they start to part
   }
   return blocks;
@@ -191,6 +197,13 @@ function clear(solid, x, z, room) {
       return false;
   }
   return true;
+}
+
+let made = 1e6;
+/** Something that can move, for near(): whatever stands between two points, half as wide as a. o: the one from before, to be used again. */
+export function thing(x, z, X, Z, a, side, o = { id: made++, round: false }) {
+  const l = hypot(X - x, Z - z) || 1e-6;
+  return Object.assign(o, { x: (x + X) / 2, z: (z + Z) / 2, s: (X - x) / l, c: (Z - z) / l, a, b: l / 2, side });
 }
 
 /** Open ground. */
