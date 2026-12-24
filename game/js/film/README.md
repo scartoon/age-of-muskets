@@ -56,11 +56,12 @@ everything else stand on it. The battle never reads it. The map draws strokes fr
 both handed to the shader inside the number for dirt. The player chooses `full`, `little` (small stains, no torn limbs) or `none`: `blood.set()`, kept
 in the browser. Cost: one draw call for 12,000 patches on the ground; a thousand wounded cost no more than a thousand dead.
 
-| What one sees                                                                         | Source                                                               | Confidence         |
-| ------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ------------------ |
-| Musket ball: small hole in front, larger behind; bits of cloth; little blood at first | Longmore, _A Treatise on Gunshot Wounds_ (1861), on round balls      | good, though later |
-| Cannonball: carries away all before it; a limb is taken off level                     | the same                                                             | good, though later |
-| A sudden flow at the moment of the wound, then little: torn vessels close             | the same, on primary hemorrhage                                      | good               |
-| Dust from the coat, the sizes of drops, clouds and patches, how fast a stain spreads  | ours                                                                 | guess              |
-| Hats, broken muskets and splinters thrown along the ball's way; neighbours spattered  | ours; La Colonie tells of being covered with it (Schellenberg, 1704) | fair               |
-| No head is shown torn off, though it happened                                         | our choice                                                           |                    |
+| What one sees                                                                              | Source                                                          | Confidence         |
+| ------------------------------------------------------------------------------------------ | --------------------------------------------------------------- | ------------------ |
+| Musket ball: small hole in front, larger behind; bits of cloth; little blood at first      | Longmore, _A Treatise on Gunshot Wounds_ (1861), on round balls | good, though later |
+| Cannonball: carries away all before it; a limb is taken off level                          | the same                                                        | good, though later |
+| A sudden flow at the moment of the wound, then little: torn vessels close                  | the same, on primary hemorrhage                                 | good               |
+| Dust from the coat, the sizes of drops, clouds and patches, how fast a stain spreads       | ours                                                            | guess              |
+| Neighbours spattered: "my coat was covered"; twelve grenadiers and an officer down at once | La Colonie at the Schellenberg, 1704                            | good               |
+| Hats, broken muskets and splinters thrown along the ball's way                             | ours                                                            | fair               |
+| No head is shown torn off, though it happened                                              | our choice                                                      |                    |

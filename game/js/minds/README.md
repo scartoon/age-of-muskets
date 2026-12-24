@@ -6,7 +6,7 @@ man in every battle; there are no scenes. Nothing here is ever read by the battl
 - `minds.js`: happenings (`happen(kind, x, z)`), and for every man his courage, fear, where he looks, how he ducks, whether he edges back.
 - `way.js`: how a man finds his way round units in order, houses and trees; the running of a broken unit.
 - `hurt.js`: the wounded who walk to the rear.
-- `lying.js`: the wounded who cannot walk: they writhe, hold the wound, sit up, crawl away, grow quiet, and some die. `lying-clips.js`: their movements.
+- `lying.js`: the wounded who cannot walk: they writhe, hold the wound, sit up, crawl away, grow quiet, and some die. `lying-clips.js`, `lying-poses.js`: their movements.
 - `struck.js`: how a man or horse goes down, by what hit him, where, and from which side.
 - Drawn by `Men.bear()` on top of any movement: turn of the head, stoop, turn of the body. No movement had to be made twice.
 

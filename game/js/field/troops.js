@@ -5,6 +5,7 @@ import { C, CLIPS } from '../content/clips.js';
 import { F } from '../content/facts.js';
 import { GUNS } from '../content/weapons.js';
 import * as alive from '../alive/alive.js';
+import { Care } from '../alive/care.js';
 import { Loose, LOOSE } from '../alive/loose.js';
 import { Rear } from '../alive/rear.js';
 import { atan2, ceil, cos, floor, hypot, max, min, sin, sqrt, wrap } from '../core/maths.js';
@@ -77,6 +78,7 @@ export class Troops {
     this.minds = new Minds(this); // what each of them notices and feels
     this.loose = new Loose(this.minds); // horses without riders
     this.rear = new Rear(this); // where the surgeons work
+    this.care = new Care(this.minds); // who comes to the fallen
     this.about = []; // single riders and carts near the eye: { x, z }
     this.near = new Map(); // units drawn as men at the moment
     this.strength = new Map(); // men each unit had when last looked at
@@ -133,12 +135,14 @@ export class Troops {
       this.look(s);
       this.minds.watch(s, units);
       this.minds.think(s, dt);
+      if (u.jumped?.length) this.jump(s);
       this.walk(s, units, dt);
       this.people?.walk(s, units, dt);
     }
     this.minds.notice();
     this.minds.hurt.move(dt);
     this.loose.move(dt);
+    this.care.move(dt);
     this.crowd(units, eye);
   }
 
@@ -171,6 +175,7 @@ export class Troops {
     }
     this.minds.hurt.settle(apart);
     this.loose.settle(apart);
+    this.care.settle(apart);
   }
 
   /** The third: each goes on with what he is doing, and is drawn. */
@@ -182,6 +187,7 @@ export class Troops {
     this.men.bear();
     this.minds.hurt.show(dt);
     this.loose.show(dt, gait);
+    this.care.show(dt);
     this.rear.show(this.units, this.t, eye);
     this.drawBodies(eye, dt);
   }
@@ -200,7 +206,7 @@ export class Troops {
       const { u, foot, grid } = s,
         own = all.find(g => g.u === u),
         loose = u.state === 'broken' ? 20 : 0,
-        by = [...this.about, ...this.minds.hurt.list, ...this.loose.shown].some(
+        by = [...this.about, ...this.minds.hurt.list, ...this.loose.shown, ...this.care.list].some(
           b => own && hypot(b.x - u.x, b.z - u.z) < own.a + own.b + loose + 6,
         ),
         litter = down.some(b => own && hypot(b.x - u.x, b.z - u.z) < own.a + own.b + 3);
@@ -232,6 +238,7 @@ export class Troops {
     }
     this.minds.hurt.crowd(apart);
     this.loose.crowd(apart);
+    this.care.crowd(apart);
     if (!apart.n) return;
     for (const b of down) {
       const i = apart.body(b.x, b.z, 0, 2),
@@ -247,6 +254,7 @@ export class Troops {
     this.strength.clear();
     this.loose.list = [];
     this.rear.clear();
+    this.care.clear();
     this.bodies = { n: 0, at: 0, list: [] };
   }
 
@@ -371,6 +379,21 @@ export class Troops {
     return [s.x - k * l - n * b, s.z + n * l - k * b];
   }
 
+  /** A ball rolls up to them, and some get out of its way (js/shots.js): one step to the side, and back when it has gone by. */
+  jump(s) {
+    for (const q of s.u.jumped) {
+      if (q.seen || q.t < this.t) continue;
+      q.seen = true;
+      const at = this.manAt(s, q);
+      if (at < 0) continue;
+      const i = s.grid[at],
+        side = (s.px[i] - q.x) * cos(q.h) - (s.pz[i] - q.z) * sin(q.h) > 0 ? 1 : -1,
+        far = s.foot ? 0.5 : 0.8;
+      (s.jumps ??= new Map()).set(i, { x: cos(q.h) * side * far, z: -sin(q.h) * side * far, until: q.t + 0.35 });
+      this.minds.happen('roll', q.x, q.z);
+    }
+  }
+
   // ---------- losses ----------
   /** One man of a unit in view falls, most often in front; those behind him in his file step up. */
   fall(s) {
@@ -383,7 +406,7 @@ export class Troops {
         i = grid[q];
       if (i < 0) continue;
       const ball = byBall(hit),
-        fate = s.foot ? this.minds.hurt.fate(s.u, ball) : 0;
+        fate = s.foot ? (ball && hit.v < 22 ? 1 : this.minds.hurt.fate(s.u, ball)) : 0; // a ball that only rolls breaks feet and legs
       const row = LOOKROW[s.u.look] ?? 0,
         how = cause(hit, s.u),
         { threat } = s.mind,
@@ -555,9 +578,8 @@ export class Troops {
   drawBodies(eye, dt) {
     const R = (this.set.dead ?? this.set.reach) ** 2;
     for (const b of this.bodies.list) {
-      if ((b.x - eye.x) ** 2 + (b.z - eye.z) ** 2 > R) continue;
+      if (b.taken || (b.x - eye.x) ** 2 + (b.z - eye.z) ** 2 > R) continue;
       b.t += dt;
-      if (b.taken) continue;
       const { h, bl } = moves(b, dt),
         horse = b.figure === 'horse';
       b.where ??= horse ? HORSE_PLACES[floor(random() * HORSE_PLACES.length)] : WHERE[floor(random() * WHERE.length)];
@@ -623,14 +645,19 @@ export class Troops {
         rival = melee ? this.minds.gap(s, i) : 99,
         back = s.mind.back[i] - this.minds.closes(s, i, foot && q < s.files * 2 && !s.pike?.[i] ? rival : 99, dt),
         to = this.place(s, q, seed, (on && s.pike?.[i] ? max(0, on - pikes.PIKES.apart) : on) - back),
-        [x, z] = to,
+        jump = s.jumps?.get(i);
+      if (jump) {
+        if (this.t > jump.until) s.jumps.delete(i);
+        else [to[0], to[1]] = [to[0] + jump.x, to[1] + jump.z];
+      }
+      const [x, z] = to,
         dx = x - s.px[i],
         dz = z - s.pz[i],
         d = hypot(dx, dz);
       if (d > s.late) s.late = min(150, d);
       s.off[i] = d;
       s.rank[i] = SPOT.row;
-      if (dt > 0 && (d > 60 || !this.minds.waits(s, i))) {
+      if (dt > 0 && (d > 60 || jump || !this.minds.waits(s, i))) {
         if (d > (s.near.solid.length ? 150 : 60)) {
           keepOut(s.near, to, s.room);
           s.px[i] = to[0]; // the battle has jumped, or runs too fast to follow
@@ -643,7 +670,7 @@ export class Troops {
             most = s.near.solid.length ? (d > 9 ? max(foot ? 2.8 : 6, top * 1.25) : top * 1.25) : top, // the way round is longer
             slack = s.mess > 0.12 ? min(1, max(0, (d - 1) / 2)) : 1, // in a crowd nobody insists on his place
             // he takes whole steps, and does not shuffle the last few inches
-            go = (d < 0.05 ? 0 : min(d, max(d * pull, 0.4 * dt), most * dt)) * slack,
+            go = jump ? min(d, 2.4 * dt) : (d < 0.05 ? 0 : min(d, max(d * pull, 0.4 * dt), most * dt)) * slack,
             [ex, ez] = d > 1.5 && !s.box && !s.near.solid.length ? this.first(s, dx, dz, d) : [dx, dz],
             k = d > 0.01 ? go / (hypot(ex, ez) || 1) : 0,
             p = [ox + ex * k, oz + ez * k];
