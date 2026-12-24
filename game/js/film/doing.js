@@ -89,6 +89,10 @@ const REASONS = {
     'They wait just out of musket shot',
     'Riding at steady infantry seldom succeeds. They charge when it begins to waver',
   ],
+  'riding back out of musket shot': [
+    'They ride back out of musket shot',
+    'Enemy infantry has come too near. Standing here they would lose men for nothing',
+  ],
   'watching their cavalry': [
     'They stand and watch the enemy cavalry',
     'Whoever is caught standing still or from the side loses, so they keep facing it',
@@ -231,6 +235,14 @@ function find(u, t, B) {
   if (u.box && !u.box.back) return REASONS['in square against cavalry'];
   if (state === 'reforming')
     return u.fall ? REASONS['beaten, and going back to form again'] : REASONS['putting its ranks in order'];
+  // js/battle.js, bank(): what a brook costs
+  if (u.b?.ford > t && u.b.goal && state !== 'firing')
+    return gun
+      ? ['They are getting the guns over the brook', 'The banks are steep, and every gun has to be let down and hauled up again']
+      : [
+          'They halt at the brook to put their ranks in order',
+          'Climbing down one bank and up the other has mixed them up, and in disorder they would be easy to beat',
+        ]; // prettier-ignore
   if (gun && u.b?.goal && u.b.order !== 'march') {
     const { hauled, goal } = u.b;
     if (t - (hauled ?? -1e9) < 5)
