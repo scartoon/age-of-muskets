@@ -9,6 +9,7 @@ import { handmade } from '../draw/kit.js';
 import { FLAGS } from '../draw/flags.js';
 import { LOOKROW } from '../draw/looks.js';
 import { keepOut, part } from '../field/obstacles.js';
+import { bend, sheltered } from '../field/brace.js';
 import { half, square, stand } from '../field/shape.js';
 import { goesDown } from '../minds/struck.js';
 import { run } from '../minds/way.js';
@@ -226,9 +227,12 @@ export class People {
       ({ r, back } = role.fore);
       face = role.fore.turn ?? 0;
     }
+    const line = s.div === 1 && s.brace;
+    if (line) [r, back] = sheltered(line, form.ranks, r, back);
     const q = r * files + c,
-      o = s.box ? square(q, files, form, s.box, SPOT) : stand(q, files, s.div, form, SPOT),
-      turn = s.box ? o.turn : 0;
+      o = s.box ? square(q, files, form, s.box, SPOT) : stand(q, files, s.div, form, SPOT);
+    if (line) bend(o, q, files, form, line);
+    const turn = s.box || line ? o.turn : 0;
     if (s.box) {
       const in_ = half(files, form) - form.ranks * form.rank - 1.5; // what room there is inside the square
       back = min(back, max(1.3, in_));
@@ -300,7 +304,7 @@ export class People {
   duty(s, p) {
     const { t, minds } = this.troops,
       behind = p.role.back > 0 && (p.kind === 'sergeant' || p.kind === 'officer');
-    if (!s.foot || !behind || s.box || s.div > 1 || p.flag) return null;
+    if (!s.foot || !behind || s.box || s.brace || s.div > 1 || p.flag) return null;
     if (p.task === undefined || (p.task < 0 && t > (p.sees ?? 0))) {
       p.sees = t + 0.8 + 1.4 * random();
       p.task = minds.weakest(s, p.role.c, p.kind === 'sergeant' ? 7 : 11, i =>
