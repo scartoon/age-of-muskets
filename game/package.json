@@ -3,10 +3,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "python3 -m http.server 8000",
+    "start": "npm run packs && python3 -m http.server 8000",
     "test": "npm run lint && npm run test:battles && npm run test:screen",
     "test:battles": "node tests/battles.mjs",
-    "test:screen": "node tests/screen.mjs",
+    "test:screen": "npm run packs && node tests/screen.mjs",
     "speed": "node tests/speed.mjs",
     "lint": "eslint js tests tools --quiet && prettier --check js tests tools",
     "format": "prettier --write js tests tools",
