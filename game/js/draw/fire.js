@@ -1,11 +1,11 @@
-// The fire of the shots: tongues of flame at pan, vent and muzzle, burning grains and scraps of wad, and the light they throw for
-// an instant on men, ground and smoke. Measured on film of real shots (README.md): in daylight a cannon's flame fills one picture
+// The fire of the shots: tongues of flame at pan, vent and muzzle, and the light they throw for an instant on men,
+// ground and smoke. No burning grains fly about: drawn as bright dots they made every shot glitter like a star (Simon, 24 December). Measured on film of real shots (README.md): in daylight a cannon's flame fills one picture
 // of 1/30 s, its root glows a little longer, and the powder in a musket's pan burns for about 0.12 s.
 //
 // A flame lives by the player's clock, not the battle's: at five times the speed it would otherwise fall between two pictures.
 // While the battle is stopped, so is the fire.
 import * as THREE from 'three';
-import { cos, hypot, max, min, sin } from '../core/maths.js';
+import { cos, max, min, sin } from '../core/maths.js';
 
 const { random } = Math; // looks only
 const some = (a, b) => a + (b - a) * random();
@@ -18,10 +18,8 @@ export const FIRE = {
   vent: { long: 0.95, wide: 0.3, life: 0.13, light: 1 },
   root: { long: 0.5, wide: 0.26, life: 0.24, light: 0.5 }, // what still burns in the mouth of a cannon
   charge: 1300, // grams, for the lengths above
-  sparksTo: 90, // metres from the eye: farther off single grains cannot be made out
 };
 const TONGUES = 900,
-  SPARKS = 1600,
   LIGHTS = 8;
 
 /** Shared with the smoke and the finished picture: x, y, z and strength of the brightest fires. */
@@ -68,7 +66,6 @@ export class Fire {
   /** scene: that of the smoke; uniforms: the smoke's, for the picture's depth. */
   constructor(scene, uniforms) {
     this.tongues = [];
-    this.sparks = [];
     const { uDepth, uRes, uNF, uTex } = uniforms,
       u = { uDepth, uRes, uNF, uTex };
     // aA: root and length. aB: direction and width. aC: age as a share of its life, seed, heat
@@ -84,25 +81,14 @@ export class Fire {
       void main(){ float u=vP.x*.5+.5, t=vC.x, body=mix(.2,1.,smoothstep(0.,.6,u))*sqrt(max(0.,1.-pow(max(0.,u-.55)/.45,2.))), ball=sqrt(max(0.,1.-vP.x*vP.x));
         vec2 at=vec2(u*.55-t*.35,vP.y*.3)+vC.y*vec2(7.3,3.9); float n=texture2D(uTex,at).r*.65+texture2D(uTex,at*2.7).r*.35;
         float d=abs(vP.y)/max(.04,mix(ball,body,vSide)), heat=1.15-d-(n-.4)*(1.5+1.6*u)*(.7+.9*t); heat*=1.-t*t*mix(.55,1.,u); if(heat<=0.) discard;
-        float a=smoothstep(0.,.28,heat)*(1.-.75*t*t)*clear(vR*.6); heat*=vC.z;
-        vec3 c=mix(vec3(1.9,.22,.015),vec3(3.2,.8,.06),smoothstep(.05,.5,heat)); c=mix(c,vec3(5.5,3.1,.9),smoothstep(.6,1.2,heat)); gl_FragColor=vec4(c*a,a*.8); }`,
+        float a=smoothstep(0.,.55,heat)*(1.-.75*t*t)*clear(vR*.6); heat*=vC.z;
+        vec3 c=mix(vec3(1.5,.3,.05),vec3(2.7,.85,.12),smoothstep(.05,.6,heat)); c=mix(c,vec3(4.6,2.7,.95),smoothstep(.65,1.25,heat)); gl_FragColor=vec4(c*a,a*.8); }`,
     );
-    // aA: place and size. aB: the way it flies on the screen of the world, and heat
-    this.grain = mesh(
-      SPARKS,
-      ['aA', 'aB'],
-      u,
-      `attribute vec4 aA,aB; uniform vec2 uRes; varying vec2 vP; varying float vZ,vH;
-      void main(){ vec4 mv=viewMatrix*vec4(aA.xyz,1.); vec2 ax=(viewMatrix*vec4(aB.xyz,0.)).xy; float l=length(ax); ax=l>.0001?ax/l:vec2(1.,0.); float px=-mv.z*2./(projectionMatrix[1][1]*uRes.y), w=max(aA.w,px*.6);
-        mv.xy+=ax*position.x*(w+l*.5)+vec2(-ax.y,ax.x)*position.y*w; vP=position.xy; vH=aB.w*min(1.,aA.w/(px*.45)); vZ=-mv.z; gl_Position=projectionMatrix*mv; }`,
-      `varying vec2 vP; varying float vH; ${HIDDEN}
-      void main(){ float a=max(0.,1.-dot(vP,vP))*vH*clear(.1); gl_FragColor=vec4(mix(vec3(3.,.5,.03),vec3(9.,4.2,.8),vH)*a,a*.9); }`,
-    );
-    scene.add(this.flame.m, this.grain.m);
+    scene.add(this.flame.m);
   }
 
   begin() {
-    this.tongues.length = this.sparks.length = lit.value = 0;
+    this.tongues.length = lit.value = 0;
     this.t = this.at = undefined;
   }
 
@@ -125,60 +111,26 @@ export class Fire {
     });
   }
 
-  /** v: metres a second at first; slow: how fast the air stops it; wide: spread; life, size: [least, most]. */
-  throw(n, p, h, up, t, { v, slow, wide, life, size }) {
-    for (let k = 0; k < n; k++) {
-      if (this.sparks.length >= SPARKS) this.sparks.shift();
-      const s = some(...v),
-        a = h + (random() + random() - 1) * wide,
-        c = up + (random() + random() - 1) * wide;
-      this.sparks.push({
-        p: [...p],
-        v: [sin(a) * s, c * s, cos(a) * s],
-        slow: slow * some(0.7, 1.3),
-        life: some(...life),
-        size: some(...size),
-        t,
-        age: -1,
-      });
-    }
-  }
-
-  close(p) {
-    const e = this.eye;
-    return !e || hypot(p[0] - e.x, p[1] - e.y, p[2] - e.z) < FIRE.sparksTo;
-  }
-
   /** The priming in the pan. h: away from the lock. */
   pan(p, h, t) {
     this.tongue(p, h, some(0.6, 0.95), FIRE.pan, 1, t);
-    if (this.close(p))
-      this.throw(3, p, h, 0.5, t, { v: [1.5, 5], slow: 6, wide: 0.9, life: [0.08, 0.3], size: [0.004, 0.009] });
   }
 
   /** A musket's muzzle. */
   muzzle(p, h, t) {
     this.tongue(p, h, some(-0.04, 0.06), FIRE.muzzle, some(0.8, 1.2), t);
-    if (this.close(p))
-      this.throw(8, p, h, 0.02, t, { v: [9, 34], slow: 9, wide: 0.17, life: [0.09, 0.3], size: [0.007, 0.014] });
   }
 
   /** mouth(): where the mouth of the barrel is now, for the gun rolls back; vent: touch-hole; charge in grams. */
   cannon(mouth, vent, h, t, charge) {
     const p = mouth(),
-      size = (charge / FIRE.charge) ** (1 / 3),
-      near = this.close(p);
+      size = (charge / FIRE.charge) ** (1 / 3);
     this.tongue(vent, h, 0.99, FIRE.vent, 1, t);
     this.tongue(p, h, 0.02, FIRE.cannon, size, t);
-    // it breaks out on all sides, never as one smooth cone
-    for (let k = 0; k < 4; k++)
-      this.tongue(p, h + some(-0.2, 0.2), some(-0.12, 0.2), FIRE.cannon, size * some(0.4, 0.75), t, 0);
+    // shorter ones close about it make it ragged; they keep to the line of the barrel, or from the front they would stand out like the rays of a star
+    for (let k = 0; k < 3; k++)
+      this.tongue(p, h + some(-0.07, 0.07), some(-0.04, 0.1), FIRE.cannon, size * some(0.5, 0.8), t, 0);
     this.tongue(mouth, h, 0.05, FIRE.root, size, t);
-    if (!near) return;
-    this.throw(9, vent, h, 6, t, { v: [0.6, 1.4], slow: 3, wide: 1.6, life: [0.15, 0.5], size: [0.005, 0.012] });
-    this.throw(60, p, h, 0.03, t, { v: [20, 90], slow: 7, wide: 0.24, life: [0.12, 0.55], size: [0.012, 0.026] });
-    // scraps of the hay or rope wad fly on smouldering and fall to the ground
-    this.throw(9, p, h, 0.1, t, { v: [18, 60], slow: 2.4, wide: 0.22, life: [0.6, 1.7], size: [0.018, 0.04] });
   }
 
   /** t: battle time; eye: where one looks from. */
@@ -187,7 +139,6 @@ export class Fire {
       step = min(0.05, (now - (this.at ?? now)) / 1000, max(0, t - (this.t ?? t)));
     this.at = now;
     this.t = t;
-    this.eye = eye;
     // a first picture always shows the fire at its fullest; what fell due long ago, unseen, is dropped
     const alive = q => {
       if (q.t > t) return true;
@@ -195,13 +146,12 @@ export class Fire {
       else q.age += step;
       return q.age <= q.life;
     };
-    const { flame, grain } = this;
-    if (!this.tongues.length && !this.sparks.length) {
-      flame.g.instanceCount = grain.g.instanceCount = lit.value = 0;
+    const { flame } = this;
+    if (!this.tongues.length) {
+      flame.g.instanceCount = lit.value = 0;
       return;
     }
     this.tongues = this.tongues.filter(alive);
-    this.sparks = this.sparks.filter(alive);
     let n = 0;
     const cells = new Map();
     for (const q of this.tongues) {
@@ -226,23 +176,7 @@ export class Fire {
       else ((g.x += x * w), (g.y += y * w), (g.z += z * w), (g.w += w));
     }
     flame.g.instanceCount = n;
-    n = 0;
-    for (const q of this.sparks) {
-      if (q.age < 0) continue;
-      const f = Math.exp(-q.slow * step),
-        go = q.slow ? (1 - f) / q.slow : step,
-        [a, b] = grain.at;
-      for (let k = 0; k < 3; k++) {
-        q.p[k] += q.v[k] * go;
-        q.v[k] *= f;
-      }
-      q.v[1] -= 9.8 * step;
-      a.array.set([...q.p, q.size], n * 4);
-      b.array.set([q.v[0] * 0.012, q.v[1] * 0.012, q.v[2] * 0.012, 1 - (q.age / q.life) ** 2], n * 4); // drawn out as the eye sees it
-      n++;
-    }
-    grain.g.instanceCount = n;
-    for (const a of [...flame.at, ...grain.at]) a.needsUpdate = true;
+    for (const a of flame.at) a.needsUpdate = true;
     const far = g => (g.x / g.w - eye.x) ** 2 + (g.z / g.w - eye.z) ** 2 + 25,
       best = [...cells.values()].filter(g => g.w > 0.01).sort((a, b) => b.w / far(b) - a.w / far(a));
     lit.value = min(LIGHTS, best.length);
