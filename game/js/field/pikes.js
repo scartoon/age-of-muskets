@@ -18,7 +18,7 @@ export const PIKES = {
 };
 
 /** Has this unit pikes? */
-export const has = u => u.type === 'foot' && !PIKES.none.test(u.name ?? '');
+export const has = u => u.type === 'foot' && u.pikes !== 0 && !PIKES.none.test(u.name ?? '');
 
 /** The files of the pikes, in the middle of the line: [first, one past the last]. */
 export function block(u, files) {

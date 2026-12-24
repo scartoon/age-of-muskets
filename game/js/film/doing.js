@@ -338,6 +338,16 @@ function find(u, t, B) {
       'The chaplain stands before them to give his blessing',
       'This is done all along the French line before the fighting starts',
     ];
+  // js/mistake.js
+  if (foot && ago(u.slipped?.t, t, 9))
+    return [
+      'They fire at shapes in the smoke, and it is their own side',
+      'The smoke is so thick that nobody can see the flags. It will stop when somebody recognises them',
+    ];
+  if (ago(u.shotby?.t, t, 25) && state !== 'melee')
+    return ['Their own side has fired on them', 'In the thick smoke they were taken for the enemy'];
+  if (foot && ago(u.slipped?.t, t, 40) && state !== 'melee')
+    return ['They have stopped firing', 'They had fired on their own side in the smoke'];
   if (does && t >= does.t && t < does.until + 2 && state !== 'melee') return moment(u, t, B);
   if (state === 'melee' && !foot && u.foe?.type === 'foot')
     return [
