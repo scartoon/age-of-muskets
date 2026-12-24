@@ -28,7 +28,8 @@ export const FILM = {
   reach: 340, // metres from the eye within which every man goes through his own drill
   dead: 700, // metres within which the fallen are drawn
   sides: [120, 330], // metres over which coats pass from their true colours to blue for the French, red for the Allies
-  air: 1 / 6500, // how fast things pale with distance. The game's 1 / 740 hid that there was no country beyond the field
+  air: 1 / 4600, // how fast things pale with distance. The game's 1 / 740 hid that there was no country beyond the field
+  clouds: 3, // how many times as fast as the wind on the ground they go
   latitude: 50.5, // for the sun: degrees north
   declination: 23.1, // of the sun on the day, 1 July
   wait: 2, // seconds between looks at the battle while the map covers the field
@@ -200,6 +201,13 @@ export class Film {
       u => this.troops.afoot.has(u),
     );
     this.vapour.frame(c, cam, B.t, 18 + min(1, max(0, (d - 400) / 1800)) * 14, air);
+    const v = this.vapour.u,
+      f = this.picture.fin.uniforms;
+    f.uSheet.value = v.uS.value;
+    f.uSheetAt.value.set(v.uO.value.x, v.uO.value.y, v.uL.value, v.uMix.value);
+    f.uDrift.value.set(B.smoke.wind.x, B.smoke.wind.z).multiplyScalar(B.t * FILM.clouds);
+    f.uEyeAt.value.copy(eye);
+    f.uAir.value = air;
     const s = smoke.mesh.material.uniforms;
     s.uNF.value.set(cam.near, cam.far);
     s.uAir.value = air;

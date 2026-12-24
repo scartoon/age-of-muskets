@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { ceil, cos, floor, max, min, sin, sqrt } from '../core/maths.js';
 import { tuft } from '../draw/ground.js';
 import { SUN, time, wind } from '../draw/light.js';
+import { Corn } from './corn.js';
 import { Wear } from './wear.js';
 
 const LOW = 130; // metres above the sea that count as nought here
@@ -14,10 +15,10 @@ const NEAR = 0.36; // metres between tufts at your feet
 // By the chart's kinds of ground: colour in full daylight, and how high things stand there (240 corn, 95 young corn, 40 grass, 8 stubble).
 // The first five colours are the game's own fields.
 const KINDS = [
-  [0.41, 0.305, 0.125, 240], // wheat or spelt
-  [0.37, 0.3, 0.15, 252], // rye
+  [0.36, 0.3, 0.115, 240], // wheat or spelt, turning on 1 July
+  [0.42, 0.35, 0.185, 252], // rye, nearly ripe
   [0.225, 0.168, 0.105, 8], // fallow
-  [0.135, 0.172, 0.066, 95], // spring corn
+  [0.205, 0.215, 0.088, 95], // spring corn: oats and barley in ear
   [0.155, 0.165, 0.062, 40], // meadow
   [0.14, 0.158, 0.058, 40], // orchard and garden
   [0.07, 0.082, 0.034, 22], // wood
@@ -27,6 +28,9 @@ const KINDS = [
 const ROAD = KINDS[7],
   WATER = KINDS[8],
   BANK = KINDS[4];
+
+// How high a crop stands, from the chart's alpha: rye, wheat, spring corn. The corn seen from afar (js/film/corn.js) and the stalks at the eye share it.
+export const HEIGHTS = 'float cropHeight(float a){ return a>.965?1.7:a>.8?1.35:a>.3?.8:0.; }';
 
 // The chart is coarse for a man's eye: close to, its points are given narrow, ragged edges.
 const CRISP = `vec2 crisp(vec2 uv,float px){ vec2 n=vec2(textureSize(uCrops,0)),q=uv*n-.5,i=floor(q),f=q-i; float k=mix(.2,1.,smoothstep(.3,3.,px)); return (i+clamp((f-.5)/k+.5,0.,1.)+.5)/n; }`;
@@ -65,6 +69,7 @@ export class Land {
     this.near = this.closer(); // it has the ground's own colours
     this.mesh.add(this.near);
     this.tufts = [this.growth(NEAR, 1), this.growth(1.15, 2.6)];
+    this.corn = new Corn(this); // the same fields from farther off
   }
 
   // ---------- the fields ----------
@@ -148,7 +153,18 @@ export class Land {
   }
 
   /** near: the finer ground round the eye, which is really uneven where it has been broken up. */
-  earth(near) {
+  earth(near, corn) {
+    const colours =
+      `vec2 w=vW.xz; ${near || corn ? '' : `if(max(abs(w.x-uPatch.x),abs(w.y-uPatch.y))<${(PATCH.wide / 2 - 0.6).toFixed(1)}) discard;`} float d=length(vViewPosition), px=max(length(dFdx(w)),length(dFdy(w))*.5); float n1=ns(w*.05),n2=ns(w*.6),n3=ns(w*5.),n4=ns(w*22.);
+          vec2 uv=(w+(vec2(ns(w/19.),ns(w/19.+40.))-.5)*5.+vec2(n2-.5+(n3-.5)*.7,ns(w*.7+31.)-.5+(n4-.5)*.5)*1.9)/uSize+.5; vec4 cr=texture2D(uCrops,crisp(uv,px)); vec3 c=cr.rgb*cr.rgb; float tall=smoothstep(.55,.9,cr.a); vec4 wr=texture2D(uTread,w/uSize+.5); float tr=smoothstep(.1,.6,wr.r+.3*(n2-.5)), broken=smoothstep(.12,.75,wr.g+.35*(n2-.5)+.2*(n1-.5)); vec3 pit=vec3(0.);
+          float near=1.-smoothstep(25.,140.,d), mid=1.-smoothstep(300.,1500.,d); c*=mix(.9+.2*n1,.8+.4*n1,1.-smoothstep(200.,900.,d)); c*=mix(1.,.55+.9*mix(n3,n4,.5),near*.8); c*=mix(1.,.86+.28*n2,mid);
+          float turn=floor(cr.g*37.)*2.4; vec2 rw=vec2(cos(turn),sin(turn)); /* the plough's lands show from afar, the rows of corn close to */ float row=.5+.5*sin(dot(w,rw)*4.5), rig=.5+.5*sin(dot(w,rw)*.9+n1*2.); c*=mix(1.,.82+.3*row,tall*(1.-smoothstep(30.,110.,d))); c*=mix(1.,.86+.24*rig,(1.-smoothstep(.12,.25,cr.a)*(1.-tall))*(1.-smoothstep(.12,.7,px))*.7);
+          c=mix(c,c*vec3(1.18,1.02,.7),n1*.35*(1.-tall)); c*=.82+.36*ns(w*.013+7.); c*=.9+.2*ns(w*.0041+3.); float bare=smoothstep(.01,.03,cr.a)*(1.-smoothstep(.04,.06,cr.a)); /* weeds on the fallow */ c=mix(c,vec3(.16,.175,.07)*(.75+.5*n3),bare*smoothstep(.42,.7,ns(w*.11)*.55+ns(w*.7+5.)*.45)*.75); vec2 way=texture2D(uWays,w/uSize+.5).rg*FAR+(n2-.5)*1.1+(n3-.5)*.5; float soft=max(.35,px); c=mix(c,vec3(COLOUR_ROAD)*(.82+.2*n2+.16*n3)*(1.-.2*exp(-pow((way.x-.9)*2.5,2.))*near),1.-smoothstep(3.1-soft,3.1+soft,way.x)); c=mix(c,vec3(COLOUR_WATER)*(.85+.3*n2),1.-smoothstep(2.2-soft,2.2+soft,way.y)); c=mix(c,mix(c*vec3(.86,.82,.78),vec3(.25,.19,.12),.4*n3+.15),tr*.75);
+          if(broken>.01){ float fine=1.-smoothstep(12.,70.,d); pit=vec3(prints(w),prints(w+vec2(.03,0.)),prints(w+vec2(0.,.03))); vec3 soil=mix(vec3(.205,.15,.09),c*.72,.35)*(.78+.3*n2+.22*n3); soil=mix(soil,vec3(.42,.33,.15),smoothstep(.66,.82,ns(w*vec2(26.,70.)))*tall*.6*near); soil*=mix(1.,.8+.27*smoothstep(-.012,.014,pit.x)+.16*(ns(w*41.)-.5),fine); c=mix(c,soil,broken*.9*step(4.,way.y)); pit*=broken*fine; }
+          diffuseColor.rgb=c;`
+        .replace('FAR', FAR.toFixed(1))
+        .replace('COLOUR_ROAD', ROAD.slice(0, 3))
+        .replace('COLOUR_WATER', WATER.slice(0, 3));
     const m = new THREE.MeshLambertMaterial();
     m.onBeforeCompile = sh => {
       Object.assign(sh.uniforms, {
@@ -158,6 +174,7 @@ export class Land {
         ...this.uniforms,
         uPatch: this.patch,
       });
+      if (corn) return corn(sh, NOISE, ROUGH, CRISP, colours);
       sh.vertexShader = near
         ? sh.vertexShader
             .replace(
@@ -182,26 +199,14 @@ export class Land {
           `#include <common>
         varying vec3 vW; uniform sampler2D uCrops,uTread,uWays; uniform vec2 uSize,uPatch; ${NOISE} ${ROUGH} ${CRISP}`,
         )
-        .replace(
-          '#include <color_fragment>',
-          `vec2 w=vW.xz; ${near ? '' : `if(max(abs(w.x-uPatch.x),abs(w.y-uPatch.y))<${(PATCH.wide / 2 - 0.6).toFixed(1)}) discard;`} float d=length(vViewPosition), px=max(length(dFdx(w)),length(dFdy(w))*.5); float n1=ns(w*.05),n2=ns(w*.6),n3=ns(w*5.),n4=ns(w*22.);
-          vec2 uv=(w+(vec2(ns(w/19.),ns(w/19.+40.))-.5)*5.+vec2(n2-.5+(n3-.5)*.7,ns(w*.7+31.)-.5+(n4-.5)*.5)*1.9)/uSize+.5; vec4 cr=texture2D(uCrops,crisp(uv,px)); vec3 c=cr.rgb*cr.rgb; float tall=smoothstep(.55,.9,cr.a); vec4 wr=texture2D(uTread,w/uSize+.5); float tr=smoothstep(.1,.6,wr.r+.3*(n2-.5)), broken=smoothstep(.12,.75,wr.g+.35*(n2-.5)+.2*(n1-.5)); vec3 pit=vec3(0.);
-          float near=1.-smoothstep(25.,140.,d), mid=1.-smoothstep(300.,1500.,d); c*=mix(.9+.2*n1,.8+.4*n1,1.-smoothstep(200.,900.,d)); c*=mix(1.,.55+.9*mix(n3,n4,.5),near*.8); c*=mix(1.,.86+.28*n2,mid);
-          float turn=floor(cr.g*37.)*2.4; vec2 rw=vec2(cos(turn),sin(turn)); /* the plough's lands show from afar, the rows of corn close to */ float row=.5+.5*sin(dot(w,rw)*4.5), rig=.5+.5*sin(dot(w,rw)*.9+n1*2.); c*=mix(1.,.82+.3*row,tall*(1.-smoothstep(30.,110.,d))); c*=mix(1.,.86+.24*rig,(1.-smoothstep(.12,.25,cr.a)*(1.-tall))*(1.-smoothstep(.12,.7,px))*.7);
-          c=mix(c,c*vec3(1.18,1.02,.7),n1*.35*(1.-tall)); c*=.82+.36*ns(w*.013+7.); c*=.9+.2*ns(w*.0041+3.); vec2 way=texture2D(uWays,w/uSize+.5).rg*FAR+(n2-.5)*1.1+(n3-.5)*.5; float soft=max(.35,px); c=mix(c,vec3(COLOUR_ROAD)*(.82+.2*n2+.16*n3)*(1.-.2*exp(-pow((way.x-.9)*2.5,2.))*near),1.-smoothstep(3.1-soft,3.1+soft,way.x)); c=mix(c,vec3(COLOUR_WATER)*(.85+.3*n2),1.-smoothstep(2.2-soft,2.2+soft,way.y)); c=mix(c,mix(c*vec3(.86,.82,.78),vec3(.25,.19,.12),.4*n3+.15),tr*.75);
-          if(broken>.01){ float fine=1.-smoothstep(12.,70.,d); pit=vec3(prints(w),prints(w+vec2(.03,0.)),prints(w+vec2(0.,.03))); vec3 soil=mix(vec3(.205,.15,.09),c*.72,.35)*(.78+.3*n2+.22*n3); soil=mix(soil,vec3(.42,.33,.15),smoothstep(.66,.82,ns(w*vec2(26.,70.)))*tall*.6*near); soil*=mix(1.,.8+.27*smoothstep(-.012,.014,pit.x)+.16*(ns(w*41.)-.5),fine); c=mix(c,soil,broken*.9*step(4.,way.y)); pit*=broken*fine; }
-          diffuseColor.rgb=c;`
-            .replace('FAR', FAR.toFixed(1))
-            .replace('COLOUR_ROAD', ROAD.slice(0, 3))
-            .replace('COLOUR_WATER', WATER.slice(0, 3)),
-        )
+        .replace('#include <color_fragment>', colours)
         // the light on the edges of hoofprints and clods
         .replace(
           '#include <normal_fragment_maps>',
           '#include <normal_fragment_maps>\nnormal=normalize(normal-(viewMatrix*vec4((pit.y-pit.x)/.03,0.,(pit.z-pit.x)/.03,0.)).xyz);',
         );
     };
-    m.customProgramCacheKey = () => `earth ${near}`;
+    m.customProgramCacheKey = () => `earth ${corn ? 'corn' : near}`;
     return m;
   }
 
@@ -237,7 +242,7 @@ export class Land {
       vertexShader: `attribute vec4 aB; uniform float uSide,uT,uFade,uInner; uniform vec2 uEye,uWind; uniform sampler2D uCrops,uTread,uWays; varying vec3 vC; varying float vU; ${this.glsl}
         float h(vec2 p){return fract(sin(dot(mod(p,511.),vec2(12.9898,78.233)))*43758.5453);} ${CRISP}
         void main(){ float S=${gap}; vec2 id=vec2(mod(float(gl_InstanceID),uSide),floor(float(gl_InstanceID)/uSide))-uSide*.5+floor(uEye/S); vec2 j=vec2(h(id),h(id+7.3)); vec2 c=(id+j)*S; vec4 cr=textureLod(uCrops,crisp(c/uSize+.5,.1),0.);
-          float tall=cr.a, H=tall>.965?1.7:tall>.8?1.35:tall>.3?.5:tall>.1?.16:tall>.06?.3:.0; float d=length(c-uEye)/(uSide*S*.5); float tr=smoothstep(.1,.6,textureLod(uTread,c/uSize+.5,0.).r+.3*(h(floor(c*.7))-.5)); H*=(.75+.5*h(id+3.1))*(1.-smoothstep(.45,1.,d+.3*h(id+1.7)-.15))*uFade*(1.-.85*tr*(.7+.3*h(id+5.))); vec4 wr=textureLod(uTread,c/uSize+.5,0.); H*=1.-.98*smoothstep(.12,.55,wr.g+.3*(h(id+9.)-.5)); vec2 way=textureLod(uWays,c/uSize+.5,0.).rg*${FAR}.; if(way.x<3.||way.y<2.4||length(c-cameraPosition.xz)<uInner*(.8+.4*j.x)) H=0.; float a=j.x*6.28; vec2 b=vec2(aB.x*cos(a)-aB.z*sin(a),aB.x*sin(a)+aB.z*cos(a))*(tall>.8?.62:1.35)*${broad.toFixed(2)};
+          float tall=cr.a, H=tall>.965?1.7:tall>.8?1.35:tall>.3?.8:tall>.1?.16:tall>.06?.3:.0; float d=length(c-uEye)/(uSide*S*.5); float tr=smoothstep(.1,.6,textureLod(uTread,c/uSize+.5,0.).r+.3*(h(floor(c*.7))-.5)); H*=(.75+.5*h(id+3.1))*(1.-smoothstep(.45,1.,d+.3*h(id+1.7)-.15))*uFade*(1.-.85*tr*(.7+.3*h(id+5.))); vec4 wr=textureLod(uTread,c/uSize+.5,0.); H*=1.-.98*smoothstep(.12,.55,wr.g+.3*(h(id+9.)-.5)); vec2 way=textureLod(uWays,c/uSize+.5,0.).rg*${FAR}.; if(way.x<3.||way.y<2.4||length(c-cameraPosition.xz)<uInner*(.8+.4*j.x)) H=0.; float a=j.x*6.28; vec2 b=vec2(aB.x*cos(a)-aB.z*sin(a),aB.x*sin(a)+aB.z*cos(a))*(tall>.8?.62:1.35)*${broad.toFixed(2)};
           float sway=sin(uT*1.7+c.x*.35+c.y*.2)*.05+sin(uT*3.1+c.x*1.3)*.02; vec2 lean=(uWind*.05+sway*normalize(uWind+.001))*aB.y*aB.y*H*2.+vec2(cos(aB.w),sin(aB.w))*aB.y*aB.y*H*.16;
           vec3 p=vec3(c.x+b.x+lean.x,groundY(c)-wr.b*.255+aB.y*H-.02,c.y+b.y+lean.y); vec3 k=cr.rgb*cr.rgb; vU=aB.y; vC=k*(tall>.8?1.2:1.35)*(.78+.44*j.y); if(tall>.8) vC=mix(vC*vec3(.75,.85,.6),vC*vec3(1.25,1.12,.85),aB.y);
           gl_Position=H<.01?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(p,1.); }`,
@@ -250,6 +255,7 @@ export class Land {
 
   quality(q) {
     this.fine = q.grass > 100;
+    this.corn.from = this.fine ? 0 : 1;
     for (const t of this.tufts) {
       const side = floor(q.grass * (t.gap > NEAR ? 1.3 : 1));
       t.geometry.instanceCount = side * side;
@@ -260,6 +266,7 @@ export class Land {
   /** The growth follows the eye. d: metres to what it looks at, yaw: which way, up: metres above the ground. */
   follow(cam, yaw, up) {
     this.wear.send();
+    this.corn.follow(cam.position, up);
     const on = (this.near.visible = this.fine !== false && up < PATCH.up && this.wear.any),
       snap = v => Math.round(v / PATCH.gap) * PATCH.gap,
       ahead = PATCH.wide * 0.36;
