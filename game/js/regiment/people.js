@@ -9,7 +9,7 @@ import { atan2, cos, floor, hypot, max, min, round, sin, wrap } from '../core/ma
 import { handmade } from '../draw/kit.js';
 import { FLAGS } from '../draw/flags.js';
 import { LOOKROW } from '../draw/looks.js';
-import { keepOut, part } from '../field/obstacles.js';
+import { keepOut } from '../field/obstacles.js';
 import { bend, sheltered } from '../field/brace.js';
 import { half, square, stand } from '../field/shape.js';
 import { goesDown } from '../minds/struck.js';
@@ -254,10 +254,10 @@ export class People {
     back += (((seed * 917) % 1) - 0.5 + 0.2 * loose) * (0.2 + 23.8 * loose);
     const l = o.right + cos(turn) * aside + sin(turn) * back,
       b = o.back + cos(turn) * back - sin(turn) * aside - on,
-      a = s.near.solid.length ? part(s.near, l, -b) : l,
+      { right, ahead } = this.troops.aside(s, l, -b),
       k = cos(s.h),
       n = sin(s.h);
-    return [s.x - k * a - n * b, s.z + n * a - k * b, turn + face];
+    return [s.x - k * right + n * ahead, s.z + n * right + k * ahead, turn + face];
   }
 
   walk(s, units, dt) {
@@ -349,8 +349,10 @@ export class People {
     for (const p of s.crew) {
       const gives = heavy * (p.off < 0.35 ? 0.6 : 1),
         busy = (p.off > 0.6 ? 1 : 0) | fights;
-      if (s.foot) apart.man(p.x, p.z, gives, busy, side);
-      else apart.horse(p.x, p.z, sin(p.h), cos(p.h), gives, busy, side);
+      const at = s.foot
+        ? apart.man(p.x, p.z, gives, busy, side)
+        : apart.horse(p.x, p.z, sin(p.h), cos(p.h), gives, busy, side);
+      apart.near(at, s.near.solid);
     }
   }
 
@@ -360,7 +362,7 @@ export class People {
     for (const p of s.crew) {
       if (k >= 0) {
         const at = [apart.x[k], apart.z[k++]];
-        if (s.near.solid.length && (at[0] !== p.x || at[1] !== p.z)) keepOut(s.near, at, s.room);
+        if (s.near.solid.length && (at[0] !== p.x || at[1] !== p.z)) keepOut(s.near, at, s.room * 0.7);
         [p.x, p.z] = at;
       }
       if (dt > 0) p.v += (min(9, hypot(p.x - p.ox, p.z - p.oz) / dt) - p.v) * min(1, dt * 6);

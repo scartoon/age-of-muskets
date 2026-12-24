@@ -2,7 +2,8 @@
 // circles overlap, both give way, the lighter one more. Men who meet head on pass each other on the right. Knows nothing of battles.
 import { ceil, floor, hypot, max, min, sqrt } from '../core/maths.js';
 
-const CELL = 1, // metres; no two circles may be larger together
+const WALL = 0.08, // metres left free before a wall
+  CELL = 1, // metres; no two circles may be larger together
   SIZE = 1 << 15, // of the table of cells
   RIGHT = 0.35; // share of the push that goes sideways between two who are on their way
 /** Radii in metres. A man is as wide as his shoulders; a horse is three circles in a row, 2.6 metres long with the rider's knees. */
@@ -23,6 +24,8 @@ export class Apart {
     this.was = new Uint8Array(4096);
     this.busy = new Uint8Array(4096); // 1 on his way, 2 the lying, 4 hand to hand
     this.side = new Uint8Array(4096);
+    this.from = new Int32Array(4096); // its first circle
+    this.walls = []; // houses and the like near a body: as 'solid' of Obstacles.near()
     this.of = new Int32Array(8192); // circles: whose, how far from his middle, radius
     this.ox = new Float32Array(8192);
     this.oz = new Float32Array(8192);
@@ -35,18 +38,20 @@ export class Apart {
 
   begin() {
     this.n = this.circles = 0;
+    this.walls.length = 0;
   }
 
   /** A body at x, z. gives: 0 for what cannot be moved. Returns its number, for place(). Give it circles next. */
   body(x, z, gives, busy = 0, side = 0) {
     const i = this.n++;
     if (i >= this.x.length)
-      for (const k of ['x', 'z', 'gives', 'busy', 'side', 'hot', 'was']) this[k] = grow(this[k], i + 1);
+      for (const k of ['x', 'z', 'gives', 'busy', 'side', 'hot', 'was', 'from']) this[k] = grow(this[k], i + 1);
     this.x[i] = x;
     this.z[i] = z;
     this.gives[i] = gives;
     this.busy[i] = busy;
     this.side[i] = side;
+    this.from[i] = this.circles;
     return i;
   }
 
@@ -70,6 +75,46 @@ export class Apart {
     const i = this.body(x, z, gives, busy, side);
     for (let k = -1; k < 2; k++) this.circle(i, s * k * BODY.long, c * k * BODY.long, BODY.horse);
     return i;
+  }
+
+  /** Body i must also keep out of these things. Whoever pushes him cannot push him into a wall. */
+  near(i, solid) {
+    if (solid.length) this.walls[i] = solid;
+  }
+
+  /** Moves whoever is in a wall out of it. first: look at all of them, else only at those just moved. */
+  clear(first) {
+    const { walls, hot, from, of, x, z, ox, oz, r, circles } = this;
+    let met = 0;
+    for (const k in walls) {
+      const i = +k;
+      if (!first && !hot[i]) continue;
+      for (let c = from[i]; c < circles && of[c] === i; c++)
+        for (const o of walls[i]) {
+          const dx = x[i] + ox[c] - o.x,
+            dz = z[i] + oz[c] - o.z,
+            R = r[c] + WALL;
+          if (o.round) {
+            const d = hypot(dx, dz);
+            if (d >= o.a + R) continue;
+            const by = (o.a + R - d) / (d || 1);
+            x[i] += (dx || 1) * by;
+            z[i] += dz * by;
+          } else {
+            const a = dx * o.c - dz * o.s,
+              b = dx * o.s + dz * o.c,
+              A = o.a + R - Math.abs(a),
+              B = o.b + R - Math.abs(b);
+            if (A <= 0 || B <= 0) continue;
+            const [p, q] = A < B ? [a < 0 ? -A : A, 0] : [0, b < 0 ? -B : B];
+            x[i] += p * o.c + q * o.s;
+            z[i] += q * o.c - p * o.s;
+          }
+          hot[i] = 1;
+          met++;
+        }
+    }
+    return met;
   }
 
   /** Moves everybody apart. rounds: how often to go over them. Returns how many still overlapped at the last look. */
@@ -114,6 +159,7 @@ export class Apart {
               for (let d = head[hash(a, b)]; d >= 0; d = next[d])
                 if (d !== c && X[d] === a && Z[d] === b) met += this.meet(c, d);
       }
+      met += this.clear(!k);
       if (!met) break;
     }
     return met;
@@ -133,11 +179,18 @@ export class Apart {
       q = dx * dx + dz * dz;
     if (q >= R * R) return 0;
     this.hot[a] = this.hot[b] = 1;
-    const l = sqrt(q),
-      nx = l > 1e-4 ? dx / l : a & 1 ? 1 : -1,
-      nz = l > 1e-4 ? dz / l : 0,
-      low = (busy[a] | busy[b]) & 2, // one can step over the fallen, and does so if there is no other way
-      m = (low ? min(0.1, (R - l) * 0.5) : (R - l) * 1.02) / g,
+    const l = sqrt(q);
+    let nx = l > 1e-4 ? dx / l : a & 1 ? 1 : -1,
+      nz = l > 1e-4 ? dz / l : 0;
+    if (l < R * 0.7 && (ox[c] || oz[c] || ox[d] || oz[d])) {
+      // two horses across each other: breast and croup must not push opposite ways, so they part from middle to middle
+      const X = x[a] - x[b],
+        Z = z[a] - z[b],
+        L = hypot(X, Z);
+      if (L > 0.05) [nx, nz] = [X / L, Z / L];
+    }
+    const low = (busy[a] | busy[b]) & 2, // one can step over the fallen, and does so if there is no other way
+      m = (low ? min(0.2, (R - l) * 0.7) : (R - l) * 1.02) / g,
       t = both & 1 && !low ? RIGHT : 0,
       px = (nx - nz * t) * m,
       pz = (nz + nx * t) * m;
@@ -145,7 +198,7 @@ export class Apart {
     z[a] += pz * gives[a];
     x[b] -= px * gives[b];
     z[b] -= pz * gives[b];
-    return low ? 0 : 1;
+    return low && l > R - 0.06 ? 0 : 1;
   }
 }
 

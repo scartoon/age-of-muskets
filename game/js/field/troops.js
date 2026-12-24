@@ -14,6 +14,7 @@ import { Rear } from '../alive/rear.js';
 import { Strays } from '../alive/strays.js';
 import { atan2, cos, floor, hypot, max, min, sin, sqrt, wrap } from '../core/maths.js';
 import { Apart, BODY, ground, touch } from './apart.js';
+import { gaps, tuck } from './gaps.js';
 import { keepOut, OPEN, part } from './obstacles.js';
 import { closed, divisions, extent, half, square, stand } from './shape.js';
 import { arms, handle, tell, slant } from './volleys.js';
@@ -29,7 +30,8 @@ import { People } from '../regiment/people.js';
 import { STEEL, Steel } from '../steel/steel.js';
 
 const { random } = Math; // looks only
-const SPOT = {};
+const SPOT = {},
+  WAY = {};
 const CAP = 16; // flag of Men.put()
 const BODIES = 12000; // most dead and wounded kept on the field; the oldest go first
 const WHERE = ['head', 'chest', 'chest', 'belly', 'leg']; // for those whose hit nobody saw
@@ -92,6 +94,7 @@ export class Troops {
     this.strays = new Strays(this); // who leaves the ranks unhurt
     this.afoot = new Dismounts(this); // dragoons who fight on foot, and their horses
     this.grenadiers = new Grenadiers(this);
+    this.things = []; // guns, limbers and carts that stand about: as in Obstacles, with side and slim for whoever wants to get at them
     this.about = []; // single riders and carts near the eye: { x, z }
     this.near = new Map(); // units drawn as men at the moment
     this.strength = new Map(); // men each unit had when last looked at
@@ -164,6 +167,7 @@ export class Troops {
       this.walk(s, units, dt);
       this.people?.walk(s, units, dt);
     }
+    this.things = []; // the guns and carts put themselves down again
     this.minds.notice();
     this.minds.hurt.move(dt);
     this.afoot.move(dt);
@@ -188,7 +192,7 @@ export class Troops {
             z = apart.z[k++];
           if (near.solid.length && (x !== s.px[i] || z !== s.pz[i])) {
             const p = [x, z];
-            keepOut(near, p, s.room);
+            keepOut(near, p, s.room * 0.7); // if they are shut in so closely that somebody was left in a wall
             s.px[i] = p[0];
             s.pz[i] = p[1];
           } else {
@@ -267,8 +271,10 @@ export class Troops {
         const pair = !!s.steel.pair[i], // two who fight know themselves how near they come
           gives = heavy * (pair ? 0.15 : s.off[i] < 0.35 ? 0.4 : 1),
           busy = (s.off[i] > 0.6 ? 1 : 0) | (pair ? 0 : fights);
-        if (foot) apart.man(s.px[i], s.pz[i], gives, busy, u.side);
-        else apart.horse(s.px[i], s.pz[i], sin(s.ph[i]), cos(s.ph[i]), gives, busy, u.side);
+        const at = foot
+          ? apart.man(s.px[i], s.pz[i], gives, busy, u.side)
+          : apart.horse(s.px[i], s.pz[i], sin(s.ph[i]), cos(s.ph[i]), gives, busy, u.side);
+        apart.near(at, s.near.solid);
       }
       this.people?.crowd(s, heavy, fights);
     }
@@ -282,7 +288,7 @@ export class Troops {
       const i = apart.body(b.x, b.z, 0, 2),
         l = b.figure === 'horse' ? 0.7 : 0.4,
         r = b.figure === 'horse' ? BODY.horse : BODY.low;
-      for (let k = -1; k < 2; k += 2) apart.circle(i, sin(b.h) * l * k, cos(b.h) * l * k, r);
+      for (let k = -1; k < 2; k++) apart.circle(i, sin(b.h) * l * k, cos(b.h) * l * k, r);
     }
   }
 
@@ -328,6 +334,7 @@ export class Troops {
         ox: new Float32Array(n), // where he stood before this step
         oz: new Float32Array(n),
         off: new Float32Array(n), // how far he is from his place
+        tuck: new Uint8Array(n), // has he left the line to go round something?
         rank: new Uint8Array(n), // counted from the front of the whole
         first: -1,
         ph: new Float32Array(n),
@@ -387,7 +394,19 @@ export class Troops {
         : extent(files, s.div, form).map((q, k, a) => q + (s.brace && s.div === 1 ? (k ? a[0] / 2 : 8) : 0)),
       loose = u.state === 'broken' ? 24 : 0;
     s.room = s.foot ? 0.4 : 0.9; // metres from a man's or a horse's middle to its side, and a little more
-    s.near = solid ? solid.near(s.x, s.z, s.h, wide + loose, deep + 2 + loose, s.room, s.late ?? 0) : OPEN;
+    s.line = s.div === 1 && !s.box && !s.brace && !loose; // files break off and come up again; everybody else just makes way
+    s.near = solid
+      ? solid.near(s.x, s.z, s.h, wide + loose, deep + 2 + loose, s.room, s.late ?? 0, {
+          early: s.line ? 45 : 0,
+          things: this.things
+            .filter(o => (o.x - s.x) ** 2 + (o.z - s.z) ** 2 < 40000)
+            .map(o => (o.slim && o.side !== u.side ? o.slim : o)),
+          spread: s.foot ? 1.3 : 2.6, // horses are nearly knee to knee already
+        })
+      : OPEN;
+    s.deep = deep;
+    s.gaps = s.line && s.near.blocks.length ? gaps(u, s.near.blocks, wide, deep, form, this.t) : [];
+    if (s.gaps.length) s.near.blocks = s.near.blocks.filter(e => !s.gaps.some(g => g.ids.includes(e.id)));
   }
 
   /** Has it horse at its side or back, and what does it do about it? */
@@ -447,10 +466,19 @@ export class Troops {
       { right, back } = this.spot(s, q),
       file = right + (seed - 0.5) * (0.22 + 13.8 * loose),
       b = back + (own - 0.5) * (0.24 + 33.8 * loose) - on,
-      l = s.near.solid.length ? part(s.near, file, -b) : file, // files part before a house and close up behind it
+      i = s.grid[q],
+      level = s.pike?.[i] && !s.u.fall ? pikes.between(s, i) : 0,
+      { right: r, ahead } = this.aside(s, level ? right + (file - right) * 0.4 + level : file, -b),
       k = cos(s.h),
       n = sin(s.h);
-    return [s.x - k * l - n * b, s.z + n * l - k * b];
+    return [s.x - k * r + n * ahead, s.z + n * r + k * ahead];
+  }
+
+  /** Files fall out before a house and come up again behind it; for a tree they only part. Returns WAY: right, ahead, tuck. */
+  aside(s, right, ahead) {
+    tuck(s.gaps, right, ahead, s.deep, s.form, WAY);
+    if (!WAY.tuck && s.near.solid.length) WAY.right = part(s.near, WAY.right, WAY.ahead);
+    return WAY;
   }
 
   /** A ball rolls up to them, and some get out of its way (js/shots.js): one step to the side, and back when it has gone by. */
@@ -643,7 +671,13 @@ export class Troops {
   }
 
   body(u, x, z, h, seed, t, foot = u.type !== 'horse') {
-    const horse = !foot;
+    const horse = !foot,
+      near = this.set.solid?.near(x, z, h, 1, 1, horse ? 1.3 : 0.9);
+    if (near?.solid.length) {
+      const p = [x, z]; // nobody lies in a wall
+      keepOut(near, p, horse ? 1.3 : 0.9);
+      [x, z] = p;
+    }
     return (this.bodies.list[this.bodies.at++ % BODIES] = {
       u,
       figure: horse ? 'horse' : 'musket',
@@ -744,7 +778,8 @@ export class Troops {
         d = hypot(dx, dz);
       if (d > s.late) s.late = min(150, d);
       s.off[i] = d;
-      s.rank[i] = SPOT.row;
+      s.tuck[i] = WAY.tuck ? 1 : 0;
+      s.rank[i] = WAY.tuck ? s.form.ranks - 1 : SPOT.row;
       s.turn[i] = SPOT.turn;
       if (dt > 0 && (d > 60 || jump || !this.minds.waits(s, i))) {
         if (d > (s.near.solid.length ? 150 : 60)) {
@@ -821,6 +856,7 @@ export class Troops {
       const seed = s.seed[i],
         pike = s.pike?.[i],
         r = s.rank[i],
+        point = steel && (!!s.brace || r % (s.form.ranks + 1) === 0), // those behind the first rank hold their bayonets up, clear of the backs before them
         moving = s.v[i] > (foot ? 0.25 : 0.3);
       if (this.steel.acts(s, i, dt));
       else if (this.grenadiers.acts(s, i));
@@ -830,12 +866,12 @@ export class Troops {
       else if (broken && moving) this.play(s, i, C.flee, dt, max(0.5, s.v[i] / 2.6), true);
       else if (moving) {
         const run = s.v[i] > 2.1;
-        this.play(s, i, run ? (steel ? C.chargeRun : C.run) : C.walk, dt, run ? s.v[i] / 3 : (this.way(s, i) * s.v[i]) / 1.35, true); // prettier-ignore
+        this.play(s, i, run ? (point ? C.chargeRun : C.run) : melee && steel ? C.portStep : C.walk, dt, run ? s.v[i] / 3 : (this.way(s, i) * s.v[i]) / 1.35, true); // prettier-ignore
       } else if (melee)
-        this.play(s, i, steel ? C.guard : C.ready, dt, 1, true); // those behind press up
+        this.play(s, i, point ? C.guard : C.ready, dt, 1, true); // those behind press up
       else if (foot && s.bay[i] !== +steel && s.guns.work[i] < 0) this.plug(s, i, steel, dt);
       else if (foot && handle(this, s, i, r, dt, this.flint(s, i)));
-      else this.play(s, i, steel ? C.guard : C.stand, dt, 0.9 + seed * 0.2, true);
+      else this.play(s, i, point ? C.guard : steel ? C.ready : C.stand, dt, 0.9 + seed * 0.2, true);
       if (s.bl[i] > 0) s.bl[i] = max(0, s.bl[i] - dt * 4.5);
       this.minds.bear(s, i);
       const sword = this.steel.sworded(s, i); // in his hand, and no musket

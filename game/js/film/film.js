@@ -94,7 +94,7 @@ export class Film {
     this.guns = new Guns(this.troops, this.scene, { reach: FILM.reach });
     this.between = new Between(this.troops, this.scene, B); // officers, messengers, carts
     this.glints = new Glints(B, this.smoke.fire, this.height, u => this.troops.has(u) || this.guns.has(u));
-    this.far = new Far(this.land, this.scene, B.units);
+    this.far = new Far(this.land, this.scene, B.units, this.solid, () => this.troops.things);
     this.picture = new Picture(this);
     this.slip = new Slip(this); // who is that?
     this.last = B.t;

@@ -14,7 +14,7 @@ import { PI, abs, atan2, ceil, cos, floor, hypot, max, min, sin, wrap } from '..
 import { handmade } from '../draw/kit.js';
 import { matchSmoke } from '../draw/match-smoke.js';
 import { LOOKROW } from '../draw/looks.js';
-import { keepOut, OPEN, part } from './obstacles.js';
+import { keepOut, OPEN, part, thing } from './obstacles.js';
 import { TEAM, Teams } from './teams.js';
 import { gait } from './troops.js';
 
@@ -40,6 +40,7 @@ export const GUN_SETTINGS = {
 };
 
 // what a man at the touch-hole of a small gun does lower down: see cannon/clips.js
+const CREW = 2.1; // metres to either side of a gun in which its men work
 const SMALL = Object.fromEntries(['gVent', 'gPrick', 'gPrime', 'gFire'].map(k => [C[k], C[k + '3']]));
 const HEAPS = [
   ['chest', 0.25],
@@ -160,6 +161,7 @@ export class Guns {
       }
       this.serve(s, dt);
       this.stand(s);
+      this.fence(s);
       this.shown.push(s);
     }
   }
@@ -328,6 +330,30 @@ export class Guns {
     } else if (g.shifts && abs(off) < 0.004) {
       g.shifts = false;
       g.base = g.h;
+    }
+  }
+
+  /** What troops go round: a gun with its crew at work, and its horses. Whoever wants to take it comes up to the gun itself. */
+  fence(s) {
+    const { things } = this.troops,
+      { side, state } = s.u,
+      left = state === 'broken' || state === 'gone';
+    for (const g of s.guns) {
+      const n = sin(g.h + PI * (g.about ?? 0)),
+        c = cos(g.h + PI * (g.about ?? 0)),
+        box = (from, to, a, o) => thing(g.x + n * from, g.z + c * from, g.x + n * to, g.z + c * to, a, side, o);
+      g.slim = box(-g.piece.trail, 1.2, 0.95, g.slim);
+      if (left) things.push(g.slim);
+      else {
+        g.wide = box(-6, 2.4, CREW, g.wide);
+        g.wide.slim = g.slim;
+        things.push(g.wide);
+      }
+      if (!g.team) continue;
+      const [a, b] = [g.team.line[0], g.team.line.at(-1)],
+        l = hypot(b.x - a.x, b.z - a.z) || 1,
+        [x, z] = [((b.x - a.x) / l) * 1.4, ((b.z - a.z) / l) * 1.4];
+      things.push((g.team.wide = thing(a.x - x, a.z - z, b.x + x, b.z + z, 1.35, side, g.team.wide)));
     }
   }
 

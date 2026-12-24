@@ -104,3 +104,29 @@ anything in their way and close up again behind it; nobody is ever drawn inside.
 | Fire to the sides and the rear, so some must face there                                               | Chandler, p. 103                                                                            | good for 1703; which ranks face about is ours |
 | The lane between two fronts back to back, with officers and drummers in it; how many go to the ends   | ours                                                                                        | guess                                         |
 | A battalion in divisions, one behind the other: its outer four files face outward, its last one about | ours                                                                                        | guess                                         |
+
+## Round a house
+
+A battalion or squadron that meets a house, a gun, a cart or anything else it cannot walk over keeps its front and its dressing. Only the
+files that would walk into it leave their places (`gaps.js`): they fall back behind their neighbours, go round at the nearer side in a
+short column, and run up to their places again on the far side, file by file. For a tree or a post a man just steps aside (`obstacles.js`).
+The same for men near the camera (`troops.js`) and far away (`film/far.js`, in the vertex shader). The battle itself no longer makes a unit
+narrower for one house, only for villages and roads.
+
+| What                                                       | Evidence                                                                                                                                                                                      | Confidence |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| Ranks broken on purpose at a house or wall, formed beyond  | Chandler, Art of Warfare in the Age of Marlborough, about p. 123: the battalion was "broken" and formed again round its colours; Schomberg liked it; it needed good discipline and was a risk | good       |
+| Only the files in the way go, the rest keep their dressing | Known from later drill; no text of 1690 found                                                                                                                                                 | fair       |
+| Behind which files they go, how fast, how many abreast     | OURS (`GAPS` in gaps.js)                                                                                                                                                                      | guess      |
+| Levelled pikes and bayonets of the ranks behind            | Pikes between the files, bayonets held up: OURS, so that nobody is run through by the man behind him. All three ranks level against foot: Giffart; Lynn p. 457                                | fair       |
+
+**Nobody inside anybody.** `apart.js` keeps men, horses, guns, limbers, carts, the fallen and walls apart, all solved together. Counted in
+64 places of four battles, for every 10,000 men and horses drawn near the camera:
+
+|                     | before | now      |
+| ------------------- | ------ | -------- |
+| touching another    | 44     | 6        |
+| well inside another | 23     | 1.3 to 2 |
+| in a wall           | 8      | 0        |
+
+What is left: horses in a squadron that turns or closes up, a few officers side by side, horses that stand over the fallen.

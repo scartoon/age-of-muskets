@@ -202,7 +202,21 @@ export class Dismounts {
       m.to = [T.x - k * l - s * b, T.z + s * l - k * b];
     }
     const foot = roles({ ...u, type: 'foot' }, files, FORM.ranks),
-      as = { u, form: FORM, files, div: 1, x: T.x, z: T.z, h: T.h, near, mess: 0, foot: true, calm: false };
+      as = {
+        u,
+        form: FORM,
+        files,
+        div: 1,
+        x: T.x,
+        z: T.z,
+        h: T.h,
+        near,
+        mess: 0,
+        foot: true,
+        calm: false,
+        gaps: [],
+        deep,
+      };
     for (const m of c.men) if (m.k !== undefined) m.to = this.troops.people.place(as, { role: foot[m.k], seed: m.seed, kind: foot[m.k].kind }, 0); // prettier-ignore
     c.faces = T.h;
     if (near.solid.length) for (const m of c.men) if (m.to) keepOut(near, m.to, 0.4);

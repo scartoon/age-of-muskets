@@ -61,7 +61,7 @@ export function tell(s, t, misfire) {
     from = wide - Math.floor(b * wide + 0.5), // files are numbered from the left
     to = max(from + 1, wide - Math.floor(a * wide + 0.5)),
     call = (i, stance) => {
-      if (!(i >= 0) || s.pike?.[i] || guns.work[i] >= 0 || guns.pull[i] > 0 || s.v[i] > 0.4) return 0;
+      if (!(i >= 0) || s.tuck[i] || s.pike?.[i] || guns.work[i] >= 0 || guns.pull[i] > 0 || s.v[i] > 0.4) return 0;
       guns.pull[i] = max(due, t + 1.6) + (random() - 0.25) * VOLLEY.slow;
       guns.stance[i] = stance;
       guns.shot[i] = guns.free[i] = 0;
@@ -76,7 +76,7 @@ export function tell(s, t, misfire) {
       let n = 0;
       for (let f = from; f < to; f++) {
         const i = grid[at(r, f)];
-        if (i >= 0 && !s.pike?.[i] && guns.work[i] < 0) n++;
+        if (i >= 0 && !s.tuck[i] && !s.pike?.[i] && guns.work[i] < 0) n++;
       }
       return n;
     };
