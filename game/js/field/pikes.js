@@ -13,6 +13,7 @@ export const PIKES = {
   box: 200, // metres from any horse, in the square
   apart: 1.3, // metres that they stay farther from the enemy hand to hand than the musketeers: a pike reaches four metres
   down: 1.1, // seconds in which a pike comes down, and goes up again
+  home: 0.45, // seconds until a thrust arrives
   lost: 0.7, // of a broken battalion's pikemen throw the pike away
 };
 
@@ -86,14 +87,16 @@ function danger(s, units) {
   let best = null,
     near = 1e9;
   for (const o of units) {
-    if (o.side === u.side || o.type === 'gun' || o.state === 'gone' || o.state === 'broken' || o.beaten) continue;
+    if (o.side === u.side || o.type === 'gun' || o.state === 'gone' || o.state === 'broken') continue;
+    if (o.beaten && o.state !== 'melee') continue;
     const d = hypot(o.x - u.x, o.z - u.z),
       melee = o.state === 'melee' && u.state === 'melee' && d < 60,
       on =
         o.type === 'horse'
           ? s.boxed
             ? d < PIKES.box
-            : d < PIKES.horse && (melee || (o.state === 'charging' && (!o.foe || o.foe === u)))
+            : d < PIKES.horse &&
+              (melee || (o.state === 'melee' && d < 45) || (o.state === 'charging' && (!o.foe || o.foe === u)))
           : melee || (u.state === 'moving' && u.b?.order === 'attack' && d < PIKES.foot);
     if (on && d < near) [best, near] = [o, d];
   }
@@ -117,14 +120,14 @@ export function handle(troops, s, i, r, dt) {
     v = s.v[i],
     go = v > 0.25,
     rate = 0.9 + seed * 0.2,
-    hands = u.state === 'melee',
-    horse = foe?.type === 'horse';
+    horse = foe?.type === 'horse',
+    hands = u.state === 'melee' || (horse && s.steel.on);
   if (u.state === 'broken')
     return void troops.play(s, i, !go ? C.pikeStand : troops.minds.drops(s, i, PIKES.lost) ? C.flee : C.pikeFlee, dt, max(0.5, v / 2.6), true); // prettier-ignore
   // the first two ranks set the heel to the foot against horse, the third and against foot all three hold it level (Giffart; Lynn, p. 457)
   const faces = !s.brace || !foe || abs(wrap(atan2(foe.x - s.px[i], foe.z - s.pz[i]) - s.h - s.turn[i])) < 1.2, // not those with their backs to them
     want = foe && r < 3 && faces && s.told > seed * 0.9,
-    way = horse && r < 2 && v < (s.how[i] === C.pikeBrace ? 0.5 : 0.1) ? C.pikeBrace : C.pikeLevel;
+    way = horse && r < (hands ? 1 : 2) && v < (s.how[i] === C.pikeBrace ? 0.5 : 0.1) ? C.pikeBrace : C.pikeLevel;
   if (s.low[i] === 0) s.how[i] = way;
   // from one to the other the pike goes up first
   if (want && s.how[i] !== way) s.low[i] = max(0, s.low[i] - (dt * 2) / PIKES.down);
@@ -136,9 +139,11 @@ export function handle(troops, s, i, r, dt) {
       hands &&
       r < 2 &&
       (s.clip[i] === C.pikeThrust ? s.ct[i] < CLIPS.foot[C.pikeThrust].dur : Math.random() < dt * 0.6)
-    )
-      troops.play(s, i, C.pikeThrust, dt, 1, false); // prettier-ignore
-    else troops.play(s, i, C.pikeLevel, dt, 1, false, CLIPS.foot[C.pikeLevel].dur);
+    ) {
+      const was = s.clip[i] === C.pikeThrust ? s.ct[i] : 0;
+      troops.play(s, i, C.pikeThrust, dt, 1, false);
+      if (was < PIKES.home && s.ct[i] >= PIKES.home) troops.steel.pricks(s, i);
+    } else troops.play(s, i, C.pikeLevel, dt, 1, false, CLIPS.foot[C.pikeLevel].dur);
   } else if (low > 0) troops.play(s, i, s.how[i], dt, 1, false, low * CLIPS.foot[s.how[i]].dur);
   else if (go) {
     const slope = (s.calm || s.div > 1) && !s.boxed; // on the march it lies on the shoulder; near the enemy it is carried upright

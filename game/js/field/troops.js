@@ -23,6 +23,7 @@ import { hurts, lie } from '../minds/lying.js';
 import { Minds } from '../minds/minds.js';
 import { byBall, goesDown, moves } from '../minds/struck.js';
 import { People } from '../regiment/people.js';
+import { STEEL, Steel } from '../steel/steel.js';
 
 const { random } = Math; // looks only
 const SPOT = {};
@@ -77,6 +78,7 @@ export class Troops {
     this.apart = new Apart(); // nobody inside anybody
     this.people = this.set.people ? new People(this) : null;
     this.minds = new Minds(this); // what each of them notices and feels
+    this.steel = new Steel(this); // how they fight hand to hand
     this.loose = new Loose(this.minds); // horses without riders
     this.rear = new Rear(this); // where the surgeons work
     this.care = new Care(this.minds); // who comes to the fallen
@@ -107,7 +109,7 @@ export class Troops {
     this.minds.begin(units, eye);
     for (const u of units) {
       if (u.type === 'gun') continue;
-      const lost = max(0, floor((this.strength.get(u) ?? u.men) - u.men));
+      const lost = max(0, floor(this.strength.get(u) ?? u.men) - floor(u.men));
       this.strength.set(u, u.men);
       const on =
         u.state !== 'gone' &&
@@ -120,8 +122,9 @@ export class Troops {
         if (u.state !== 'gone') for (let k = 0; k < lost; k++) this.fallUnseen(u);
         continue;
       }
-      if (s) for (let k = 0; k < lost; k++) this.fall(s);
-      else this.near.set(u, (s = this.muster(u)));
+      if (s) {
+        if (!(lost && this.steel.owe(s, lost))) for (let k = 0; k < lost; k++) this.fall(s);
+      } else this.near.set(u, (s = this.muster(u)));
       this.glide(s, dt);
       this.loosen(s, dt);
       s.box = s.foot ? closed(u, t) : 0;
@@ -137,6 +140,7 @@ export class Troops {
       if (s.foot) answer(s, t);
       this.look(s);
       this.minds.watch(s, units);
+      this.steel.watch(s, dt);
       this.minds.think(s, dt);
       if (u.jumped?.length) this.jump(s);
       this.walk(s, units, dt);
@@ -232,8 +236,9 @@ export class Troops {
         fights = u.state === 'melee' ? 4 : 0;
       for (const i of grid) {
         if (i < 0) continue;
-        const gives = heavy * (s.off[i] < 0.35 ? 0.4 : 1),
-          busy = (s.off[i] > 0.6 ? 1 : 0) | fights;
+        const pair = !!s.steel.pair[i], // two who fight know themselves how near they come
+          gives = heavy * (pair ? 0.15 : s.off[i] < 0.35 ? 0.4 : 1),
+          busy = (s.off[i] > 0.6 ? 1 : 0) | (pair ? 0 : fights);
         if (foot) apart.man(s.px[i], s.pz[i], gives, busy, u.side);
         else apart.horse(s.px[i], s.pz[i], sin(s.ph[i]), cos(s.ph[i]), gives, busy, u.side);
       }
@@ -265,7 +270,7 @@ export class Troops {
   muster(u) {
     const foot = u.type === 'foot',
       form = this.set[u.type],
-      n = u.men,
+      n = floor(u.men), // a rule of the battle may leave a fraction
       files = ceil(u.men0 / form.ranks),
       s = {
         u,
@@ -307,6 +312,7 @@ export class Troops {
     this.braces(s, this.t);
     this.look(s);
     this.minds.muster(s);
+    this.steel.muster(s);
     this.fresh = true;
     if (pikes.has(u)) {
       pikes.arm(s, n);
@@ -353,6 +359,7 @@ export class Troops {
   }
 
   leave(s) {
+    for (; s.steel.owes > 0; s.steel.owes--) this.fallUnseen(s.u);
     this.near.delete(s.u);
     this.people?.leave(s);
   }
@@ -420,11 +427,11 @@ export class Troops {
   }
 
   // ---------- losses ----------
-  /** One man of a unit in view falls, most often in front; those behind him in his file step up. */
-  fall(s) {
+  /** One man of a unit in view falls, most often in front; those behind him in his file step up. at: his place in the grid, if he was struck hand to hand. */
+  fall(s, at = -1) {
     const { grid, files, form } = s,
       hit = this.struck(s.u),
-      own = hit ? this.manAt(s, hit) : -1;
+      own = hit ? this.manAt(s, hit) : at;
     for (let tries = 0; tries < 20; tries++) {
       const r = min(form.ranks - 1, floor(-Math.log(1 - random()) * 0.9)),
         q = own >= 0 && !tries ? own : r * files + floor(random() * files),
@@ -433,7 +440,7 @@ export class Troops {
       const ball = byBall(hit),
         fate = s.foot ? (ball && hit.v < 22 ? 1 : this.minds.hurt.fate(s.u, ball)) : 0; // a ball that only rolls breaks feet and legs
       const row = LOOKROW[s.u.look] ?? 0,
-        how = cause(hit, s.u),
+        how = at < 0 ? cause(hit, s.u) : 'steel',
         { threat } = s.mind,
         // a musket ball comes from the front, more or less: from those he fights
         way =
@@ -453,8 +460,9 @@ export class Troops {
         goesDown(b, hit, { h: s.ph[i], v: s.v[i], lives, solid: this.set.solid });
         b.by = how;
         if (ball && s.foot) this.torn(b, hit);
-        if (!s.foot && !ball && random() < LOOSE.share) this.unhorse(b, s.mind.threat);
-      }
+        if (!s.foot && !ball && random() < (at < 0 ? LOOSE.share : STEEL.loose)) this.unhorse(b, s.mind.threat);
+        this.steel.falls(s, i, b);
+      } else this.steel.falls(s, i);
       const up = hit?.up ?? { head: 1.6, chest: 1.3, belly: 1.05, leg: 0.7, arm: 1.25 }[this.minds.hurt.where] ?? 1.2;
       this.set.blood?.hit(gone ?? { row }, {
         x: s.px[i],
@@ -545,18 +553,15 @@ export class Troops {
   /** Only the rider was struck: he lies there, and his horse runs off without him. */
   unhorse(b, from, unseen = false) {
     this.loose.add(b.u, b.x, b.z, b.h, b.seed, b.row, from, unseen);
-    const falls = FOOT_FALLS[floor(random() * FOOT_FALLS.length)];
     Object.assign(b, {
       figure: 'person',
-      clip: falls,
-      was: falls,
+      clip: C.fromSaddle,
+      was: C.fromSaddle,
       wasT: 0,
       slide: null,
       bears: 2,
-      t: unseen ? 9 : 0.5,
+      t: unseen ? 9 : 0,
     });
-    b.x += cos(b.h) * 0.9;
-    b.z -= sin(b.h) * 0.9;
   }
 
   fallUnseen(u) {
@@ -654,6 +659,7 @@ export class Troops {
       if (i < 0) continue;
       s.ox[i] = s.px[i];
       s.oz[i] = s.pz[i];
+      if (this.steel.leads(s, i, q, dt)) continue;
       if (broken) {
         s.off[i] = 1;
         if (hypot(s.px[i] - s.x, s.pz[i] - s.z) > u.w / 2 + 90) {
@@ -760,21 +766,22 @@ export class Troops {
         pike = s.pike?.[i],
         r = s.rank[i],
         moving = s.v[i] > (foot ? 0.25 : 0.3);
-      if (!foot) (u.does && !moving && alive.act(this, s, i, dt)) || this.ride(s, i, dt, melee, moving);
+      if (this.steel.acts(s, i, dt));
+      else if (!foot) (u.does && !moving && alive.act(this, s, i, dt)) || this.ride(s, i, dt);
       else if (u.does && !moving && alive.act(this, s, i, dt));
       else if (pike) pikes.handle(this, s, i, r, dt);
       else if (broken && moving) this.play(s, i, C.flee, dt, max(0.5, s.v[i] / 2.6), true);
       else if (moving) {
         const run = s.v[i] > 2.1;
         this.play(s, i, run ? (steel ? C.chargeRun : C.run) : C.walk, dt, run ? s.v[i] / 3 : (this.way(s, i) * s.v[i]) / 1.35, true); // prettier-ignore
-      } else if (melee) {
-        s.bay[i] = steel ? 1 : 0;
-        this.fight(s, i, r, steel, dt);
-      } else if (foot && s.bay[i] !== +steel && s.guns.work[i] < 0) this.plug(s, i, steel, dt);
+      } else if (melee)
+        this.play(s, i, steel ? C.guard : C.ready, dt, 1, true); // those behind press up
+      else if (foot && s.bay[i] !== +steel && s.guns.work[i] < 0) this.plug(s, i, steel, dt);
       else if (foot && handle(this, s, i, r, dt, fusil(seed, u.side)));
       else this.play(s, i, steel ? C.guard : C.stand, dt, 0.9 + seed * 0.2, true);
       if (s.bl[i] > 0) s.bl[i] = max(0, s.bl[i] - dt * 4.5);
       this.minds.bear(s, i);
+      const sword = this.steel.sworded(s, i); // in his hand, and no musket
       const near = this.men.put(
         pike ? 'pike' : foot ? 'musket' : 'horse',
         s.px[i],
@@ -785,13 +792,14 @@ export class Troops {
         s.pc[i],
         s.pt[i],
         s.bl[i],
-        this.bears(s, i),
+        sword ? (this.bears(s, i) & 4) | 2 : this.bears(s, i),
         row,
         seed,
         min(1, s.fired[i] / 9) + (s.gore?.[i] ? stain('spatter', 0, s.gore[i]) : 0),
         u.side,
       );
-      if (pike) this.arms.put(near, pikes.sword(s, i), s, i, row);
+      if (sword || (!foot && s.steel.on)) this.steel.tools(near, s, i, row);
+      else if (pike) this.arms.put(near, pikes.sword(s, i), s, i, row);
       else if (foot)
         this.kit.put(
           near,
@@ -852,26 +860,14 @@ export class Troops {
     this.set.onShot?.(...p, s.u);
   }
 
-  /** Hand to hand: the first two ranks strike and guard, the rest press up behind. */
-  fight(s, i, r, steel, dt) {
-    const strike = steel ? C.thrust : C.club,
-      idle = steel ? C.guard : C.ready;
-    const near = this.minds.gap(s, i) < 2.6;
-    if (r > 1) this.play(s, i, idle, dt, 1, true);
-    else if (s.clip[i] === strike) {
-      if (this.play(s, i, strike, dt, 1, false)) this.play(s, i, idle, dt, 1, true);
-    } else this.play(s, i, near && random() < dt * 0.8 ? strike : idle, dt, 1, true);
-    if (s.clip[i] === strike && s.pc[i] !== strike && s.bl[i] === 1) {
-      s.ct[i] = 0;
-      this.minds.blow(s, i);
-    }
-  }
-
-  ride(s, i, dt, melee, moving) {
+  ride(s, i, dt) {
     const v = s.v[i];
-    if (!melee && v < 1 && (s.clip[i] === C.hRear ? s.ct[i] < CLIPS.horse[C.hRear].dur : this.minds.rears(s, i)))
+    if (
+      s.u.state !== 'melee' &&
+      v < 1 &&
+      (s.clip[i] === C.hRear ? s.ct[i] < CLIPS.horse[C.hRear].dur : this.minds.rears(s, i))
+    )
       return void this.play(s, i, C.hRear, dt, 1, false);
-    if (melee && !moving) return void this.play(s, i, C.hMelee, dt, 0.8 + s.seed[i] * 0.4, true);
     const [clip, rate] = gait(v);
     this.play(s, i, clip, dt, rate, true);
   }
