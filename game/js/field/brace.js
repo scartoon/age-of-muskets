@@ -2,6 +2,7 @@
 //   'fold'   the outer quarter of the line wheels back, and the battalion stands in an L; side 1 is its left end, -1 its right end
 //   'about'  the two rear ranks face about, back to back with the others; whole: all ranks do
 //   'ends'   grenadiers and a few pikes run to both ends and face outward, also on the march
+//            tail: on the march with horse behind it, the grenadiers go behind the battalion instead, and face about when it halts
 //   'both'   'about' and 'ends'
 // A battalion in divisions, one behind the other, has no room for that: its outer files face outward, and its last division about.
 // Here are the places of the men, close by and far off, and who levels at the horsemen. Evidence: README.md, "Against horse at the side or back".
@@ -13,6 +14,8 @@ export const BRACE = {
   end: 20, // men taken from the rear rank for each end, and
   pikes: 6, // pikemen
   wide: 10, // files of those who guard an end
+  tail: 10, // metres from the rear rank to those who follow behind. OURS
+  broad: 13, // their files on each side of the middle
   paces: 21, // metres, 25 to 30 paces of 2.5 feet: they hold their fire until then
   outer: 4, // files on each side of a column that face outward. OURS
   sees: 1, // radians: he fires at those this far from straight before him
@@ -30,7 +33,7 @@ export function braced(u, t) {
   const b = u.brace;
   if (!b || !KINDS[b.kind] || u.type !== 'foot' || u.box || u.state === 'broken') return null;
   const k = b.back ? (b.back - t) / HOME[b.kind] : (t - b.t) / max(1, b.ready - b.t);
-  return { kind: b.kind, side: b.side || 1, whole: !!b.whole, k: ease(k) };
+  return { kind: b.kind, side: b.side || 1, whole: !!b.whole, tail: !!b.tail, halted: !(u.speed > 0.2), k: ease(k) };
 }
 
 /** Who goes to the ends: a number for each place in the grid. Called when it begins. */
@@ -65,6 +68,17 @@ export function bend(o, q, files, { ranks, file, rank }, b, end = 0) {
     { kind, side, k } = b,
     deep = (ranks - 1) / 2;
   o.turn = 0;
+  if (b.tail) {
+    if (end && k > 0.02) {
+      const n = abs(end) - 1,
+        row = floor(n / BRACE.broad);
+      o.right = (end > 0 ? -1 : 1) * ((n % BRACE.broad) + 0.5) * file;
+      o.back = deep * rank + BRACE.tail + row * rank;
+      o.turn = b.halted ? -3.1 : 0;
+      o.row = b.halted ? 1 - row : row;
+    }
+    return o;
+  }
   if (end && (kind === 'ends' || kind === 'both')) {
     const n = abs(end) - 1,
       out = end > 0 ? -1 : 1, // his left end is where 'right' is less than nothing
@@ -116,7 +130,7 @@ export function face(o, q, files, { ranks }, n, b) {
     turns = k > 0.15 + 0.5 * ((q * 0.618) % 1),
     both = kind === 'ends' || kind === 'both';
   o.turn = 0;
-  if (!turns) return o;
+  if (!turns || b.tail) return o;
   if ((kind === 'about' || kind === 'both') && (b.whole || d === n - 1)) {
     o.turn = -3.1;
     o.row = ranks - 1 - r;
@@ -137,14 +151,17 @@ export function sheltered(b, ranks, r, back) {
 }
 
 /** For the graphics card: the same as numbers. */
-export const told = b => (b ? [b.kind === 'fold' ? b.side : b.whole ? 5 : KINDS[b.kind], b.k] : [0, 0]);
+export const told = b =>
+  b ? [b.kind === 'fold' ? b.side : b.whole ? 5 : b.tail ? (b.halted ? 7 : 6) : KINDS[b.kind], b.k] : [0, 0];
 /** bend() for the far view. l: to the right, k: to the front, turn; b: the two numbers of told(). */
 export const BEND_GLSL = `void bend(float q,float files,float ranks,float file,float rank,float n_,vec2 b,float own,inout float l,inout float k,inout float turn){
-  if(b.x==0.) return; if(n_>1.){ if(b.y<.15+.5*own) return; float c=files-1.-mod(q,files), per=ceil(files/n_-.001), d=floor(c/per), R=c-d*per, L=min(per,files-d*per)-1.-R;
+  if(b.x==0.||b.x>5.5&&n_>1.) return; if(n_>1.){ if(b.y<.15+.5*own) return; float c=files-1.-mod(q,files), per=ceil(files/n_-.001), d=floor(c/per), R=c-d*per, L=min(per,files-d*per)-1.-R;
     if(b.x==5.||(b.x==2.||b.x==4.)&&d==n_-1.) turn=-3.1; else if(L<${BRACE.outer}.&&(b.x==3.||b.x==4.||b.x==1.)) turn=1.5708; else if(R<${BRACE.outer}.&&(b.x==3.||b.x==4.||b.x==-1.)) turn=-1.5708; return; }
   float c=mod(q,files), r=floor(q/files), e=min(c,files-1.-c), out_=c<files*.5?-1.:1.;
   if(abs(b.x)==1.){ float per=floor(files/4.), n=b.x>0.?c:files-1.-c; if(n>=per) return;
     float a=b.y*1.570796, d=(per-n-.5)*file, f=r*rank; l=-b.x*(((files-1.)*.5-per+.5)*file+d*cos(a)+(ranks*rank-f)*sin(a)); k=(ranks-1.)*.5*rank-d*sin(a)-f*cos(a); turn=b.x*a; return; }
+  if(b.x>5.5){ if(r==ranks-1.&&e<${(BRACE.end + BRACE.pikes).toFixed(1)}){ float row=floor(e/${BRACE.broad}.); vec2 to=vec2(out_*(mod(e,${BRACE.broad}.)+.5)*file,-(ranks-1.)*.5*rank-${BRACE.tail.toFixed(1)}-row*rank);
+    l=mix(l,to.x,b.y); k=mix(k,to.y,b.y); if(b.x>6.5) turn=-3.1*step(.5,b.y); } return; }
   if(b.x>2.5&&b.x<4.5&&r==ranks-1.&&e<${(BRACE.end + BRACE.pikes).toFixed(1)}){ float row=floor(e/${BRACE.wide}.); vec2 to=vec2(out_*(files*file*.5+3.6-row*1.1),-(mod(e,${BRACE.wide}.)-${((BRACE.wide - 1) / 2).toFixed(1)})*file);
     l=mix(l,to.x,b.y); k=mix(k,to.y,b.y); turn=-out_*1.570796*step(.5,b.y); return; }
   if(b.x==3.) return; bool all_=b.x==5.; if(!all_&&r<ranks-${BRACE.rear}.) return; if(!all_) k-=${BRACE.lane.toFixed(1)}*b.y; if(b.y>.15+.5*own) turn=-3.1; }`;
