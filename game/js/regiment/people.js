@@ -2,6 +2,7 @@
 // chaplain and the surgeon; on horseback the captain, the cornets with the standards, trumpeters, a kettledrummer. They come on top of
 // the unit's men and decide nothing. Which there are and where they stand is in roles(), below. The evidence is in README.md.
 import * as THREE from 'three';
+import { onFoot } from '../afoot/rules.js';
 import { AHEAD, person, preaches } from '../alive/alive.js';
 import { C, CLIPS } from '../content/clips.js';
 import { atan2, cos, floor, hypot, max, min, round, sin, wrap } from '../core/maths.js';
@@ -36,7 +37,7 @@ const livery = u =>
  * Everyone's place. c, r: the file (from the left) and rank he goes by; aside, back: metres to the right of that man and behind him.
  * fore: his place when no enemy is near. col: his place when the unit marches in divisions.
  */
-function roles(u, files, ranks) {
+export function roles(u, files, ranks) {
   const list = [],
     add = (kind, o) => list.push({ kind, aside: 0, back: 0, ...o }),
     last = ranks - 1,
@@ -50,6 +51,16 @@ function roles(u, files, ranks) {
     const dragoons = /dragon/i.test(u.name);
     for (let k = 0; k < n; k++) add(dragoons ? 'dragoonDrummer' : 'trumpeter', { c: k % 2 ? 0 : files - 1, r: 1, aside: (k % 2 ? -1 : 1) * 1.7, back: floor(k / 2) * 3.6 - 0.6 }); // prettier-ignore
     if (!dragoons && first) add('kettledrummer', { c: mid - 4, r: last, back: 3.7 });
+    return list;
+  }
+  if (onFoot(u)) {
+    // dragoons who have got down: the same people in the same order as on horseback, for each is still himself
+    const n = max(2, round(u.men0 / PEOPLE.company)),
+      lane = -0.475;
+    add('officer', { c: mid + 1, r: last, aside: lane, back: 2.7, fore: { r: 0, back: -3 } });
+    for (const [c, r, aside, back] of [[0, 0, -1, 0], [files - 1, 0, 1, 0], [mid + 5, last, lane, 2.8]]) add('officer', { c, r, aside, back }); // prettier-ignore
+    for (let k = 0; k < 2; k++) add('ensign', { c: mid - 1 + k * 3, r: last, aside: lane, back: 0.9, flag: k });
+    for (let k = 0; k < n; k++) add('drummer', { c: k % 2 ? 2 : files - 3, r: last, aside: lane, back: 2.9 + floor(k / 2) * 1.5 }); // prettier-ignore
     return list;
   }
   const n = max(4, round(u.men0 / PEOPLE.company)),
@@ -132,6 +143,7 @@ export class People {
       if (role.flag === undefined && (seed * 331) % 1 > left) continue; // he has fallen before
       const { kind } = role,
         p = {
+          k,
           role,
           kind,
           seed,
@@ -173,6 +185,7 @@ export class People {
   dress(kind, u) {
     if (kind === 'sergeant') return u.look;
     if (kind === 'priest' || kind === 'surgeon') return kind;
+    if (onFoot(u) && kind !== 'drummer') return kind === 'ensign' ? u.look : u.side ? 'capA' : 'capF';
     if (kind === 'officer' || kind === 'ensign') return u.side ? 'offA' : 'offF';
     if (kind === 'captain') return u.side ? 'capA' : 'capF';
     if (kind === 'cornet') return u.look;
@@ -369,7 +382,7 @@ export class People {
     Object.assign(b, { row: p.row, kind: p.kind });
     if (s.foot) Object.assign(b, { figure: 'person', bears: 2 });
     goesDown(b, ball, { h: p.h, v: p.v });
-    b.thing = s.foot ? THING[p.kind] : undefined;
+    b.thing = s.foot && !(p.kind === 'officer' && onFoot(u)) ? THING[p.kind] : undefined;
     if (!p.flag) return;
     // the colour lies where it fell until somebody takes it up
     Object.assign(p.flag, { held: 0, drops: 1 });
@@ -378,6 +391,12 @@ export class People {
       .filter(o => !o.flag && (s.foot ? o.kind === 'sergeant' || o.kind === 'officer' : o.kind === 'captain'))
       .sort((a, o) => hypot(a.x - p.x, a.z - p.z) - hypot(o.x - p.x, o.z - p.z))[0];
     if (next) Object.assign(next, { flag: p.flag, after: p.flag, role: p.role, kind: p.kind, off: 99 });
+  }
+
+  /** One of them has a thing in his hands while somebody else moves him: js/afoot/. now: as in Men.put(). */
+  gives(thing, { x, z, h, seed }, now, row, figure = 'musket') {
+    const { men } = this.troops;
+    men.pose(this.things[thing], figure, x, men.height(x, z), z, h, ...now, 0, row, seed, 0.1, 1);
   }
 
   /** What a fallen man had in his hands lies with him. */
@@ -453,7 +472,7 @@ export class People {
         ? pick('colShoulder', 'colMarch', 'colHipRun')
         : pick('colHip', 'colHipWalk', 'colHipRun');
     if (p.task >= 0 && p.push && !run) return [C[kind === 'sergeant' ? 'armPush' : 'armUrge'], 1];
-    if (kind === 'officer' || kind === 'sergeant') return pick('armPlant', 'armTrail', 'armRun');
+    if ((kind === 'officer' && !onFoot(u)) || kind === 'sergeant') return pick('armPlant', 'armTrail', 'armRun');
     const plays = beat && u.state === 'moving';
     if (kind === 'drummer') {
       if (plays && !run) return go ? [C.drMarch, pace] : [C.drBeat, 1];
@@ -519,7 +538,7 @@ export class People {
         else if (hands === 'K' || hands === 'D') draw(p.kind === 'kettledrummer' ? 'kettles' : 'sideDrum');
         continue;
       }
-      if (THING[p.kind] && !p.after) draw(THING[p.kind]);
+      if (THING[p.kind] && !p.after && !(p.kind === 'officer' && onFoot(u))) draw(THING[p.kind]);
       if (!near) continue;
       if (p.kind === 'drummer') draw('sticks');
       else if (p.kind === 'officer' || p.kind === 'ensign') draw('sash');

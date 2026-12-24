@@ -3,6 +3,7 @@
 // Each entry: name, seconds, loops. Add new ones at the end of a list, and a pose of the same name in poses.js.
 
 import { CARE_CLIPS } from '../alive/care-clips.js';
+import { AFOOT_CLIPS } from '../afoot/clips.js';
 import { ALIVE_CLIPS, ALIVE_RIDES } from '../alive/clips.js';
 import { GUN_CLIPS, MORE_GUN_CLIPS } from '../cannon/clips.js';
 import { FOOT_CLIPS, HORSE_CLIPS } from '../impact/clips.js';
@@ -25,7 +26,7 @@ const foot = [
   ['reloadMatchB', 40, 0], ['reloadFlintB', 34, 0], // with charges from a bandolier
   ['drawBayonet', 5, 0], ['await', 11, 1], ['stoopFire', .8, 0],
   ...PEOPLE_CLIPS, ...PIKE_CLIPS, ...ALIVE_CLIPS, ...MORE_GUN_CLIPS, ...CARE_CLIPS, ...LYING_CLIPS,
-  ...STEEL_CLIPS,
+  ...STEEL_CLIPS, ...AFOOT_CLIPS,
 ];
 // prettier-ignore
 const horse = [

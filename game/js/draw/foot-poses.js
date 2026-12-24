@@ -2,6 +2,7 @@
 // Loading and the bayonet are in load-poses.js, with the moments of their sounds. js/sound/fight.js times its sounds by the steps of
 // thrust, club and pikeThrust: change both together.
 import { sin, cos, PI } from '../core/maths.js';
+import { afootPoses } from '../afoot/clips.js';
 import { carePoses } from '../alive/care-clips.js';
 import { alivePoses } from '../alive/clips.js';
 import { gunnerPoses } from '../cannon/clips.js';
@@ -468,4 +469,5 @@ Object.assign(
   carePoses({ track, gait, flat, REST }),
   lyingPoses({ flat, REST, dead, off }),
   steelPoses({ track, breathe, flat, gait, CHARGE, PORT, REST }),
+  afootPoses({ track, gait, flat, REST }),
 );

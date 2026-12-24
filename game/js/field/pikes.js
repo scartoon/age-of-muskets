@@ -7,7 +7,7 @@ import { behind } from './shape.js';
 
 export const PIKES = {
   share: F.pikeShare, // of the men
-  none: /fusiliers|bombardiers/i, // regiments of the artillery: no pikes
+  none: /fusiliers|bombardiers|dragons|dragoons/i, // regiments of the artillery, and dragoons on foot: no pikes
   foot: 75, // metres, a hundred paces: the pikes come down against foot when attacking
   horse: 140, // metres from horse that is charging the battalion
   box: 200, // metres from any horse, in the square

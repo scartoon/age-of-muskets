@@ -1,6 +1,7 @@
 // What goes on in each man near the eye: what he notices, how afraid he is, where he looks and what he does about it. The rules are the
 // same for every man in every battle; what differs is his courage and what happens near him. He only shows what the battle has
 // decided: nobody here is hit, breaks or rallies unless his unit does. The evidence is in README.md.
+import { formOf } from '../afoot/rules.js';
 import { C } from '../content/clips.js';
 import { LOADING } from '../draw/load-poses.js';
 import { ground } from '../field/apart.js';
@@ -102,7 +103,7 @@ export class Minds {
     this.formed.length = 0;
     for (const u of units)
       if (u.type !== 'gun' && up(u) && hypot(u.x - eye.x, u.z - eye.z) - u.w / 2 < R)
-        this.formed.push(ground(u, this.troops.set[u.type]));
+        this.formed.push(ground(u, formOf(u, this.troops.set)));
   }
 
   /** What has happened reaches those who are near enough. */

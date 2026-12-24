@@ -2,6 +2,7 @@
 // card works out where each stands from his unit's line in a small table, so sixty thousand of them cost the processor next to nothing.
 // Close to, Troops and Guns (js/field/) draw the same men properly; they stand in the same places, so the change hardly shows.
 import * as THREE from 'three';
+import { afar, dragoons, filesOf, FORM, formOf, onFoot } from '../afoot/rules.js';
 import { ceil, floor, max, min } from '../core/maths.js';
 import { sides, SUN, time } from '../draw/light.js';
 import { FLAGS } from '../draw/flags.js';
@@ -108,7 +109,7 @@ export class Far {
     this.ball = new THREE.Sphere();
     this.frustum = new THREE.Frustum();
     this.m = new THREE.Matrix4();
-    const of = (...types) => units.filter(u => types.includes(u.type)),
+    const of = (...types) => units.filter(u => types.includes(u.type) || (types[0] === 'foot' && dragoons(u))),
       most = list => list.reduce((a, u) => max(a, u.men0), 1);
     this.kinds = [
       this.kind('foot', of('foot'), most(of('foot'))),
@@ -139,6 +140,7 @@ export class Far {
         vec4 unit(int k){ return texelFetch(uUnits,ivec2(k,gl_InstanceID/${each}),0); } uniform vec3 uPaint[11]; uniform vec3 uSun;
         vec3 stand(vec3 p,inout vec3 n,bool shadow){ vec4 a=unit(0),b=unit(1),e=unit(2),f=unit(3),g=unit(4); float q=float(gl_InstanceID%${each}), seed=fract((q+1.)*.618034+f.w*7.13)*.998+.001, own=fract(seed*917.), loose=b.z==1.?1.:0., l,k, turn=0.;
           if(q>=b.w) return vec3(1e9);
+          ${kind === 'horse' ? 'if(unit(5).x>.5&&(aPaint<.5||(aPaint>2.5&&aPaint<4.5))) return vec3(1e9); // their riders fight on foot' : ''}
           ${
             kind === 'foot'
               ? `vec4 pk=unit(5); float file_=mod(q,b.x), row_=floor(q/b.x); // the pikemen: in the middle, or round the outside of the square (js/field/pikes.js)
@@ -217,24 +219,29 @@ export class Far {
   }
 
   /** now: seconds of battle. near(u): is this unit drawn properly? seen(u): may the player see it? view: screen points to the metre, one metre from the eye. */
-  frame(cam, near, seen, view, now = 0) {
+  frame(cam, near, seen, view, now = 0, camp = () => false) {
     this.view.value = view;
     this.frustum.setFromProjectionMatrix(this.m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     for (const { kind, units, each, table, t, dress, meshes } of this.kinds) {
       let n = 0;
       for (const u of units) {
-        if (u.state === 'gone' || !(u.men > 0) || near(u) || !seen(u)) continue;
-        this.ball.center.set(u.x, this.land.height(u.x, u.z), u.z);
-        this.ball.radius = max(u.w, u.full ?? 0) / 2 + 25;
+        if (u.state === 'gone' || !(u.men > 0) || !seen(u)) continue;
+        const off = afar(u, now), // dragoons fighting on foot: their horses wait elsewhere
+          horses = off && kind === 'horse',
+          p = horses ? u.afoot : (off?.line ?? u);
+        if (horses ? !off.horses || camp(u) : near(u)) continue;
+        if (kind === 'foot' && !off?.down && dragoons(u)) continue;
+        this.ball.center.set(p.x, this.land.height(p.x, p.z), p.z);
+        this.ball.radius = max(u.w, u.full ?? 0, u.afoot?.w ?? 0) / 2 + 25;
         if (!this.frustum.intersectsSphere(this.ball)) continue;
         const at = n++ * COLUMNS * 4,
-          form = SETTINGS[u.type],
+          form = horses ? SETTINGS.horse : kind === 'foot' && off ? FORM : formOf(u, SETTINGS),
           d = dress.get(u);
-        table[at] = u.x;
-        table[at + 1] = u.z;
-        table[at + 2] = u.h;
-        table[at + 3] = u.w;
-        table[at + 4] = form ? max(2, ceil(u.men0 / form.ranks)) : 1;
+        table[at] = p.x;
+        table[at + 1] = p.z;
+        table[at + 2] = p.h;
+        table[at + 3] = horses ? (u.afoot.w ?? u.w) : u.w;
+        table[at + 4] = form ? max(2, horses || !onFoot(u) ? ceil(u.men0 / form.ranks) : filesOf(u, form)) : 1;
         table[at + 5] = form?.ranks ?? 1;
         const box = kind === 'foot' && u.state !== 'broken' ? closed(u, now) : 0;
         table[at + 6] = u.state === 'broken' ? 1 : box ? 2 + box : 0; // how far into square, if more than 2
@@ -242,7 +249,8 @@ export class Far {
           form && kind !== 'flag'
             ? u.men
             : kind === 'flag'
-              ? FLAGS[u.type === 'foot' ? (u.side ? 'dutch' : 'navarre') : u.side ? 'horseA' : 'horseF'].count
+              ? FLAGS[u.type === 'foot' && !dragoons(u) ? (u.side ? 'dutch' : 'navarre') : u.side ? 'horseA' : 'horseF']
+                  .count
               : each;
         table[at + 8] = d[0];
         table[at + 9] = d[1];
@@ -252,6 +260,7 @@ export class Far {
         table[at + 13] = d[4];
         table[at + 14] = d[5];
         table[at + 15] = u.seed;
+        if (kind === 'horse') table[at + 20] = off?.down ? 1 : 0;
         if (kind === 'foot') {
           [table[at + 20], table[at + 21]] = block(u, table[at + 4]);
           [table[at + 22], table[at + 23]] = told(braced(u, now));

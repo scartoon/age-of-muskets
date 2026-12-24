@@ -2,6 +2,7 @@
 // (Simon: the unit as a whole is what matters). It only tells: nothing can be ordered from it.
 import { abs, cos, hypot, max, min, round, sin } from '../core/maths.js';
 import { divisions, extent } from '../field/shape.js';
+import { formOf } from '../afoot/rules.js';
 import { SETTINGS } from '../field/troops.js';
 import { doing } from './doing.js';
 import { follow, manAt, onScreen, place, WHO } from './who.js';
@@ -229,7 +230,7 @@ export class Slip {
   within(u, x, z, edge) {
     const dx = x - u.x,
       dz = z - u.z,
-      form = SETTINGS[u.type],
+      form = formOf(u, SETTINGS),
       deep = form ? extent(Math.ceil(u.men0 / form.ranks), divisions(u), form)[1] : 8;
     return abs(dx * cos(u.h) - dz * sin(u.h)) < u.w / 2 + edge && abs(dx * sin(u.h) + dz * cos(u.h)) < deep + edge;
   }

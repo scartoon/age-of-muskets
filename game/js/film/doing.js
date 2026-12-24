@@ -160,6 +160,31 @@ const REASONS = {
     'They wait just out of musket shot',
     'Riding at steady infantry seldom succeeds. They charge when it begins to waver',
   ],
+  'getting off their horses to fight on foot': [
+    'They get off their horses to fight on foot',
+    'Horsemen can do nothing against steady infantry, but dragoons carry muskets. A few men stay behind to hold the horses',
+  ],
+  'mounting again': ['They get back on their horses', 'They have done what they could on foot'],
+  'the brigade goes on: back to their horses': [
+    'They go back to their horses',
+    'Their brigade moves on, and they ride with it',
+  ],
+  'enemy horse is near: back to their horses': [
+    'They go back to their horses',
+    'Enemy horsemen are near, and so few men on foot could be ridden down',
+  ],
+  'nobody left to fire at: back to their horses': [
+    'They go back to their horses',
+    'There is nobody left here to fire at',
+  ],
+  'shaken: back to their horses': [
+    'They go back to their horses',
+    'They have lost too many men to go on fighting here',
+  ],
+  'its nerve is gone: it stays behind the others until it has it again': [
+    'They have dropped out and stay behind the others',
+    'Their nerve is gone. They will rejoin when they are steady again',
+  ],
   'riding back out of musket shot': [
     'They ride back out of musket shot',
     'Enemy infantry has come too near. Standing here they would lose men for nothing',
@@ -262,6 +287,39 @@ function moment(u, t, B) {
     : [`${cry}. Many throw them in the air`, 'They have been blessed, and the battle is about to begin. It is their way of showing that they are eager to fight']; // prettier-ignore
 }
 
+/** Foot with cavalry at its side or back: u.brace (js/brace.js). */
+function braced(u, t) {
+  const { kind, side, whole, column, ready } = u.brace,
+    now = t < ready,
+    end = side > 0 ? 'left' : 'right';
+  if (kind === 'fold')
+    return [
+      now ? `They are bending back the ${end} end of their line` : `They stand in an L, with the ${end} end of the line bent back`,
+      `Enemy horsemen are on that side, and from there they could roll up the whole line. ${now ? 'If they charge before it is done, it will go badly' : 'Now they would ride into muskets and pikes'}`,
+    ]; // prettier-ignore
+  if (kind === 'about')
+    return whole
+      ? ['They have turned about to face the enemy horsemen behind them', 'Nobody is in front of them, so the whole battalion can turn']
+      : [
+          `The rear ranks ${now ? 'are turning' : 'have turned'} about, back to back with the front ranks`,
+          'Enemy horsemen are behind them. One half keeps them off while the other holds the front',
+        ]; // prettier-ignore
+  if (column)
+    return [
+      now ? 'They are closing up their column' : 'They stand closed up in column, with the outer men facing outward',
+      'Enemy horsemen are near. In a deep, tight body there is no open end to ride into',
+    ];
+  if (kind === 'both')
+    return [
+      `The rear ranks ${now ? 'are turning' : 'have turned'} about, and grenadiers guard both ends`,
+      'Enemy horsemen are on several sides, and there is no time or room for a square',
+    ];
+  return [
+    `Grenadiers and pikemen ${now ? 'run' : 'stand'} at both ends of the line, facing outward`,
+    'Enemy horsemen are near, and the end of a line is where it is weakest. This helps, but it will not stop a determined charge',
+  ];
+}
+
 function find(u, t, B) {
   const { state, type, side, does } = u,
     foot = type === 'foot',
@@ -304,6 +362,15 @@ function find(u, t, B) {
           'They start slowly to stay knee to knee, and gallop only at the end, so that they hit all together',
         ];
   if (u.box && !u.box.back) return REASONS['in square against cavalry'];
+  if (u.brace && !u.brace.back) return braced(u, t);
+  if (foot && ago(u.frozen, t, 5))
+    return [
+      'They see enemy horsemen beside them, and do not turn to meet them',
+      'They are too shaken to turn in good order. Officers and sergeants have trouble enough keeping them in the ranks',
+    ];
+  if (u.afoot && u.afoot.on !== 'foot' && REASONS[u.why]) return REASONS[u.why];
+  if (u.post?.drop && !u.fall && u.post.until > t)
+    return REASONS['its nerve is gone: it stays behind the others until it has it again'];
   if (state === 'reforming')
     return u.fall ? REASONS['beaten, and going back to form again'] : REASONS['putting its ranks in order'];
   // js/battle.js, bank(): what a brook costs
@@ -358,6 +425,15 @@ function find(u, t, B) {
 }
 
 /** { what, why }: two plain sentences, the second one empty if there is nothing to explain. t: battle time. B: the Battle. */
+/** What the ground does to one who crosses it: js/tread.js */
+function slow(u, B) {
+  const k = B?.tread?.of.get(u)?.k ?? 1;
+  if (k > 0.85 || !(u.speed > 0.4) || /broken|gone|melee|charging/.test(u.state)) return null;
+  if (B.tread.at(u.x, u.z) >= 0.85) return 'Uneven or rising ground slows them';
+  const on = B.nav.kinds[B.nav.kind(u.x, u.z)];
+  return on === 'wood' || on === 'orchard and garden' ? 'The trees slow them' : 'High corn slows them';
+}
+
 export function doing(u, t, B) {
   const [what, why] = find(u, t, B),
     // what one sees them suffer, whatever else they do
@@ -369,8 +445,9 @@ export function doing(u, t, B) {
       why,
       hard &&
         (u.fear?.kind === 'cannon'
-          ? `Cannonballs are tearing gaps in the ${NOUN[u.type]}, and men step up to fill them`
+          ? `Cannonballs are tearing gaps in the ${u.afoot ? 'ranks' : NOUN[u.type]}, and men step up to fill them`
           : 'They are losing men fast'),
+      slow(u, B),
     ]
       .filter(Boolean)
       .map(q => q + '.')

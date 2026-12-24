@@ -78,7 +78,7 @@ export class Film {
     this.vapour = new Vapour(B.smoke, this.land);
     this.men = new Men(this.scene, this.height);
     this.men.begin(f =>
-      f === 'pike' ? 3000 : f === 'draft' ? 200 : f === 'loose' ? 60 : f === 'horse' ? 5000 : 14000,
+      f === 'pike' ? 3000 : f === 'draft' ? 200 : f === 'loose' ? 1100 : f === 'horse' ? 5000 : 14000,
     );
     this.troops = new Troops(this.men, this.smoke, this.height, {
       reach: FILM.reach,
@@ -195,6 +195,7 @@ export class Film {
       seen,
       (this.h / 2 / Math.tan((cam.fov * PI) / 360)) * this.r.getPixelRatio(),
       B.t,
+      u => this.troops.afoot.has(u),
     );
     this.vapour.frame(c, cam, B.t, 18 + min(1, max(0, (d - 400) / 1800)) * 14, air);
     const s = smoke.mesh.material.uniforms;

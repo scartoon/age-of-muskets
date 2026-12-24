@@ -1,6 +1,7 @@
 // The wounded who can still walk make for the rear, slowly, round everybody who stands in order. Among the Dutch nobody helps them: to
 // leave one's rank without need, and without telling the officer, was forbidden on pain of death (Boxel 1673, articles of war, 50). Of the
 // French at Fleurus a witness says that many who took back wounded friends did not return (Saint-Hilaire, Mémoires, II, p. 133).
+import { dragoons } from '../afoot/rules.js';
 import { C, CLIPS } from '../content/clips.js';
 import { F } from '../content/facts.js';
 import { atan2, cos, hypot, max, min, sin, wrap } from '../core/maths.js';
@@ -138,7 +139,7 @@ export class Hurt {
       p.bl = max(0, p.bl - dt * 4);
       men.bear(0.3 * sin(this.minds.troops.t * 0.6 + p.seed * 30) || 1e-4, 0.1, 0, 0.15);
       const q = men.put('musket', p.x, p.z, p.h, p.clip, p.t, p.was, p.wasT, p.bl, p.clip === C.stagger ? 0 : 2, p.row, p.seed, 0.5 + stain(p.fate === 2 ? 'leg' : 'arm', this.minds.troops.t - p.since), p.side); // prettier-ignore
-      if (p.clip === C.stagger) this.minds.troops.kit.lock(q, fusil(p.seed, p.side), p.x, p.z, p.h, p.clip, p.t, p.was, p.wasT, p.bl, p.row, p.seed); // prettier-ignore
+      if (p.clip === C.stagger) this.minds.troops.kit.lock(q, dragoons(p.u) || fusil(p.seed, p.side), p.x, p.z, p.h, p.clip, p.t, p.was, p.wasT, p.bl, p.row, p.seed); // prettier-ignore
       if (!p.led || p.clip === C.stagger) continue;
       const x = p.x - cos(p.h) * 0.46,
         z = p.z + sin(p.h) * 0.46;
