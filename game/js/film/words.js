@@ -87,6 +87,13 @@ const ABOUT = {
     'He leads a cart with powder and ball from the park behind the lines to the battalions. Drivers are often hired men, not soldiers.',
   waggoner:
     'He drives a baggage waggon with the officers’ things, tents and bread. After the battle the French counted 150 to 200 waggons taken from the Allies.',
+  comrade:
+    'He is looking for men he knows among the fallen. The army has nobody whose task this is: whoever is helped is mostly helped by a friend.',
+  bearer:
+    'A soldier of the wounded man’s company. An officer who was at Fleurus wrote that many who took the wounded away did not come back to the fight.',
+  rests: 'A soldier who helped a wounded friend to the rear. Many of these were not seen in the fight again that day.',
+  plunderer:
+    'Coats, shoes and purses of the fallen went to whoever took them. Many left the ranks for it as soon as the enemy gave way.',
   tended:
     'He was hit in the fighting and has been brought back here, behind the line. There are many more wounded than surgeons.',
   aide: 'An officer of the brigadier’s small staff. He rides with orders and brings back word of what he has seen.',
@@ -187,6 +194,10 @@ function title(w, k) {
   if (k === 'carter') return 'Carter';
   if (k === 'waggoner') return 'Waggon driver';
   if (k === 'tended') return 'Wounded man';
+  if (k === 'comrade') return 'Soldier helping the wounded';
+  if (k === 'bearer') return 'Soldier carrying a wounded man';
+  if (k === 'rests') return 'Soldier resting in the rear';
+  if (k === 'plunderer') return 'Soldier stripping the dead';
   return TITLES[k] ?? cap(k);
 }
 
@@ -393,7 +404,10 @@ function fallen({ p }, k) {
     stirs = p.stirs && p.t < p.stirs;
   if (k === 'horse' || k === 'dragoon' || p.figure === 'horse')
     return `${how.replace(/\bhim\b/, 'him or his horse')}. He lies with his horse`;
-  if (stirs) return `${how}. He is alive. Nobody may leave the ranks to help him, on pain of death`;
+  if (p.tended) return `${how}. He is alive, and somebody has come to him`;
+  if (p.bare) return `${how}. He is dead, and has been stripped to his shirt`;
+  if (stirs)
+    return `${how}. He is alive. ${p.side ? 'Nobody may leave the ranks to help him, on pain of death' : 'Unless a friend carries him off, he must lie here until the fighting has moved on'}`;
   if (p.lives)
     return `${how}. He lies still, and may yet be living. The wounded are gathered when the fighting is over`;
   return `${how}. He is dead`;
