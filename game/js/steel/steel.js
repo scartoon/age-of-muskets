@@ -29,7 +29,8 @@ export const STEEL = {
   answers: 0.62, // share of the wards that are followed by a blow at once
   spreads: 7, // seconds over which the battle's losses are shared out among the blows
   late: 14, // and after which the next blow kills in any case
-  pistols: [0.1, 0.24], // share of French and Allied riders who still have a shot for the fight
+  pistols: [0.06, 0.14], // share of French and Allied riders who still have a shot for the fight
+  saves: 14, // seconds of the fight over which these shots are spread, so that the smoke does not hide the swords
   wrestles: 0.07, // share of the blows with the bayonet that end breast to breast
   points: [0.4, 0.22], // share of thrusts among the riders' blows, French and Allied
   drives: 0.35, // metres a second that the beaten side is pushed back
@@ -539,7 +540,8 @@ export class Steel {
   begin(s, i) {
     const { steel: st, foot } = s,
       o = st.who[i],
-      j = st.rival[i];
+      j = st.rival[i],
+      loaded = st.shot[i] && this.troops.t - st.since > ((s.seed[i] * 331) % 1) * STEEL.saves;
     if (!this.alive(s, i)) return;
     const gap = hypot(o.px[j] - s.px[i], o.pz[j] - s.pz[i]),
       at = wrap(atan2(o.px[j] - s.px[i], o.pz[j] - s.pz[i]) - s.ph[i]),
@@ -563,9 +565,9 @@ export class Steel {
       else clip = random() < 0.6 ? C.clubSide : C.club;
     } else {
       const near = this.shuns(s, o) && o.foot;
-      if (gap > (near ? 4.4 : 2.5) && !(st.shot[i] && gap < 6)) return;
+      if (gap > (near ? 4.4 : 2.5) && !(loaded && gap < 6)) return;
       if (abs(at) > 2.1 || at > 1.5) return; // behind his back he can do nothing
-      if (st.shot[i] && at < 0.3 && at > -1.4 && random() < 0.5) {
+      if (loaded && at < 0.3 && at > -1.4 && random() < 0.5) {
         clip = C.hShoot;
         st.shot[i] = 0;
       } else if (gap > (near ? 4.4 : 2.3)) return;
