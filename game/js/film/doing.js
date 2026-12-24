@@ -87,6 +87,27 @@ const REASONS = {
     'They stand ready behind the troops in front',
     'There is no room for them in the front line yet',
   ],
+  // js/purpose.js
+  'loading again, the enemy before it': [
+    'They stand and load their muskets again',
+    'The enemy is close in front of them. They keep firing at him until one side gives way',
+  ],
+  'going up to them with the bayonet': [
+    'They go forward with the bayonet, to come to close quarters',
+    'The enemy in front of them wavers, or they were ordered to go in without firing',
+  ],
+  'staying back to cover the flank of the brigade': [
+    'They stand still while the others of their brigade go in',
+    'Enemy cavalry is near. Somebody has to guard the open end of the line',
+  ],
+  'coming up to take the place of a worn-out battalion': [
+    'They come up from the second line to take the place of a tired battalion',
+    'They are fresh. The others have lost too many men, or too much courage, to hold much longer',
+  ],
+  'relieved by a fresh battalion, and going back to rest': [
+    'They go back to rest behind the line',
+    'A fresh battalion has taken their place',
+  ],
   'turning on those who shoot at it': [
     'They turn to face those who shoot at them',
     'A line can only fire straight ahead',
