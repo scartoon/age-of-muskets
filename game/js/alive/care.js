@@ -32,6 +32,7 @@ const between = ([a, b]) => a + (b - a) * random(),
   formed = u => u.type !== 'gun' && u.state !== 'gone' && u.state !== 'broken' && u.men > 0,
   fights = u => u.state === 'melee' || u.state === 'charging' || u.state === 'firing',
   FRONT = new Set([C.dieFront, C.dieKnees, C.knockFront]);
+export const FRIGHT = 130; // metres from a formed enemy at which a plunderer makes off
 
 const DOES = {
   priest: ['shrives', 1.05, 0.72, 'He kneels by a dying man, hears his confession and gives him absolution'],
@@ -39,6 +40,16 @@ const DOES = {
   comrade: ['waters', 1.05, 0.72, 'He gives a wounded man to drink'],
   plunderer: ['strips', 0.75, 0.78, 'He strips a dead man of his coat and whatever he has on him'],
 }; // movement, metres from his feet towards his head, metres from his side
+
+/** The place beside a man who lies there, for one who comes from x, z and does this for him: { x, z, h }. */
+export function beside(b, role, x, z) {
+  const s = sin(b.h),
+    c = cos(b.h),
+    [, up, side] = DOES[role],
+    on = !b.hurt && FRONT.has(b.clip) ? up : -up, // the wounded all lie with the head away from where they stood
+    left = (x - b.x) * c - (z - b.z) * s > 0 ? 1 : -1;
+  return { x: b.x + s * on + c * side * left, z: b.z + c * on - s * side * left, h: b.h - (left * PI) / 2 };
+}
 
 export class Care {
   constructor(minds) {
@@ -51,6 +62,7 @@ export class Care {
     this.shown = []; // for who.js
     this.looked = -1e9;
     this.eye = null;
+    this.bares = LOOKROW.stripped;
   }
 
   /** Whose ground is it here? The side, or -1 if they still fight over it. */
@@ -108,12 +120,28 @@ export class Care {
       if (!b.lives || b.crawls || b.fetch !== undefined) continue;
       const { u } = b;
       if (b.t < 6) continue; // nobody moves at once
-      b.fetch = u.type === 'foot' && random() < CARE.fetched[u.side];
+      const { near, strays } = this.minds.troops,
+        s = near.get(u),
+        spare = s?.spare?.bearers ?? 0; // men whom the battle has taken off for this already: strays.js
+      b.fetch = u.type === 'foot' && CARE.fetched[u.side] > 0 && random() < CARE.fetched[u.side] * (spare > 3 ? 3 : 1);
       if (!b.fetch || room <= 0 || u.state === 'melee' || !formed(u) || hypot(u.x - b.x, u.z - b.z) > u.w / 2 + 30)
         continue;
-      room--;
-      const p = this.add('bearers', u, b.x - sin(u.h) * 9, b.z - cos(u.h) * 9, u.h);
+      if (!s || s.camp) continue;
+      const one = strays.out(s, b.x, b.z),
+        two = one && strays.out(s, one.x, one.z);
+      if (!two) {
+        if (one) strays.back(one, one);
+        continue;
+      }
+      room = 0; // the next two only at the next look
+      const p = this.add('bearers', u, (one.x + two.x) / 2, (one.z + two.z) / 2, one.h);
       p.fight = true;
+      p.returns = random() < CARE.returns;
+      if (!p.returns) s.spare.bearers -= 2;
+      p.pair = [one, two];
+      [p.seed, p.mate] = [one.seed, two.seed];
+      p.out = 1; // so far they are still from walking side by side
+      p.clip = p.was = C.slungWalk;
       this.goTo(p, b);
     }
   }
@@ -198,10 +226,7 @@ export class Care {
       p.to = { x: b.x - s * 0.4, z: b.z - c * 0.4, h: b.h, reach: 1.6 };
       return;
     }
-    const [, up, side] = DOES[p.role],
-      on = !b.hurt && FRONT.has(b.clip) ? up : -up, // the wounded all lie with the head away from where they stood,
-      left = (p.x - b.x) * c - (p.z - b.z) * s > 0 ? 1 : -1;
-    p.to = { x: b.x + s * on + c * side * left, z: b.z + c * on - s * side * left, h: b.h - (left * PI) / 2, reach: 0.12 }; // prettier-ignore
+    p.to = { ...beside(b, p.role, p.x, p.z), reach: 0.12 };
   }
 
   begin(p) {
@@ -284,7 +309,7 @@ export class Care {
     if (p.near.solid.length) keepOut(p.near, at, p.up ? 0.9 : 0.4, [to.x, to.z], [p.x, p.z], go);
     p.v = hypot(at[0] - p.x, at[1] - p.z) / dt;
     [p.x, p.z] = at;
-    this.turn(p, p.up ? C.borne : p.flees ? C.gRun : C.gWalk);
+    this.turn(p, p.up ? C.borne : p.flees ? (p.fight ? C.slungRun : C.gRun) : p.fight ? C.slungWalk : C.gWalk);
   }
 
   arrive(p) {
@@ -295,7 +320,10 @@ export class Care {
       p.h += wrap(p.to.h - p.h);
       return this.begin(p);
     }
-    if (p.at === 'home') return void (p.gone = true);
+    if (p.at === 'home') {
+      if (p.man) this.minds.troops.strays.back(p.man, p);
+      return void (p.gone = true);
+    }
     if (p.at === 'carries') {
       p.at = 'lowers';
       p.left = 4;
@@ -331,7 +359,17 @@ export class Care {
     this.let(p);
     const b = p.visits > 0 && !p.fight && this.next(p, p);
     if (b) this.goTo(p, b);
-    else this.home(p);
+    else if (p.pair) {
+      // the man they came for is dead: they part, and go back
+      const at = this.pair(p);
+      p.pair.forEach((man, k) => {
+        const q = this.add('rests', p.u, ...at[k]);
+        Object.assign(q, { row: p.row, seed: man.seed, fight: true, man, clip: C.slungWalk, was: p.clip, bl: 1 });
+        this.home(q);
+      });
+      if (!p.returns && p.pair[0].s.spare) p.pair[0].s.spare.bearers += 2;
+      p.gone = true;
+    } else this.home(p);
   }
 
   home(p, flees = false) {
@@ -359,15 +397,30 @@ export class Care {
     const s = sin(p.h),
       c = cos(p.h),
       // his feet are 0.4 ahead of the middle by which he was carried
-      m = { x: p.x + s * 0.4, z: p.z + c * 0.4, h: p.h, seed: p.up.seed, row: p.up.row, side: p.up.side };
+      m = {
+        x: p.x + s * 0.4,
+        z: p.z + c * 0.4,
+        h: p.h,
+        seed: p.up.seed,
+        row: p.up.row,
+        side: p.up.side,
+        cap: p.up.bears & 16,
+      };
     this.laid.push(m);
     if (this.laid.length > 60) this.laid.shift();
     p.up = p.b = null;
     // two men again
-    const back = p.fight ? random() < CARE.returns : true;
+    const back = p.fight ? p.returns : true;
     for (const k of [0, 1]) {
       const q = this.add(p.fight ? 'rests' : 'comrade', p.u, p.x + s * BEARERS[k], p.z + c * BEARERS[k], p.h);
-      Object.assign(q, { row: p.row, seed: k ? p.mate : p.seed, fight: p.fight, clip: C.tends, was: C.tends });
+      Object.assign(q, {
+        row: p.row,
+        seed: k ? p.mate : p.seed,
+        fight: p.fight,
+        man: back ? p.pair?.[k] : null,
+        clip: C.tends,
+        was: C.tends,
+      });
       if (back) this.home(q);
       else {
         q.at = 'rest';
@@ -422,21 +475,21 @@ export class Care {
     for (const m of this.laid) {
       if (hypot(m.x - eye.x, m.z - eye.z) > set.reach) continue;
       const q = (t * (0.8 + 0.3 * m.seed) + m.seed * 40) % CLIPS.foot[C.lieStill].dur;
-      men.put('musket', m.x, m.z, m.h, C.lieStill, q, C.lieStill, q, 0, 2, m.row, m.seed, 0.5, m.side);
+      men.put('musket', m.x, m.z, m.h, C.lieStill, q, C.lieStill, q, 0, 2 | m.cap, m.row, m.seed, 0.5, m.side);
       note(m, { kind: 'tended', lies: true, now: 'Two of his company carried him here, and he waits for a surgeon' });
     }
     for (const p of this.list) {
       const { dur } = CLIPS.foot[p.clip],
-        rate = p.clip === C.gWalk ? max(0.4, p.v / 1.25) : p.clip === C.gRun ? max(0.5, p.v / 3) : p.clip === C.borne ? max(0.3, p.v / 0.75) : 1; // prettier-ignore
+        rate = p.clip === C.gWalk || p.clip === C.slungWalk ? max(0.4, p.v / 1.25) : p.clip === C.gRun ? max(0.5, p.v / 3) : p.clip === C.borne ? max(0.3, p.v / 0.75) : 1; // prettier-ignore
       p.t = (p.t + dt * rate) % dur;
       p.bl = max(0, p.bl - dt * 1.6);
       if (p.role === 'bearers') {
-        this.showPair(p, men, note);
+        this.showPair(p, men, note, dt);
         continue;
       }
       const does = p.at === 'does',
         plain = p.role === 'priest' || p.role === 'surgeon';
-      men.put(plain ? 'person' : 'musket', p.x, p.z, p.h, p.clip, p.t, p.was, p.wasT, p.bl, plain ? 4 : 2, p.row, p.seed, 0.4, p.side); // prettier-ignore
+      men.put(plain ? 'person' : 'musket', p.x, p.z, p.h, p.clip, p.t, p.was, p.wasT, p.bl, plain ? 4 : p.fight ? (p.side ? 0 : 4) : 2, p.row, p.seed, 0.4, p.side); // prettier-ignore
       const alien = does && p.b && p.b.side !== p.side ? '. The man is an enemy' : '';
       note(p, {
         kind: p.role,
@@ -456,16 +509,25 @@ export class Care {
     }
   }
 
-  showPair(p, men, note) {
+  showPair(p, men, note, dt) {
     const low = p.at === 'does' || p.at === 'lowers',
       seeds = [p.seed, p.mate],
       up = p.at === 'carries',
       // the three keep step
-      clips = up ? [C.bearsHead, C.bearsFeet] : low ? [C.tends, C.tends] : [p.clip, p.clip];
-    p.two ??= [{}, {}];
+      clips = up ? [C.bearsHead, C.bearsFeet] : low ? [C.tends, C.tends] : [p.clip, p.clip],
+      arms = p.fight ? (p.side ? 0 : 4) : 2; // out of the ranks, with the musket on his back
+    p.two ??= [{ u: p.u }, { u: p.u }];
+    if (p.out > 0) p.out = max(0, p.out - dt / 2);
     this.pair(p).forEach(([x, z, h], k) => {
+      if (p.out > 0) {
+        const { x: X, z: Z } = p.pair[k];
+        p.off ??= [];
+        p.off[k] ??= [X - x, Z - z];
+        x += p.off[k][0] * p.out;
+        z += p.off[k][1] * p.out;
+      }
       const time = up || !low ? p.t : (p.t + seeds[k] * 3) % CLIPS.foot[C.tends].dur;
-      men.put('musket', x, z, h, clips[k], time, up ? C.tends : clips[k], time, up ? p.bl : 0, 2, p.row, seeds[k], 0.5, p.side); // prettier-ignore
+      men.put('musket', x, z, h, clips[k], time, up ? C.tends : clips[k], time, up ? p.bl : 0, arms, p.row, seeds[k], 0.5, p.side); // prettier-ignore
       note(p.two[k], { x, z, kind: 'bearer', side: p.side, seed: seeds[k], now: up ? 'They carry a wounded man of their company to the rear' : low ? 'They take hold of a wounded man' : 'They go to a man who cannot walk' }); // prettier-ignore
     });
     if (!p.up) return;
@@ -475,10 +537,10 @@ export class Care {
       const a = max(0, p.left / 4),
         x = p.x + sin(p.h) * 0.4 * (1 - a),
         z = p.z + cos(p.h) * 0.4 * (1 - a);
-      men.put('musket', x, z, p.h, C.lieStill, 0.1, C.borne, p.t, a, 2, b.row, b.seed, 0.5, b.side);
+      men.put('musket', x, z, p.h, C.lieStill, 0.1, C.borne, p.t, a, 2 | (b.bears & 16), b.row, b.seed, 0.5, b.side);
     } else {
       const a = p.bl;
-      men.put('musket', p.x + sin(p.h) * 0.4 * a, p.z + cos(p.h) * 0.4 * a, p.h, C.borne, p.t, p.was, p.wasT, a, 2, b.row, b.seed, 0.5, b.side); // prettier-ignore
+      men.put('musket', p.x + sin(p.h) * 0.4 * a, p.z + cos(p.h) * 0.4 * a, p.h, C.borne, p.t, p.was, p.wasT, a, 2 | (b.bears & 16), b.row, b.seed, 0.5, b.side); // prettier-ignore
     }
   }
 }

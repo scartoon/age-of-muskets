@@ -49,10 +49,14 @@ export class Hurt {
   walk(s, i, fate, row) {
     if (this.list.length >= HURT.most) return false;
     const { mind: m, u } = s,
-      seed = s.seed[i];
+      seed = s.seed[i],
+      mate = fate === 2 && random() < HURT.led[u.side] ? this.minds.troops.strays.out(s, s.px[i], s.pz[i]) : null; // out of the ranks with him
+    if (mate && s.spare) s.spare.bearers--;
     this.list.push({
       u,
       side: u.side,
+      gren: !!s.gren?.[i],
+      cap: s.gren?.[i] && u.side ? 16 : 0, // flag of Men.put()
       row,
       seed,
       fate,
@@ -67,7 +71,7 @@ export class Hurt {
       wasT: s.ct[i],
       bl: 1,
       v: 0,
-      led: fate === 2 && random() < HURT.led[u.side] ? (seed * 7.3) % 1 : 0, // his comrade's own number
+      led: mate?.seed ?? 0, // his comrade's own number
       gone: 0,
       sinks: random() < HURT.sinks ? 25 + random() * 200 : 1e9,
       near: OPEN,
@@ -87,7 +91,8 @@ export class Hurt {
       const b = troops.body(p.u, p.x, p.z, p.h, p.seed, 0);
       Object.assign(b, {
         h: p.h,
-        bears: 2,
+        bears: 2 | p.cap,
+        gren: p.gren,
         walked: true,
         clip: C.dieBack,
       });
@@ -138,12 +143,12 @@ export class Hurt {
       if (p.clip !== C.stagger) p.t %= CLIPS.foot[p.clip].dur;
       p.bl = max(0, p.bl - dt * 4);
       men.bear(0.3 * sin(this.minds.troops.t * 0.6 + p.seed * 30) || 1e-4, 0.1, 0, 0.15);
-      const q = men.put('musket', p.x, p.z, p.h, p.clip, p.t, p.was, p.wasT, p.bl, p.clip === C.stagger ? 0 : 2, p.row, p.seed, 0.5 + stain(p.fate === 2 ? 'leg' : 'arm', this.minds.troops.t - p.since), p.side); // prettier-ignore
-      if (p.clip === C.stagger) this.minds.troops.kit.lock(q, dragoons(p.u) || fusil(p.seed, p.side), p.x, p.z, p.h, p.clip, p.t, p.was, p.wasT, p.bl, p.row, p.seed); // prettier-ignore
+      const q = men.put('musket', p.x, p.z, p.h, p.clip, p.t, p.was, p.wasT, p.bl, p.cap | (p.clip === C.stagger ? 0 : 2), p.row, p.seed, 0.5 + stain(p.fate === 2 ? 'leg' : 'arm', this.minds.troops.t - p.since), p.side); // prettier-ignore
+      if (p.clip === C.stagger) this.minds.troops.kit.lock(q, p.gren || dragoons(p.u) || fusil(p.seed, p.side), p.x, p.z, p.h, p.clip, p.t, p.was, p.wasT, p.bl, p.row, p.seed); // prettier-ignore
       if (!p.led || p.clip === C.stagger) continue;
       const x = p.x - cos(p.h) * 0.46,
         z = p.z + sin(p.h) * 0.46;
-      men.put('musket', x, z, p.h, C.helps, p.t, C.helps, p.t, 0, 2, p.row, p.led, 0.3, p.side);
+      men.put('musket', x, z, p.h, C.helps, p.t, C.helps, p.t, 0, 4, p.row, p.led, 0.3, p.side);
     }
     men.bear();
   }

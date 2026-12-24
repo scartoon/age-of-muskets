@@ -737,7 +737,7 @@ export class Steel {
     if (st.rival[i] >= 0) this.drop(s, i);
     st.out[i] = 1;
     if (!b) return;
-    if (st.drawn[i]) b.bears = 2;
+    if (st.drawn[i]) b.bears = (b.bears & 16) | 2;
     if (lay) {
       // struck where he lay: he does not get up to fall again
       const on = a === C.riseBack || a === C.riseFront ? a : null,

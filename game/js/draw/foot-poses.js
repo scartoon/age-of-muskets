@@ -6,6 +6,7 @@ import { afootPoses } from '../afoot/clips.js';
 import { carePoses } from '../alive/care-clips.js';
 import { alivePoses } from '../alive/clips.js';
 import { gunnerPoses } from '../cannon/clips.js';
+import { grenadierPoses } from '../grenadiers/clips.js';
 import { impactFootPoses } from '../impact/clips.js';
 import { lyingPoses } from '../minds/lying-poses.js';
 import { peoplePoses } from '../regiment/clips.js';
@@ -470,4 +471,5 @@ Object.assign(
   lyingPoses({ flat, REST, dead, off }),
   steelPoses({ track, breathe, flat, gait, CHARGE, PORT, REST }),
   afootPoses({ track, gait, flat, REST }),
+  grenadierPoses({ track, REST }),
 );

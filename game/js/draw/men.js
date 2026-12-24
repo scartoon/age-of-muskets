@@ -191,7 +191,7 @@ export class Men {
 
   /**
    * One man or horse. clip: which movement (C in content/clips.js), t: seconds into it. pclip, pt: the one he is leaving, and blend,
-   * how much of that is left (1 to 0). flags: 1 bayonet in the muzzle, 2 has lost his weapon, 4 no charges on his bandolier (a 'person': no sword at his side), 8 a rider without a sword in his hand. row: his dress (LOOKROW).
+   * how much of that is left (1 to 0). flags: 1 bayonet in the muzzle, 2 has lost his weapon, 4 no charges on his bandolier (a 'person': no sword at his side), 8 a rider without a sword in his hand, 16 a grenadier's cap instead of a hat. row: his dress (LOOKROW).
    * seed: 0 to 1, his own build and shades. dirt: powder and mud, 0 to 1. side: 0 or 1, for the plain blue or red that men
    * larger than life wear. Returns the square of his distance from the eye, or nothing if he isn't in the picture.
    */

@@ -42,7 +42,7 @@ export class Rear {
     this.looked = t;
     for (const side of [0, 1]) {
       const all = units.filter(u => u.side === side && u.type !== 'gun'),
-        lost = all.reduce((n, u) => n + u.men0 - u.men, 0),
+        lost = all.reduce((n, u) => n + u.men0 - u.men - (u.strays || 0), 0),
         n = min(REAR.most, floor(lost / REAR.men)),
         foe = at =>
           units.some(u => u.side !== side && formed(u) && hypot(u.x - at.x, u.z - at.z) < REAR.near + u.w / 2);
