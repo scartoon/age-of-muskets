@@ -170,7 +170,8 @@ export class Care {
         if (b.lives || b.bare) continue;
         d += own ? 25 : 0;
       } else {
-        if (!b.lives || (p.role !== 'surgeon' && b.eased === p.role)) continue;
+        if (!b.lives || (b.lie?.front && p.role !== 'surgeon') || (p.role !== 'surgeon' && b.eased === p.role))
+          continue;
         d += own ? 0 : 45; // his own first
       }
       if (d < least) [least, best] = [d, b];
@@ -185,6 +186,11 @@ export class Care {
     p.b = b;
     p.at = 'goes';
     p.visits--;
+    this.aim(p);
+  }
+
+  aim(p) {
+    const { b } = p;
     const s = sin(b.h),
       c = cos(b.h);
     if (p.role === 'bearers') {
@@ -193,7 +199,7 @@ export class Care {
       return;
     }
     const [, up, side] = DOES[p.role],
-      on = FRONT.has(b.clip) ? up : -up,
+      on = !b.hurt && FRONT.has(b.clip) ? up : -up, // the wounded all lie with the head away from where they stood,
       left = (p.x - b.x) * c - (p.z - b.z) * s > 0 ? 1 : -1;
     p.to = { x: b.x + s * on + c * side * left, z: b.z + c * on - s * side * left, h: b.h - (left * PI) / 2, reach: 0.12 }; // prettier-ignore
   }
@@ -250,6 +256,14 @@ export class Care {
     }
     if (p.at === 'goes' && (!p.b || p.b.taken || !troops.bodies.list.includes(p.b))) return this.onward(p);
     if (p.at === 'home') p.to = { x: p.u.x - sin(p.u.h) * 10, z: p.u.z - cos(p.u.h) * 10, h: p.h, reach: 5 };
+    if (p.at === 'goes' && hypot(p.b.x - p.x, p.b.z - p.z) < 4) {
+      // he may have crawled on since; now he sees that somebody comes, and waits
+      if (p.b.lives && !p.b.tended) p.b.tended = true;
+      if (p.b.x !== p.to.bx || p.b.z !== p.to.bz) {
+        this.aim(p);
+        Object.assign(p.to, { bx: p.b.x, bz: p.b.z });
+      }
+    }
     const { to } = p,
       dx = to.x - p.x,
       dz = to.z - p.z,
@@ -301,7 +315,7 @@ export class Care {
       p.at = 'carries';
       p.up = b;
       b.taken = true;
-      Object.assign(p, { was: C.lieHurt, wasT: b.stir ?? 0, bl: 1, clip: C.borne, t: 0 });
+      Object.assign(p, { was: b.lie?.clip ?? C.lieStill, wasT: b.lie?.t ?? 0, bl: 1, clip: C.borne, t: 0 });
       p.to = this.place(p);
       return;
     }
@@ -407,8 +421,8 @@ export class Care {
     const note = (o, more) => this.shown.push(Object.assign(o, more));
     for (const m of this.laid) {
       if (hypot(m.x - eye.x, m.z - eye.z) > set.reach) continue;
-      const q = (t * (0.35 + 0.3 * m.seed) + m.seed * 40) % CLIPS.foot[C.lieHurt].dur;
-      men.put('musket', m.x, m.z, m.h, C.lieHurt, q, C.lieHurt, q, 0, 2, m.row, m.seed, 0.5, m.side);
+      const q = (t * (0.8 + 0.3 * m.seed) + m.seed * 40) % CLIPS.foot[C.lieStill].dur;
+      men.put('musket', m.x, m.z, m.h, C.lieStill, q, C.lieStill, q, 0, 2, m.row, m.seed, 0.5, m.side);
       note(m, { kind: 'tended', lies: true, now: 'Two of his company carried him here, and he waits for a surgeon' });
     }
     for (const p of this.list) {
@@ -461,10 +475,10 @@ export class Care {
       const a = max(0, p.left / 4),
         x = p.x + sin(p.h) * 0.4 * (1 - a),
         z = p.z + cos(p.h) * 0.4 * (1 - a);
-      men.put('musket', x, z, p.h, C.lieHurt, 0.1, C.borne, p.t, a, 2, b.row, b.seed, 0.5, b.side);
+      men.put('musket', x, z, p.h, C.lieStill, 0.1, C.borne, p.t, a, 2, b.row, b.seed, 0.5, b.side);
     } else {
       const a = p.bl;
-      men.put('musket', p.x + sin(p.h) * 0.4 * a, p.z + cos(p.h) * 0.4 * a, p.h, C.borne, p.t, C.lieHurt, p.wasT, a, 2, b.row, b.seed, 0.5, b.side); // prettier-ignore
+      men.put('musket', p.x + sin(p.h) * 0.4 * a, p.z + cos(p.h) * 0.4 * a, p.h, C.borne, p.t, p.was, p.wasT, a, 2, b.row, b.seed, 0.5, b.side); // prettier-ignore
     }
   }
 }
