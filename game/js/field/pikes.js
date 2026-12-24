@@ -83,7 +83,7 @@ export function lanes(s) {
 /** Whom do the pikes come down for? u.alarm, if the map's battle says so; else horse that is charging them, and foot that they attack. */
 function danger(s, units) {
   const { u } = s;
-  if (u.state === 'broken' || u.fall) return null;
+  if (u.state === 'broken' || u.fall || u.rests) return null; // js/rally.js: they form again behind the lines
   if (u.alarm !== undefined && u.alarm !== null) return u.alarm;
   let best = null,
     near = 1e9;

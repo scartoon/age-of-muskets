@@ -62,7 +62,7 @@ export const SETTINGS = {
   gun: { ranks: 1, rank: 9, long: 18 },
   dead: null, // metres within which the fallen are drawn, if further
   misfire: 0.3, // share of pulls that only flash in the pan, as in battle.js
-  bayonets: u => !!u.b?.steel,
+  bayonets: u => !!u.b?.steel && !u.rests,
   flags: null, // Flags, if units should carry their colours
   colours: u => (u.type === 'horse' || dragoons(u) ? (u.side ? 'horseA' : 'horseF') : u.side ? 'dutch' : 'navarre'), // which of FLAGS a unit carries
   people: true, // officers, sergeants, ensigns, drummers: js/regiment/
