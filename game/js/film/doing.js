@@ -44,6 +44,77 @@ const REASONS = {
     'They stand and hold their ground',
     'Those are their orders. Leaving would open a hole in the line',
   ],
+  // js/judge.js
+  'firing from the square': [
+    'They fire from their square',
+    'A square cannot follow the enemy, but it can shoot at whoever comes near',
+    true,
+  ],
+  'turning on those who shoot into the square': [
+    'One side of the square turns towards the enemy infantry',
+    'It is being shot at and wants to shoot back',
+    true,
+  ],
+  'held up on its way: it fires at those before it': [
+    'They have stopped on their way and fire',
+    'The enemy in front of them bars the way',
+  ],
+  'answering them from far off': [
+    'They shoot back from far off',
+    'Few balls hit at this distance, but it is better than being shot at without an answer',
+  ],
+  'firing from far off, slowly': [
+    'They fire slowly at an enemy far off',
+    'Few balls hit at this distance. It keeps the enemy careful',
+  ],
+  'falling back in order behind those who still stand firm': [
+    'They fall back in good order, behind troops who stand firm',
+    'They have suffered too much here. If they stayed, they would soon run',
+  ],
+  'falling back in order out of their fire': [
+    'They fall back in good order, out of the enemy’s fire',
+    'They have suffered too much here. If they stayed, they would soon run',
+  ],
+  'getting its breath behind the others': [
+    'They stand behind the others and get their breath back',
+    'They were close to running. Out of the fire their courage slowly returns',
+  ],
+  'holding its fire until they are at sixty paces': [
+    'They stand with loaded muskets and do not fire',
+    'They were told to wait until the enemy is close, for the first volley is the best one',
+  ],
+  'no room beside the others: it stands ready behind them': [
+    'They stand ready behind the troops in front',
+    'There is no room for them in the front line yet',
+  ],
+  'turning on those who shoot at it': [
+    'They turn to face those who shoot at them',
+    'A line can only fire straight ahead',
+  ],
+  'turning to bring its fire on them': [
+    'They turn towards an enemy within range',
+    'A line can only fire straight ahead',
+  ],
+  'closing up, so as to answer their fire': [
+    'They step closer to the enemy who is shooting at them',
+    'From here their own fire would hit very little',
+  ],
+  'going up to where its fire tells': [
+    'They step closer to the enemy',
+    'Beyond some eighty yards a musket hits very little',
+  ],
+  'going up with the battalion beside it': [
+    'They go forward together with the battalion beside them',
+    'If one went alone, a hole would open in the line',
+  ],
+  'drawing back a little, out of the shots over its friends': [
+    'They step back a little',
+    'Shots meant for the troops in front of them were hitting them too',
+  ],
+  'friends are in its line of fire: it stands ready behind them': [
+    'They stand ready behind the troops in front',
+    'Their own side stands between them and the enemy, so they cannot fire',
+  ],
   // horse
   'shaken: it stays back and gets its breath': [
     'They hang back behind the others',
