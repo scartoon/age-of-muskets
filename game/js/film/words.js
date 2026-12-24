@@ -79,6 +79,12 @@ const ABOUT = {
     'A dragoon rides to the battle but can also fight on foot, with a musket. Here he fights in the saddle, like the cavalry.',
     'He is paid less than the cavalry and more than the foot, for he is something between the two.',
   ],
+  dragoonAfoot: [
+    'A dragoon rides to the battle but can also fight on foot, with a musket. Now he does: where he stands, a man on a horse can do nothing.',
+    'His horse stands behind, tied to the others by the bridle, and a few men of the squadron hold them all.',
+  ],
+  holder:
+    'He holds the horses of his troop while the others fight on foot. Two or three men of each troop stay behind for this.',
   major:
     'The battalion’s major. He rides because he must be everywhere: he draws up the ranks, gives out the orders and sees that they are carried out.',
   messenger:
@@ -145,6 +151,7 @@ const TITLES = {
   priest: 'Chaplain',
   kettledrummer: 'Kettledrummer',
   dragoonDrummer: 'Dragoon drummer',
+  dragoonAfoot: 'Dragoon, on foot',
   captain: 'Captain of horse',
   major: 'Major',
   messenger: 'Aide-de-camp with an order',
@@ -174,7 +181,7 @@ function kind(w) {
   if (is === 'carter') return 'carter';
   if (is === 'behind') return p.kind;
   if (is === 'fallen' && p.kind) return p.kind;
-  if (dragoons(u)) return 'dragoon';
+  if (dragoons(u)) return u.afoot ? 'dragoonAfoot' : 'dragoon';
   if (u?.type === 'horse' || p?.figure === 'horse') return 'horse';
   if (s?.pike?.[i] || p?.figure === 'pike') return 'pike';
   return fusil(seed, u?.side ?? w.side) ? 'fusil' : 'musket';
