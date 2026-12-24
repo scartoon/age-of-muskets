@@ -45,4 +45,4 @@ All Magnatune recordings are CC BY-NC-SA 1.0 (https://creativecommons.org/licens
 - Positions of villages, roads, woods and streams read from the Ferraris map (1770s); battle lines from the 1692 plan published by De Fer (Source gallica.bnf.fr / Bibliothèque nationale de France)
 
 ## Books consulted for facts
-Chandler, *The Art of Warfare in the Age of Marlborough*; Lynn, *Giant of the Grand Siècle*; Giffart, *L'Art Militaire François* (1697). Page references are in `game/js/content/facts.js`.
+Chandler, *The Art of Warfare in the Age of Marlborough*; Lynn, *Giant of the Grand Siècle*; Giffart, *L'Art Militaire François* (1697). Page references are in `game/js/content/facts.js`. For fighting hand to hand: Sir William Hope, *The Compleat Fencing-Master* (2nd edition, 1692; text of the Text Creation Partnership, public domain), and La Colonie, *The Chronicles of an Old Campaigner*; see `game/js/steel/README.md`.
