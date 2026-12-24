@@ -2,7 +2,7 @@
 // them among the battalion's men and decides everything; here they only do what it tells. The evidence is in README.md, "Pikemen".
 import { C, CLIPS } from '../content/clips.js';
 import { F } from '../content/facts.js';
-import { floor, hypot, max, min, round } from '../core/maths.js';
+import { abs, atan2, floor, hypot, max, min, round, wrap } from '../core/maths.js';
 import { behind } from './shape.js';
 
 export const PIKES = {
@@ -122,7 +122,8 @@ export function handle(troops, s, i, r, dt) {
   if (u.state === 'broken')
     return void troops.play(s, i, !go ? C.pikeStand : troops.minds.drops(s, i, PIKES.lost) ? C.flee : C.pikeFlee, dt, max(0.5, v / 2.6), true); // prettier-ignore
   // the first two ranks set the heel to the foot against horse, the third and against foot all three hold it level (Giffart; Lynn, p. 457)
-  const want = foe && r < 3 && s.told > seed * 0.9,
+  const faces = !s.brace || !foe || abs(wrap(atan2(foe.x - s.px[i], foe.z - s.pz[i]) - s.h - s.turn[i])) < 1.2, // not those with their backs to them
+    want = foe && r < 3 && faces && s.told > seed * 0.9,
     way = horse && r < 2 && v < (s.how[i] === C.pikeBrace ? 0.5 : 0.1) ? C.pikeBrace : C.pikeLevel;
   if (s.low[i] === 0) s.how[i] = way;
   // from one to the other the pike goes up first

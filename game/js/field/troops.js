@@ -14,6 +14,7 @@ import { keepOut, OPEN, part } from './obstacles.js';
 import { closed, divisions, extent, half, square, stand } from './shape.js';
 import { arms, handle, tell, slant } from './volleys.js';
 import * as pikes from './pikes.js';
+import { answer, bend, braced, choose, face } from './brace.js';
 import { firer, flashPan, MUZZLE } from '../draw/shot.js';
 import { fusil, Harness, Kit } from '../draw/kit.js';
 import { LOOKROW } from '../draw/looks.js';
@@ -124,6 +125,7 @@ export class Troops {
       this.glide(s, dt);
       this.loosen(s, dt);
       s.box = s.foot ? closed(u, t) : 0;
+      this.braces(s, t);
       const div = divisions(u, s.div);
       if (div !== s.div) Object.assign(s, { div, breaks: div > s.div });
       const boxed = s.box > 0 && !u.box?.back;
@@ -131,7 +133,8 @@ export class Troops {
         s.boxed = boxed;
         pikes.arrange(s);
       }
-      if (s.pike) pikes.watch(s, units, dt);
+      if (s.foot) pikes.watch(s, units, dt);
+      if (s.foot) answer(s, t);
       this.look(s);
       this.minds.watch(s, units);
       this.minds.think(s, dt);
@@ -296,13 +299,15 @@ export class Troops {
         pc: new Uint8Array(n),
         pt: new Float32Array(n),
         bl: new Float32Array(n),
+        turn: new Float32Array(n), // which way he should face, from the front of his unit
         fired: new Uint8Array(n),
         bay: new Uint8Array(n).fill(this.set.bayonets(u) && u.state !== 'firing' ? 1 : 0), // bayonet in the barrel
       };
+    for (let i = 0; i < n; i++) s.grid[i] = i;
+    this.braces(s, this.t);
     this.look(s);
     this.minds.muster(s);
     this.fresh = true;
-    for (let i = 0; i < n; i++) s.grid[i] = i;
     if (pikes.has(u)) {
       pikes.arm(s, n);
       s.box = closed(u, this.t);
@@ -317,7 +322,7 @@ export class Troops {
       const [x, z] = p;
       s.px[i] = x;
       s.pz[i] = z;
-      s.ph[i] = u.h;
+      s.ph[i] = u.h + (s.box || s.brace ? SPOT.turn : 0);
       s.ct[i] = random() * 4;
       s.mind.fx[i] = x - s.x;
       s.mind.fz[i] = z - s.z;
@@ -330,10 +335,21 @@ export class Troops {
   look(s) {
     const { solid } = this.set,
       { u, form, files } = s,
-      [wide, deep] = s.box ? [files, half(files, form)] : extent(files, s.div, form),
+      [wide, deep] = s.box
+        ? [files, half(files, form)]
+        : extent(files, s.div, form).map((q, k, a) => q + (s.brace && s.div === 1 ? (k ? a[0] / 2 : 8) : 0)),
       loose = u.state === 'broken' ? 24 : 0;
     s.room = s.foot ? 0.4 : 0.9; // metres from a man's or a horse's middle to its side, and a little more
     s.near = solid ? solid.near(s.x, s.z, s.h, wide + loose, deep + 2 + loose, s.room, s.late ?? 0) : OPEN;
+  }
+
+  /** Has it horse at its side or back, and what does it do about it? */
+  braces(s, t) {
+    const b = braced(s.u, t),
+      posts = b && s.div === 1 && (b.kind === 'ends' || b.kind === 'both');
+    if (!posts) s.ends = null;
+    else if (!s.ends) s.ends = choose(s);
+    s.brace = b;
   }
 
   leave(s) {
@@ -365,12 +381,21 @@ export class Troops {
     s.mess += (to - s.mess) * min(1, dt / (to > s.mess ? 4 : 12));
   }
 
+  /** SPOT: metres to the right of the unit's middle and behind it, the row counted from the front or the outside, and which way he faces. */
+  spot(s, q) {
+    const { form, files } = s;
+    if (s.box) return square(q, files, form, s.box, SPOT);
+    stand(q, files, s.div, form, SPOT);
+    SPOT.turn = 0;
+    if (!s.brace) return SPOT;
+    return s.div > 1 ? face(SPOT, q, files, form, s.div, s.brace) : bend(SPOT, q, files, form, s.brace, s.ends?.get(q));
+  }
+
   /** Where the man of place q in the grid belongs. on: metres forward of his place. */
   place(s, q, seed = s.seed[s.grid[q]] ?? 0.5, on = 0) {
-    const { form, files } = s,
-      own = (seed * 917) % 1,
+    const own = (seed * 917) % 1,
       loose = s.u.state === 'broken' ? 1 : s.mess,
-      { right, back } = s.box ? square(q, files, form, s.box, SPOT) : stand(q, files, s.div, form, SPOT),
+      { right, back } = this.spot(s, q),
       file = right + (seed - 0.5) * (0.22 + 13.8 * loose),
       b = back + (own - 0.5) * (0.24 + 33.8 * loose) - on,
       l = s.near.solid.length ? part(s.near, file, -b) : file, // files part before a house and close up behind it
@@ -621,7 +646,8 @@ export class Troops {
       on = melee ? this.contact(u, units) : 0,
       // men keep up with the unit, and hurry a little when out of place
       top = max(u.speed * 1.35, foot ? (melee ? 3 : 1.6) : melee ? 5 : 2.6),
-      pull = min(1, dt / 0.45);
+      pull = min(1, dt / 0.45),
+      brace = s.div === 1 && s.brace;
     s.late = 0;
     for (let q = 0; q < grid.length; q++) {
       const i = grid[q];
@@ -657,6 +683,7 @@ export class Troops {
       if (d > s.late) s.late = min(150, d);
       s.off[i] = d;
       s.rank[i] = SPOT.row;
+      s.turn[i] = SPOT.turn;
       if (dt > 0 && (d > 60 || jump || !this.minds.waits(s, i))) {
         if (d > (s.near.solid.length ? 150 : 60)) {
           keepOut(s.near, to, s.room);
@@ -667,11 +694,17 @@ export class Troops {
         } else {
           const ox = s.px[i],
             oz = s.pz[i],
-            most = s.near.solid.length ? (d > 9 ? max(foot ? 2.8 : 6, top * 1.25) : top * 1.25) : top, // the way round is longer
+            most = s.near.solid.length
+              ? d > 9
+                ? max(foot ? 2.8 : 6, top * 1.25)
+                : top * 1.25
+              : brace && d > 0.6
+                ? max(top, s.ends && d > 5 ? 3.2 : 2.4)
+                : top, // the way round is longer
             slack = s.mess > 0.12 ? min(1, max(0, (d - 1) / 2)) : 1, // in a crowd nobody insists on his place
             // he takes whole steps, and does not shuffle the last few inches
             go = jump ? min(d, 2.4 * dt) : (d < 0.05 ? 0 : min(d, max(d * pull, 0.4 * dt), most * dt)) * slack,
-            [ex, ez] = d > 1.5 && !s.box && !s.near.solid.length ? this.first(s, dx, dz, d) : [dx, dz],
+            [ex, ez] = d > 1.5 && !s.box && !brace && !s.near.solid.length ? this.first(s, dx, dz, d) : [dx, dz],
             k = d > 0.01 ? go / (hypot(ex, ez) || 1) : 0,
             p = [ox + ex * k, oz + ez * k];
           if (s.near.solid.length) keepOut(s.near, p, s.room, d > 0.5 ? to : null, [ox, oz], go);
@@ -694,9 +727,11 @@ export class Troops {
                   : 0) +
             (u.fall || u.about
               ? wrap((u.fall ? atan2(u.fall[0] - u.x, u.fall[1] - u.z) : u.about) - s.h)
-              : s.box && d < 4
-                ? SPOT.turn
-                : 0); // beaten men face about
+              : brace && d > 0.5 && s.v[i] > 0.6 && !(u.speed > 0.1 && d < 3)
+                ? wrap(atan2(dx, dz) - s.h) - aside // he turns about and goes to his new place
+                : (s.box && d < 4) || s.brace
+                  ? SPOT.turn
+                  : 0); // beaten men face about
         s.ph[i] += wrap(face - s.ph[i]) * min(1, dt * 3);
       }
     }

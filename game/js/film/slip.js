@@ -71,7 +71,13 @@ export class Slip {
       const { down, c } = this;
       this.down = null;
       // a click, or a touch: the slip stays with that man, wherever he goes, until one clicks beside him
-      if (this.quiet() || !down || !c || hypot(q.clientX - down[0], q.clientY - down[1]) > 7 || performance.now() - down[2] > 600)
+      if (
+        this.quiet() ||
+        !down ||
+        !c ||
+        hypot(q.clientX - down[0], q.clientY - down[1]) > 7 ||
+        performance.now() - down[2] > 600
+      )
         return;
       this.held = manAt(this.view, c, [q.clientX, q.clientY], q.pointerType === 'touch' ? 14 : 0);
     });

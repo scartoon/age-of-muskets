@@ -91,3 +91,16 @@ anything in their way and close up again behind it; nobody is ever drawn inside.
 | Upright while the musketeers fire                                                          | Lynn, on the bayonet: some troops "rest on their pikes while others fired"                     | good                                                                                                                            |
 | In the hollow square they stand round the outside, the musketeers sheltered behind         | Chandler p. 111                                                                                | good. One rank is what their number gives. Boxel has three ranks of musketeers outside them                                     |
 | Seven in ten throw the pike away in a rout                                                 | the French threw theirs away at Steenkirk, 1692, to take up fusils (Lynn p. 458)               | that it happened, good; share and occasion ours                                                                                 |
+
+## Against horse at the side or back
+
+`brace.js` draws what the map's battle decides in its own `js/brace.js` (`u.brace`); it decides nothing. The far view (`film/far.js`) has the same shapes.
+
+| What one sees                                                                                         | Source                                                                                      | Confidence                                    |
+| ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| The end of the line wheels back a quarter circle: an L                                                | Bland, _Treatise of Military Discipline_ (1727), ch. VII, as quoted in the map's `brace.js` | good; not contemporary                        |
+| Grenadiers guard the ends                                                                             | the same, ch. VIII; Kane, pp. 110-113                                                       | good; not contemporary                        |
+| Fire held until 25 or 30 paces                                                                        | Bland, ch. IX                                                                               | good; not contemporary                        |
+| Fire to the sides and the rear, so some must face there                                               | Chandler, p. 103                                                                            | good for 1703; which ranks face about is ours |
+| The lane between two fronts back to back, with officers and drummers in it; how many go to the ends   | ours                                                                                        | guess                                         |
+| A battalion in divisions, one behind the other: its outer four files face outward, its last one about | ours                                                                                        | guess                                         |

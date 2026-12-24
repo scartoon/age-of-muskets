@@ -33,6 +33,7 @@ export function arms(n, firing) {
     pull: new Float64Array(n).fill(-1), // when he will pull, by the battle's clock
     stance: new Uint8Array(n), // 0 upright, 1 stooping, 2 kneeling
     shot: new Uint8Array(n), // he has pulled
+    free: new Uint8Array(n), // he fires at horse at the side or back, whatever the others do: brace.js
     failed: new Uint8Array(n), // it did not go off
     low: new Float64Array(n), // until when he kneels for those behind him
     done: 0, // the volley that has its men already
@@ -63,7 +64,7 @@ export function tell(s, t, misfire) {
       if (!(i >= 0) || s.pike?.[i] || guns.work[i] >= 0 || guns.pull[i] > 0 || s.v[i] > 0.4) return 0;
       guns.pull[i] = max(due, t + 1.6) + (random() - 0.25) * VOLLEY.slow;
       guns.stance[i] = stance;
-      guns.shot[i] = 0;
+      guns.shot[i] = guns.free[i] = 0;
       told++;
       return 1;
     };
@@ -119,7 +120,7 @@ export function handle(troops, s, i, r, dt, flint) {
   const { guns, u } = s,
     now = troops.t,
     own = (s.seed[i] * 331) % 1,
-    firing = u.state === 'firing';
+    firing = u.state === 'firing' || (guns.free[i] > 0 && guns.pull[i] > 0);
   if (guns.pull[i] > 0) {
     const [clip, rise, kick] = LEVEL[guns.stance[i]],
       late = now - guns.pull[i];
