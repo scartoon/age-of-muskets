@@ -190,7 +190,7 @@ export class Slip {
     );
     set(
       text,
-      `${side.name}. ${round(u.men)} ${{ gun: 'gunners', horse: 'riders', foot: 'men' }[u.type]}${u.men < u.men0 - 0.5 ? ` left of ${u.men0}` : ''}.`,
+      `${side.name}. ${round(u.men)} ${{ gun: 'gunners', horse: 'riders', foot: u.afoot ? 'dragoons on foot' : 'men' }[u.type]}${u.men < u.men0 - 0.5 ? ` left of ${u.men0}` : ''}.`,
     );
     set(now, does.what);
     set(why, does.why);
