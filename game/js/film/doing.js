@@ -222,6 +222,27 @@ const REASONS = {
     'They keep watch out in front of the army',
     'Somebody must see in time what the enemy does',
   ],
+  // js/parties.js
+  'riding out to look for the enemy': [
+    'They ride out alone, past the end of their own line',
+    'Their general cannot see behind the woods and hollows, so he sends a squadron to look',
+    true,
+  ],
+  'looking about for the enemy': [
+    'They keep watch over the country round about',
+    'If they see marching troops, a rider will gallop to their general',
+    true,
+  ],
+  'has found the enemy, and rides back': [
+    'They ride back to their own army',
+    'They have found troops where nobody expected any, and a rider has gone ahead with the news',
+    true,
+  ],
+  'riding home from looking about': [
+    'They ride back to their own army',
+    'They have looked about long enough, or the enemy came too near',
+    true,
+  ],
   'riding out to watch the enemy': [
     'They ride out in front of the army',
     'Somebody must see in time what the enemy does',
@@ -403,6 +424,13 @@ function find(u, t, B) {
   if (u.post?.drop && !u.fall && u.post.until > t)
     return REASONS['its nerve is gone: it stays behind the others until it has it again'];
   // js/rally.js
+  if (u.rests && !u.fled)
+    return [
+      u.fall
+        ? 'They go back with the rest of their brigade'
+        : 'They wait behind the lines with the rest of their brigade',
+      'They were not beaten themselves, but most of the others were. They will go up again together',
+    ];
   if (u.rests)
     return u.fall
       ? ['They are going back behind the lines', 'They have been beaten. Out of reach of the enemy their officers will form them again']
