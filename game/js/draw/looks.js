@@ -84,6 +84,16 @@ export const LOOKS = {
   priest: { coat: '#1b1917', facing: '#1b1917', breeches: '#1b1917', stocking: '#1b1917', lace: '#1d1a18' },
   surgeon: { coat: '#4d4133', facing: '#4d4133', lace: '#1d1a18' },
   staffA: { coat: '#8e2f25', facing: '#2d4a78', lace: '#d8b65a', cloth: '#2d4a78' },
+  // a dead man who has been stripped to his shirt: js/alive/care.js
+  stripped: {
+    coat: '#d5cdba',
+    facing: '#d5cdba',
+    breeches: '#cfc6b2',
+    stocking: '#c9a287',
+    lace: '#d5cdba',
+    shoe: '#c9a287',
+    leather: '#d5cdba',
+  },
 };
 export const LOOKROW = Object.fromEntries(Object.keys(LOOKS).map((k, i) => [k, i]));
 export function palette() {

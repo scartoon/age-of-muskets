@@ -5,6 +5,7 @@ import { C, CLIPS } from '../content/clips.js';
 import { F } from '../content/facts.js';
 import { GUNS } from '../content/weapons.js';
 import * as alive from '../alive/alive.js';
+import { Care } from '../alive/care.js';
 import { Loose, LOOSE } from '../alive/loose.js';
 import { Rear } from '../alive/rear.js';
 import { atan2, ceil, cos, floor, hypot, max, min, sin, sqrt, wrap } from '../core/maths.js';
@@ -74,6 +75,7 @@ export class Troops {
     this.minds = new Minds(this); // what each of them notices and feels
     this.loose = new Loose(this.minds); // horses without riders
     this.rear = new Rear(this); // where the surgeons work
+    this.care = new Care(this.minds); // who comes to the fallen
     this.about = []; // single riders and carts near the eye: { x, z }
     this.near = new Map(); // units drawn as men at the moment
     this.strength = new Map(); // men each unit had when last looked at
@@ -136,6 +138,7 @@ export class Troops {
     this.minds.notice();
     this.minds.hurt.move(dt);
     this.loose.move(dt);
+    this.care.move(dt);
     this.crowd(units, eye);
   }
 
@@ -168,6 +171,7 @@ export class Troops {
     }
     this.minds.hurt.settle(apart);
     this.loose.settle(apart);
+    this.care.settle(apart);
   }
 
   /** The third: each goes on with what he is doing, and is drawn. */
@@ -179,6 +183,7 @@ export class Troops {
     this.men.bear();
     this.minds.hurt.show(dt);
     this.loose.show(dt, gait);
+    this.care.show(dt);
     this.rear.show(this.units, this.t, eye);
     this.drawBodies(eye, dt);
   }
@@ -192,12 +197,12 @@ export class Troops {
       if (u.state !== 'gone' && u.men > 0 && hypot(u.x - eye.x, u.z - eye.z) - u.w / 2 < R)
         all.push(ground(u, set[u.type]));
     const down = [];
-    for (const b of this.bodies.list) if ((b.x - eye.x) ** 2 + (b.z - eye.z) ** 2 < R * R) down.push(b);
+    for (const b of this.bodies.list) if (!b.taken && (b.x - eye.x) ** 2 + (b.z - eye.z) ** 2 < R * R) down.push(b);
     for (const s of this.near.values()) {
       const { u, foot, grid } = s,
         own = all.find(g => g.u === u),
         loose = u.state === 'broken' ? 20 : 0,
-        by = [...this.about, ...this.minds.hurt.list, ...this.loose.shown].some(
+        by = [...this.about, ...this.minds.hurt.list, ...this.loose.shown, ...this.care.list].some(
           b => own && hypot(b.x - u.x, b.z - u.z) < own.a + own.b + loose + 6,
         ),
         litter = down.some(b => own && hypot(b.x - u.x, b.z - u.z) < own.a + own.b + 3);
@@ -229,6 +234,7 @@ export class Troops {
     }
     this.minds.hurt.crowd(apart);
     this.loose.crowd(apart);
+    this.care.crowd(apart);
     if (!apart.n) return;
     for (const b of down) {
       const i = apart.body(b.x, b.z, 0, 2),
@@ -244,6 +250,7 @@ export class Troops {
     this.strength.clear();
     this.loose.list = [];
     this.rear.clear();
+    this.care.clear();
     this.bodies = { n: 0, at: 0, list: [] };
   }
 
@@ -495,7 +502,7 @@ export class Troops {
   drawBodies(eye, dt) {
     const R = (this.set.dead ?? this.set.reach) ** 2;
     for (const b of this.bodies.list) {
-      if ((b.x - eye.x) ** 2 + (b.z - eye.z) ** 2 > R) continue;
+      if (b.taken || (b.x - eye.x) ** 2 + (b.z - eye.z) ** 2 > R) continue;
       b.t += dt;
       const { h, bl } = moves(b, dt);
       const down = b.stirs && b.t - CLIPS.foot[b.clip].dur; // he lies wounded, and moves less and less

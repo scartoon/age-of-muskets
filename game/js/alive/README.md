@@ -33,6 +33,25 @@ seen; nobody here is counted in the battle.
 | Riderless horses: how many run, how far, and that they then stand      | ours                                                | guess      |
 | Men who are shot lose their hats                                       | ours                                                | guess      |
 
+## Who comes to the fallen
+
+`care.js`, `care-clips.js`. An army of 1690 had surgeons and hospitals, but nobody whose task it was to fetch the wounded from the field. While the line fights,
+nearly all lie where they fell; two of his company carry off one Frenchman in eight. Once no enemy in order is near and nobody fights there, people of the army
+that holds the ground go among the fallen: friends, a surgeon, the chaplain, bearers, and most of all men who strip the dead. If the enemy comes back they run.
+It works from the units alone, for any battle. It marks a man in `troops.bodies.list`: `tended` (somebody is with him), `taken` (carried off), `bare` (stripped).
+
+| What one sees                                                                                                                                        | Source                                                                          | Confidence  |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | ----------- |
+| Of the French many went off to plunder; those who took away the wounded stayed away                                                                  | Saint-Hilaire (was there), _Mémoires_, II, p. 133                               | good        |
+| Among the Allies nobody leaves his rank before it is over                                                                                            | forbidden: Boxel (1673), articles of war, 50 and 51                             | fair        |
+| A soldier strips the fallen while the line waits; officers find a naked man alive, and soldiers carry him to the surgeon-major                       | La Colonie (was there), Denain 1712, English ed. pp. 364-366                    | good, later |
+| The dead are stripped                                                                                                                                | the same; Sourches, _Mémoires_, III, siege of Mons 1691                         | good        |
+| The victors help wounded enemies too                                                                                                                 | Sourches, the same: a Spaniard who had lain two days is brought in              | fair        |
+| Surgeons, and friars with them, care for the wounded after a battle                                                                                  | the intendant Bagnols after Neerwinden 1693, in Saint-Hilaire, II, p. 297, note | good        |
+| The chaplain goes to the dying on the field itself                                                                                                   | ours, from his office and from the above; nobody tells it of Fleurus            | guess       |
+| All shares, distances and times; how two men carry a third; water; that they sit down in the rear                                                    | ours                                                                            | guess       |
+| Left out: wounded men killed for their purses (La Colonie, Schellenberg 1704, pp. 194-195), and carts, which came for them only days later (Bagnols) |                                                                                 |             |
+
 ## Behind the army, and on the march
 
 `train.js`, `waggon.js`: the baggage. The map says where it stands (`B.train`). `dust.js`: behind whoever moves, thicker behind horse and at speed.
