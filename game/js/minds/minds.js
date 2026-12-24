@@ -232,21 +232,6 @@ export class Minds {
     return c[i];
   }
 
-  /** He strikes at his rival, who starts back or bends aside. */
-  blow(s, i) {
-    const { foe, rival } = s.mind,
-      j = rival[i];
-    if (!foe || j < 0 || !foe.mind || this.gap(s, i) > 3) return;
-    const m = foe.mind;
-    if (this.age(m, j) < 1 || random() < 0.35) return;
-    m.met[j] = this.troops.t - m.t0 + 0.25;
-    m.ducks[j] = 0.25 + 0.3 * random();
-    m.looks[j] = 0.6;
-    m.nods[j] = 0;
-    m.ex[j] = s.px[i];
-    m.ez[j] = s.pz[i];
-  }
-
   /** The unit breaks, or comes together again. */
   change(s, was) {
     const { u, mind: m } = s,

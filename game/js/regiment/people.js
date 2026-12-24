@@ -484,7 +484,7 @@ export class People {
       figure = foot ? 'person' : 'horse',
       beat = foot && this.beats().get(u.b ?? u);
     for (const p of s.crew) {
-      const [clip, rate, hands] = foot ? this.act(s, p, beat) : this.ride(s, p);
+      const [clip, rate, hands] = foot ? (troops.steel.leader(s, p, dt) ?? this.act(s, p, beat)) : this.ride(s, p);
       if (clip !== p.clip) {
         Object.assign(p, { was: p.clip, wasT: p.t, bl: 1, clip });
         // drummers of one battalion keep together, or nearly

@@ -9,6 +9,7 @@ import { FOOT_CLIPS, HORSE_CLIPS } from '../impact/clips.js';
 import { PIKE_CLIPS } from '../draw/pike-poses.js';
 import { LYING_CLIPS } from '../minds/lying-clips.js';
 import { PEOPLE_CLIPS, RIDER_CLIPS } from '../regiment/clips.js';
+import { STEEL_CLIPS, STEEL_RIDES } from '../steel/clips.js';
 
 // prettier-ignore
 const foot = [
@@ -24,12 +25,13 @@ const foot = [
   ['reloadMatchB', 40, 0], ['reloadFlintB', 34, 0], // with charges from a bandolier
   ['drawBayonet', 5, 0], ['await', 11, 1], ['stoopFire', .8, 0],
   ...PEOPLE_CLIPS, ...PIKE_CLIPS, ...ALIVE_CLIPS, ...MORE_GUN_CLIPS, ...CARE_CLIPS, ...LYING_CLIPS,
+  ...STEEL_CLIPS,
 ];
 // prettier-ignore
 const horse = [
   ['hStand', 4, 1], ['hWalk', 1.2, 1], ['hTrot', .72, 1], ['hGallop', .5, 1], ['hCharge', .5, 1],
   ['hMelee', 1.5, 1], ['hSlash', 1, 0], ['hDie', 1.6, 0], ['hRear', 1.8, 0], 
-  ...HORSE_CLIPS, ['hSalute', 2.5, 0], ...RIDER_CLIPS, ['hHaunch', 2.6, 0], ...ALIVE_RIDES,
+  ...HORSE_CLIPS, ['hSalute', 2.5, 0], ...RIDER_CLIPS, ['hHaunch', 2.6, 0], ...ALIVE_RIDES, ...STEEL_RIDES,
 ];
 
 /** Frames a second at which the movements are drawn beforehand. */
