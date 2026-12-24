@@ -1,4 +1,5 @@
-// Point at troops and a small slip of paper says who they are; close by, who that one man is. It only tells: nothing can be ordered from it.
+// Point at troops and a small slip of paper says who they are and what they do. Close by, one small line under it says what that one man is, and no more
+// (Simon: the unit as a whole is what matters). It only tells: nothing can be ordered from it.
 import { abs, cos, hypot, max, min, round, sin } from '../core/maths.js';
 import { divisions, extent } from '../field/shape.js';
 import { SETTINGS } from '../field/troops.js';
@@ -22,9 +23,10 @@ const SIDES = [
 ];
 
 export class Slip {
-  /** view: the Film. */
+  /** view: the Film. quiet: may be set to a function that is true while something else explains itself at the pointer; then the slip keeps out of the way. */
   constructor(view) {
     this.view = view;
+    this.quiet = () => false;
     this.last = this.moved = this.told = 0;
     this.who = this.unit = null;
     const e = (this.el = document.createElement('div')),
@@ -41,12 +43,7 @@ export class Slip {
       "box-shadow:0 1px 5px #0007;font:500 15px/1.28 var(--gara, 'EB Garamond', Georgia, serif)";
     // the unit, and below it the one man
     this.troop = ['', '', 'margin-top:4px;font-style:italic', ''].map((css, k) => add(k ? css : head));
-    const man = (this.man = add(''));
-    this.name = add(head, man);
-    this.text = add('', man);
-    this.about = add('margin-top:4px', man);
-    this.now = add('margin-top:4px;font-style:italic', man);
-    this.hint = add('margin-top:5px;font-size:13px;opacity:.72', man);
+    this.man = add('');
     // a pen line from the slip to the man, as in the plates of the time
     const svg = (this.pen = document.createElementNS(NS, 'svg'));
     svg.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:4;pointer-events:none;visibility:hidden';
@@ -74,11 +71,9 @@ export class Slip {
       const { down, c } = this;
       this.down = null;
       // a click, or a touch: the slip stays with that man, wherever he goes, until one clicks beside him
-      if (!down || !c || hypot(q.clientX - down[0], q.clientY - down[1]) > 7 || performance.now() - down[2] > 600)
+      if (this.quiet() || !down || !c || hypot(q.clientX - down[0], q.clientY - down[1]) > 7 || performance.now() - down[2] > 600)
         return;
-      const had = this.held;
       this.held = manAt(this.view, c, [q.clientX, q.clientY], q.pointerType === 'touch' ? 14 : 0);
-      if (this.held && !had) this.knows = true;
     });
     addEventListener('keydown', q => q.key === 'Escape' && (this.held = null));
     document.addEventListener('pointerleave', () => (this.at = null));
@@ -99,6 +94,12 @@ export class Slip {
     if (this.held) {
       const p = place(this.held);
       if (hypot(p.x - c.eye[0], p.z - c.eye[2]) > WHO.reach * 1.6) this.held = null;
+    }
+    if (this.quiet()) {
+      this.who = this.unit = this.key = view.men.lit = null; // a man whom one has clicked is kept, and comes back
+      this.last = 0;
+      this.el.style.visibility = this.pen.style.visibility = 'hidden';
+      return;
     }
     if (now - this.last > EVERY || !this.at || this.held) {
       this.last = now;
@@ -133,20 +134,13 @@ export class Slip {
     const key = who.p ?? who.s.seed[who.i] + who.u.id;
     if (key !== this.key || who.is !== this.was || now - this.told > READ) {
       const w = tell(this.view, who);
-      if (key !== this.key) this.met = (this.met ?? 0) + 1;
       Object.assign(this, { key, was: who.is, told: now });
       const { u } = who,
         whole = !!u && u.state !== 'gone' && u.men >= 1;
       this.unitPart(whole ? u : null);
-      this.man.hidden = false;
-      // a line between the two; if his unit is on the slip, he need not say which it is
-      this.man.style.cssText = whole ? 'margin-top:7px;padding-top:6px;border-top:1px solid #241a1255' : '';
-      set(this.name, w.title);
-      set(this.text, whole ? '' : `${w.of}.`);
-      set(this.about, w.about);
-      set(this.now, w.now);
-      this.el.style.borderColor = this.text.style.color = SIDES[w.side].ink;
-      set(this.hint, this.knows || this.met > 6 ? '' : 'Click him, and this stays with him.');
+      this.man.style.cssText = `font-size:13px;opacity:.8${whole ? ';margin-top:5px' : ''}`;
+      set(this.man, w.title);
+      this.el.style.borderColor = SIDES[w.side].ink;
     }
     const { x, z, tall } = place(who),
       y = this.view.height(x, z),
@@ -172,7 +166,7 @@ export class Slip {
 
   /** The slip about a whole unit. */
   write(u) {
-    this.man.hidden = true;
+    set(this.man, '');
     this.unitPart(u);
   }
 

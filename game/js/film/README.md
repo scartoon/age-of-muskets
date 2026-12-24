@@ -2,7 +2,7 @@
 
 `film.js` draws the command map's battle close up. This note is about the slip that says who somebody is; the rest is explained at the head of each file.
 
-- `slip.js`: the slip of paper. It tells of a unit, and close by also, below that, of the one man pointed at. A click or a touch keeps it with him, even when he is hit.
+- `slip.js`: the slip of paper. It tells of a unit, and close by also, in one small line below that, what the one man pointed at is (`title` from `words.js`; its longer sentences are not shown at present). A click or a touch keeps it with him, even when he is hit.
 - `who.js`: who is under the pointer, among everybody drawn one by one, and where he is now.
 - `words.js`: what is said of him. `ABOUT` is what he was there for; `ranks()`, `people()`, `gunner()`, `rider()` and `fallen()` say what he is doing, read from the same state that moves him; `mood()` from his fear and courage (`minds/`).
 - What a man does while he loads is named in `draw/load-poses.js` (`'now'`), beside the movement itself.
