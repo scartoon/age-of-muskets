@@ -174,7 +174,8 @@ function kind(w) {
   if (is === 'carter') return 'carter';
   if (is === 'behind') return p.kind;
   if (is === 'fallen' && p.kind) return p.kind;
-  if (u?.type === 'horse' || p?.figure === 'horse') return dragoons(u) ? 'dragoon' : 'horse';
+  if (dragoons(u)) return 'dragoon';
+  if (u?.type === 'horse' || p?.figure === 'horse') return 'horse';
   if (s?.pike?.[i] || p?.figure === 'pike') return 'pike';
   return fusil(seed, u?.side ?? w.side) ? 'fusil' : 'musket';
 }
@@ -193,6 +194,7 @@ function title(w, k) {
   if (k === 'officer') return 'Company officer';
   if (k === 'carter') return 'Carter';
   if (k === 'waggoner') return 'Waggon driver';
+  if (k === 'holder') return 'Dragoon with the horses';
   if (k === 'tended') return 'Wounded man';
   if (k === 'comrade') return 'Soldier helping the wounded';
   if (k === 'bearer') return 'Soldier carrying a wounded man';

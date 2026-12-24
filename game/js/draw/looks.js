@@ -94,6 +94,15 @@ export const LOOKS = {
     shoe: '#c9a287',
     leather: '#d5cdba',
   },
+  // staffF, the look of the French dragoons, on foot: "heavy boots" (Chandler, p. 35)
+  dragoonF: {
+    coat: '#28427f',
+    facing: '#a32b22',
+    lace: '#d8b65a',
+    cloth: '#a32b22',
+    hat: '#1d1a18',
+    stocking: '#33251a',
+  },
 };
 export const LOOKROW = Object.fromEntries(Object.keys(LOOKS).map((k, i) => [k, i]));
 export function palette() {
