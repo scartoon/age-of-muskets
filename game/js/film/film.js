@@ -85,6 +85,8 @@ export class Film {
       dead: FILM.dead,
       solid: this.solid,
       flags: new Flags(this),
+      grenades: () => B.grenades?.thrown, // who throws grenades, and where to
+      earth: (x, z, t) => this.balls?.burst(x, z, t),
     });
     this.blood = this.troops.set.blood = new Blood(this);
     this.dust = new Dust(this); // behind troops on the march

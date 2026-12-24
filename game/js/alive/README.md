@@ -52,6 +52,19 @@ It works from the units alone, for any battle. It marks a man in `troops.bodies.
 | All shares, distances and times; how two men carry a third; water; that they sit down in the rear                                                    | ours                                                                            | guess       |
 | Left out: wounded men killed for their purses (La Colonie, Schellenberg 1704, pp. 194-195), and carts, which came for them only days later (Bagnols) |                                                                                 |             |
 
+## Men who leave the ranks unhurt
+
+`strays.js`. The battle counts them (`u.strays`, and `u.gone`: how many as bearers, how many to plunder); nobody falls for them. Bearers step
+out of the last rank with slung muskets, take up a wounded man and mostly do not come back. Horsemen ride to a fallen man, get down, search
+him and ride on.
+
+| What is shown                                           | Source                                                                         | Confidence |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------ | ---------- |
+| Those who carry the wounded away do not return          | Saint-Hilaire, second in command of the French guns at Fleurus, vol. II p. 133 | good       |
+| Many horsemen gone to plunder                           | the same page                                                                  | good       |
+| It was forbidden                                        | Boxel 1673, articles 50 and 51 (Dutch)                                         | good       |
+| One pair at a time, a third come back, how they plunder |                                                                                | ours       |
+
 ## Behind the army, and on the march
 
 `train.js`, `waggon.js`: the baggage. The map says where it stands (`B.train`). `dust.js`: behind whoever moves, thicker behind horse and at speed.

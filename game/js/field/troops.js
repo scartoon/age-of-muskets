@@ -5,11 +5,13 @@ import { C, CLIPS } from '../content/clips.js';
 import { F } from '../content/facts.js';
 import { GUNS } from '../content/weapons.js';
 import { Dismounts } from '../afoot/afoot.js';
+import { Grenadiers } from '../grenadiers/grenadiers.js';
 import { dragoons, dress, filesOf, formOf, ranked } from '../afoot/rules.js';
 import * as alive from '../alive/alive.js';
 import { Care } from '../alive/care.js';
 import { Loose, LOOSE } from '../alive/loose.js';
 import { Rear } from '../alive/rear.js';
+import { Strays } from '../alive/strays.js';
 import { atan2, cos, floor, hypot, max, min, sin, sqrt, wrap } from '../core/maths.js';
 import { Apart, BODY, ground, touch } from './apart.js';
 import { keepOut, OPEN, part } from './obstacles.js';
@@ -28,6 +30,7 @@ import { STEEL, Steel } from '../steel/steel.js';
 
 const { random } = Math; // looks only
 const SPOT = {};
+const CAP = 16; // flag of Men.put()
 const BODIES = 12000; // most dead and wounded kept on the field; the oldest go first
 const WHERE = ['head', 'chest', 'chest', 'belly', 'leg']; // for those whose hit nobody saw
 const FOOT_FALLS = [C.dieBack, C.dieFront, C.dieSide, C.dieKnees, C.dieDrop];
@@ -64,6 +67,9 @@ export const SETTINGS = {
   blood: null, // Blood (js/film/blood.js): what a hit looks like
   solid: null, // Obstacles: houses and trees, which men go round
   onShot: null, // (x, y, z, unit) for each musket fired, for sound
+  grenades: null, // () => B.grenades.thrown
+  onBurst: null, // (x, y, z, t) for each grenade that bursts, for sound
+  earth: null, // (x, z, t): earth flies there
 };
 
 export class Troops {
@@ -83,7 +89,9 @@ export class Troops {
     this.loose = new Loose(this.minds); // horses without riders
     this.rear = new Rear(this); // where the surgeons work
     this.care = new Care(this.minds); // who comes to the fallen
+    this.strays = new Strays(this); // who leaves the ranks unhurt
     this.afoot = new Dismounts(this); // dragoons who fight on foot, and their horses
+    this.grenadiers = new Grenadiers(this);
     this.about = []; // single riders and carts near the eye: { x, z }
     this.near = new Map(); // units drawn as men at the moment
     this.strength = new Map(); // men each unit had when last looked at
@@ -110,10 +118,11 @@ export class Troops {
     this.fresh = false; // has a unit just come into view?
     this.minds.begin(units, eye);
     this.afoot.watch(units, eye, seen);
+    this.grenadiers.watch(this.set.grenades?.());
     for (const u of units) {
       if (u.type === 'gun') continue;
-      const lost = max(0, floor(this.strength.get(u) ?? u.men) - floor(u.men));
-      this.strength.set(u, u.men);
+      const lost = max(0, floor(this.strength.get(u) ?? u.men + (u.strays || 0)) - floor(u.men + (u.strays || 0))); // men who leave the ranks do not fall
+      this.strength.set(u, u.men + (u.strays || 0));
       const on =
         u.state !== 'gone' &&
         u.men > 0 &&
@@ -127,7 +136,9 @@ export class Troops {
       }
       if (s && s.foot !== (u.type === 'foot')) s = void this.leave(s); // dragoons who have got off their horses, or mounted again
       if (s) {
-        if (!(lost && this.steel.owe(s, lost))) for (let k = 0; k < lost; k++) this.fall(s);
+        const now = lost - this.grenadiers.keeps(s, lost);
+        if (!(now && this.steel.owe(s, now))) for (let k = 0; k < now; k++) this.fall(s);
+        if (s.doomed > 0) this.grenadiers.late(s);
       } else this.near.set(u, (s = this.muster(u)));
       this.glide(s, dt);
       this.loosen(s, dt);
@@ -144,6 +155,7 @@ export class Troops {
       if (s.foot) answer(s, t);
       this.look(s);
       s.camp = this.afoot.leads(u);
+      this.strays.count(s, dt);
       if (s.camp) continue; // they get down or up
       this.minds.watch(s, units);
       this.steel.watch(s, dt);
@@ -156,6 +168,7 @@ export class Troops {
     this.minds.hurt.move(dt);
     this.afoot.move(dt);
     this.loose.move(dt);
+    this.strays.move(dt);
     this.care.move(dt);
     this.crowd(units, eye);
   }
@@ -190,6 +203,7 @@ export class Troops {
     this.minds.hurt.settle(apart);
     this.afoot.settle(apart);
     this.loose.settle(apart);
+    this.strays.settle(apart);
     this.care.settle(apart);
   }
 
@@ -204,8 +218,10 @@ export class Troops {
     this.minds.hurt.show(dt);
     this.afoot.show(dt, eye);
     this.loose.show(dt, gait);
+    this.strays.show(dt, gait);
     this.care.show(dt);
     this.rear.show(this.units, this.t, eye);
+    this.grenadiers.show(dt);
     this.drawBodies(eye, dt);
   }
 
@@ -224,7 +240,7 @@ export class Troops {
       const { u, foot, grid } = s,
         own = all.find(g => g.u === u),
         loose = u.state === 'broken' ? 20 : 0,
-        by = [...this.about, ...this.minds.hurt.list, ...this.loose.shown, ...this.care.list].some(
+        by = [...this.about, ...this.minds.hurt.list, ...this.loose.shown, ...this.care.list, ...this.strays.list].some(
           b => own && hypot(b.x - u.x, b.z - u.z) < own.a + own.b + loose + 6,
         ),
         litter = down.some(b => own && hypot(b.x - u.x, b.z - u.z) < own.a + own.b + 3);
@@ -259,6 +275,7 @@ export class Troops {
     this.minds.hurt.crowd(apart);
     this.afoot.crowd(apart);
     this.loose.crowd(apart);
+    this.strays.crowd(apart);
     this.care.crowd(apart);
     if (!apart.n) return;
     for (const b of down) {
@@ -277,6 +294,8 @@ export class Troops {
     this.afoot.clear();
     this.rear.clear();
     this.care.clear();
+    this.strays.clear();
+    this.grenadiers.clear();
     this.bodies = { n: 0, at: 0, list: [] };
   }
 
@@ -325,6 +344,7 @@ export class Troops {
       };
     for (let i = 0; i < n; i++) s.grid[i] = i;
     if (foot && dragoons(u)) s.flint = true;
+    this.grenadiers.muster(s, n);
     for (let i = 0; i < n; i++) if (hand?.men[i]) s.seed[i] = hand.men[i].seed;
     this.braces(s, this.t);
     this.look(s);
@@ -381,6 +401,7 @@ export class Troops {
 
   leave(s) {
     for (; s.steel.owes > 0; s.steel.owes--) this.fallUnseen(s.u);
+    for (; s.doomed > 0; s.doomed--) this.fallUnseen(s.u);
     this.near.delete(s.u);
     this.people?.leave(s);
   }
@@ -449,12 +470,12 @@ export class Troops {
 
   /** Has he a flintlock? */
   flint(s, i) {
-    return s.flint || fusil(s.seed[i], s.u.side);
+    return s.flint || !!s.gren?.[i] || fusil(s.seed[i], s.u.side);
   }
 
   // ---------- losses ----------
-  /** One man of a unit in view falls, most often in front; those behind him in his file step up. at: his place in the grid, if he was struck hand to hand. */
-  fall(s, at = -1) {
+  /** One man of a unit in view falls, most often in front; those behind him in his file step up. at: his place in the grid, if he was struck hand to hand, or by the grenade that burst at 'blast'. */
+  fall(s, at = -1, blast = null) {
     const { grid, files, form } = s,
       hit = this.struck(s.u),
       own = hit ? this.manAt(s, hit) : at;
@@ -467,15 +488,22 @@ export class Troops {
         foot = s.foot || this.afoot.down(s, i),
         fate = foot ? (ball && hit.v < 22 ? 1 : this.minds.hurt.fate(s.u, ball)) : 0; // a ball that only rolls breaks feet and legs
       const row = dress(s.u),
-        how = at < 0 ? cause(hit, s.u) : 'steel',
+        how = blast ? 'case' : at < 0 ? cause(hit, s.u) : 'steel',
         { threat } = s.mind,
         // a musket ball comes from the front, more or less: from those he fights
         way =
-          hit?.h ?? (threat ? atan2(s.px[i] - threat.x, s.pz[i] - threat.z) : s.h + Math.PI) + (random() - 0.5) * 0.6;
+          hit?.h ??
+          (blast
+            ? atan2(s.px[i] - blast.x, s.pz[i] - blast.z)
+            : threat
+              ? atan2(s.px[i] - threat.x, s.pz[i] - threat.z)
+              : s.h + Math.PI) +
+            (random() - 0.5) * 0.6;
       let gone = null;
       if (!(fate > 1 && this.minds.hurt.walk(s, i, fate, row))) {
         const b = this.body(s.u, s.px[i], s.pz[i], s.ph[i], s.seed[i], 0, foot);
         if (s.pike?.[i]) b.figure = 'pike';
+        if (s.gren?.[i]) b.gren = true;
         gone = b;
         if (foot) b.where = this.minds.hurt.where;
         const lives = !!fate && b.figure === 'musket';
@@ -553,6 +581,7 @@ export class Troops {
     if (!s.foot) return 0;
     const pike = s.pike?.[i],
       lost = s.u.state === 'broken' && this.minds.drops(s, i, pike ? pikes.PIKES.lost : 0.4) ? 2 : 0;
+    if (s.gren?.[i]) return s.bay[i] + lost + 4 + (s.u.side ? CAP : 0);
     return pike ? lost : s.bay[i] + lost + (s.u.side ? 0 : 4);
   }
 
@@ -565,9 +594,8 @@ export class Troops {
   }
 
   /** The place in the grid of the man nearest to where the ball went. */
-  manAt(s, { x, z }) {
-    let best = -1,
-      d = 5;
+  manAt(s, { x, z }, d = 5) {
+    let best = -1;
     for (let q = 0; q < s.grid.length; q++) {
       const i = s.grid[q];
       if (i < 0) continue;
@@ -664,7 +692,7 @@ export class Troops {
         b.side,
       );
       if (b.figure === 'musket' && !(b.bears & 2))
-        this.kit.lock(q, dragoons(b.u) || fusil(b.seed, b.side), b.x, b.z, h, ...now, b.row, b.seed);
+        this.kit.lock(q, b.gren || dragoons(b.u) || fusil(b.seed, b.side), b.x, b.z, h, ...now, b.row, b.seed);
       if (b.figure === 'pike') this.arms.worn(q, b.x, b.z, h, ...now, b.row, b.seed);
       if (b.thing) this.people.drop(b);
     }
@@ -687,6 +715,7 @@ export class Troops {
       s.ox[i] = s.px[i];
       s.oz[i] = s.pz[i];
       if (this.steel.leads(s, i, q, dt)) continue;
+      if (this.grenadiers.busy(s, i)) continue;
       if (broken) {
         s.off[i] = 1;
         if (hypot(s.px[i] - s.x, s.pz[i] - s.z) > u.w / 2 + 90) {
@@ -794,6 +823,7 @@ export class Troops {
         r = s.rank[i],
         moving = s.v[i] > (foot ? 0.25 : 0.3);
       if (this.steel.acts(s, i, dt));
+      else if (this.grenadiers.acts(s, i));
       else if (!foot) (u.does && !moving && alive.act(this, s, i, dt)) || this.ride(s, i, dt);
       else if (u.does && !moving && alive.act(this, s, i, dt));
       else if (pike) pikes.handle(this, s, i, r, dt);
@@ -819,7 +849,7 @@ export class Troops {
         s.pc[i],
         s.pt[i],
         s.bl[i],
-        sword ? (this.bears(s, i) & 4) | 2 : this.bears(s, i),
+        sword ? (this.bears(s, i) & (4 | CAP)) | 2 : this.bears(s, i),
         row,
         seed,
         min(1, s.fired[i] / 9) + (s.gore?.[i] ? stain('spatter', 0, s.gore[i]) : 0),
@@ -830,7 +860,13 @@ export class Troops {
       else if (foot)
         this.kit.put(
           near,
-          { flint: this.flint(s, i), charges: u.side, steel: s.bay[i], bare: this.bears(s, i) & 2 },
+          {
+            flint: this.flint(s, i),
+            charges: u.side || s.gren?.[i],
+            steel: s.bay[i],
+            bare: this.bears(s, i) & 2,
+            match: this.grenadiers.busy(s, i),
+          },
           s.px[i],
           s.pz[i],
           s.ph[i],
@@ -843,6 +879,7 @@ export class Troops {
           seed,
           min(1, s.fired[i] / 9),
         );
+      if (s.gren?.[i]) this.grenadiers.put(near, s, i, row);
     }
   }
 

@@ -216,10 +216,10 @@ export class Kit {
     this.wisp = matchSmoke(men, [{ bone: HAND.left, high: 1.3, wide: 0.13, thick: 0.42, steps: 7 }], most, KIT.smoke);
   }
 
-  /** After Men.put(), which returns q. flint: he has a fusil and no match. charges: he carries a bandolier, not flasks. steel: bayonet fixed. bare: he has thrown his arms away. */
-  put(q, { flint, charges, steel, bare }, x, z, h, clip, t, pclip, pt, blend, row, seed, dirt) {
+  /** After Men.put(), which returns q. flint: he has a fusil and no match. charges: he carries a bandolier, not flasks. steel: bayonet fixed. bare: he has thrown his arms away. match: he has one lit all the same, for his grenades. */
+  put(q, { flint, charges, steel, bare, match = false }, x, z, h, clip, t, pclip, pt, blend, row, seed, dirt) {
     if (!(q < KIT.smoke * KIT.smoke)) return;
-    const lit = !flint && !bare && !DROPPED.has(clip) && !dies[clip],
+    const lit = (!flint || match) && !bare && !DROPPED.has(clip) && !dies[clip],
       near = q < KIT.reach * KIT.reach;
     if (!near && !lit) return;
     const { men, layers } = this,

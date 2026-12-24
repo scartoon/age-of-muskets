@@ -11,13 +11,14 @@ const { sin, cos, PI, max } = Math,
   TURN = 2 * PI;
 export function carePoses({ track, gait, flat, REST }) {
   const ONE_KNEE = { root: [0, 0.52, -0.02], fl: [0.13, 0.07, 0.32], fr: [-0.12, 0.1, -0.42] },
+    BACK = { w: [-0.09, 1.14, -0.17], d: [0.34, 0.93, -0.06] }, // his musket slung
     BOTH = { root: [0, 0.5, -0.04], fl: [0.15, 0.09, -0.42], fr: [-0.15, 0.09, -0.42] },
     BARE = { hatOff: 1, hatHand: 0, hatAt: [0.42, 0.06, 0.2], hatTurn: [0, 0.4, 0] }; // his hat lies beside him
   return {
     // hands under the arms of the one they carry, and he leans back against the weight
-    bearsHead: gait({ empty: 1, hl: [0.2, 0.86, 0.36], hr: [-0.2, 0.86, 0.36], ch: [0.16, 0, 0], hd: [0.18, 0] }, 0.2, 0.06, -0.04, 0.02, 0), // prettier-ignore
+    bearsHead: gait({ empty: 1, ...BACK, hl: [0.2, 0.86, 0.36], hr: [-0.2, 0.86, 0.36], ch: [0.16, 0, 0], hd: [0.18, 0] }, 0.2, 0.06, -0.04, 0.02, 0), // prettier-ignore
     // he walks between the knees, which he holds at his hips
-    bearsFeet: gait({ empty: 1, hl: [0.27, 0.8, 0.06], hr: [-0.27, 0.8, 0.06], ch: [0.2, 0, 0], hd: [0.05, 0] }, 0.2, 0.06, 0.04, 0.02, 0), // prettier-ignore
+    bearsFeet: gait({ empty: 1, ...BACK, hl: [0.27, 0.8, 0.06], hr: [-0.27, 0.8, 0.06], ch: [0.2, 0, 0], hd: [0.05, 0] }, 0.2, 0.06, 0.04, 0.02, 0), // prettier-ignore
     borne: t => {
       const a = sin(t * TURN),
         b = Math.abs(a);

@@ -17,6 +17,7 @@ export const FIRE = {
   cannon: { long: 5.4, wide: 2.3, life: 0.1, light: 26 },
   vent: { long: 0.95, wide: 0.3, life: 0.13, light: 1 },
   root: { long: 0.5, wide: 0.26, life: 0.24, light: 0.5 }, // what still burns in the mouth of a cannon
+  grenade: { long: 0.9, wide: 0.75, life: 0.06, light: 2.2 }, // OURS: a quarter of a pound of powder in an iron ball
   charge: 1300, // grams, for the lengths above
 };
 const TONGUES = 900,
@@ -131,6 +132,12 @@ export class Fire {
     for (let k = 0; k < 3; k++)
       this.tongue(p, h + some(-0.07, 0.07), some(-0.04, 0.1), FIRE.cannon, size * some(0.5, 0.8), t, 0);
     this.tongue(mouth, h, 0.05, FIRE.root, size, t);
+  }
+
+  /** A grenade bursts at p: a short ragged ball of fire. */
+  burst(p, t) {
+    this.tongue(p, random() * 6.28, 0.8, FIRE.grenade, 1, t);
+    for (let k = 0; k < 2; k++) this.tongue(p, random() * 6.28, some(0.2, 0.7), FIRE.grenade, some(0.5, 0.75), t, 0);
   }
 
   /** t: battle time; eye: where one looks from. */

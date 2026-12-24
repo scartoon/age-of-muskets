@@ -446,6 +446,25 @@ export class Balls {
     this.furrow(m);
   }
 
+  /** A hand grenade bursts on the ground: earth and dust fly out on all sides, low. OURS. */
+  burst(x, z, t) {
+    const y = this.film.height(x, z),
+      S = this.shots.soil(x, z),
+      eye = this.film.cam.position,
+      many = hypot(x - eye.x, z - eye.z) < SEEN.near ? 1 : 0.35;
+    for (let i = ceil(110 * many * max(0.3, S.dirt)); i > 0; i--) {
+      const a = random() * 2 * PI,
+        up = between(0.35, 1.3),
+        v = between(2, 8);
+      this.grain(x, y + 0.04, z, t, sin(a) * cos(up) * v, sin(up) * v, cos(a) * cos(up) * v, 0.009 + 0.014 * random(), S.clod); // prettier-ignore
+    }
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * 2 * PI + random(),
+        v = between(1.2, 3.2);
+      this.cloud(x, y + 0.12, z, t, sin(a) * v, between(0.4, 2), cos(a) * v, 0.2, between(0.6, 1.1), 0.5, between(2, 4.5), S.dusty); // prettier-ignore
+    }
+  }
+
   /** How much earth it moves, against what looks right for four kilograms. */
   force({ r, v, kind, into }) {
     return (

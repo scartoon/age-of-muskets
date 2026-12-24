@@ -5,6 +5,7 @@ import { C, CLIPS } from '../content/clips.js';
 import { fusil } from '../draw/kit.js';
 import { LOADING } from '../draw/load-poses.js';
 import { floor } from '../core/maths.js';
+import { isGrenadier } from '../grenadiers/grenadiers.js';
 import { VOLLEY } from '../field/volleys.js';
 import { PEOPLE } from '../regiment/people.js';
 
@@ -35,6 +36,8 @@ const ABOUT = {
     'One of those in his company with a fusil: a flint strikes the spark, so he needs no burning match and loads a little faster.',
     'His fusil fires with a flint instead of a burning match. In ten years or so the whole army will have them.',
   ],
+  grenadier:
+    'One of the picked men of the battalion, the tallest and steadiest, one company in thirteen. They stand at its right end. He has a fusil, a hatchet, and three grenades in a pouch.',
   pike: [
     'His pike is about fourteen feet long. He cannot shoot: he is there to keep cavalry away from the musketeers.',
     'About one man in five still carries the pike. Against horse he sets its heel against his foot and draws his sword as well.',
@@ -100,6 +103,8 @@ const ABOUT = {
   rests: 'A soldier who helped a wounded friend to the rear. Many of these were not seen in the fight again that day.',
   plunderer:
     'Coats, shoes and purses of the fallen went to whoever took them. Many left the ranks for it as soon as the enemy gave way.',
+  astray:
+    'Many who left the ranks with a wounded friend did not come back, “as always happens”, says a general who was there.',
   tended:
     'He was hit in the fighting and has been brought back here, behind the line. There are many more wounded than surgeons.',
   aide: 'An officer of the brigadier’s small staff. He rides with orders and brings back word of what he has seen.',
@@ -184,6 +189,7 @@ function kind(w) {
   if (dragoons(u)) return u.afoot ? 'dragoonAfoot' : 'dragoon';
   if (u?.type === 'horse' || p?.figure === 'horse') return 'horse';
   if (s?.pike?.[i] || p?.figure === 'pike') return 'pike';
+  if (isGrenadier(w)) return 'grenadier';
   return fusil(seed, u?.side ?? w.side) ? 'fusil' : 'musket';
 }
 
@@ -206,7 +212,8 @@ function title(w, k) {
   if (k === 'comrade') return 'Soldier helping the wounded';
   if (k === 'bearer') return 'Soldier carrying a wounded man';
   if (k === 'rests') return 'Soldier resting in the rear';
-  if (k === 'plunderer') return 'Soldier stripping the dead';
+  if (k === 'plunderer') return p.horse ? 'Trooper gone to plunder' : 'Soldier stripping the dead';
+  if (k === 'astray') return p.horse ? 'Trooper who has left his squadron' : 'Soldier who has left the ranks';
   return TITLES[k] ?? cap(k);
 }
 

@@ -141,7 +141,7 @@ export function alivePoses({ track, gait, flat, REST }) {
       [1, REST],
     ]),
     // one leads a wounded comrade to the rear: his left arm round him, and the other's right arm over his shoulder. OURS
-    helps: gait({ empty: 1, hl: [0.46, 1.2, -0.02], hr: [-0.24, 0.84, 0.08], ch: [0.08, -0.12, -0.05], hd: [0.05, 0.3] }, 0.24, 0.07, 0.03, 0.02, 0), // prettier-ignore
+    helps: gait({ empty: 1, w: [-0.09, 1.14, -0.17], d: [0.34, 0.93, -0.06], hl: [0.46, 1.2, -0.02], hr: [-0.24, 0.84, 0.08], ch: [0.08, -0.12, -0.05], hd: [0.05, 0.3] }, 0.24, 0.07, 0.03, 0.02, 0), // prettier-ignore
     helped: gait({ empty: 1, hr: [-0.52, 1.42, 0.04], hl: [0.02, 1.02, 0.2], ch: [0.3, 0.05, 0.16], hd: [0.2, 0.1], root: [0, 0.89, 0] }, 0.2, 0.04, 0.05, 0.06, 0), // prettier-ignore
     // the surgeon on his knees, both hands at the wound
     tends: t => {
@@ -149,6 +149,8 @@ export function alivePoses({ track, gait, flat, REST }) {
         b = sin(t * TURN * 2 + 1);
       return flat({
         ...REST,
+        w: [-0.02, 0.62, -0.02], // the musket of a bearer who kneels, slung on his back
+        d: [0.3, 0.75, 0.58],
         root: [0, 0.5, -0.04],
         fl: [0.15, 0.09, -0.42],
         fr: [-0.15, 0.09, -0.42],
@@ -163,6 +165,8 @@ export function alivePoses({ track, gait, flat, REST }) {
       const k = 0.5 - 0.5 * cos(t * TURN);
       return flat({
         ...REST,
+        w: [-0.55, 0.05, 0.2], // his musket beside him
+        d: [0.3, 0, 0.95],
         root: [0, 0.13, 0],
         rot: [-0.12, 0, 0],
         ch: [0.42 + 0.05 * k, 0, 0],

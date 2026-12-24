@@ -39,9 +39,15 @@ void turn(inout vec3 v, float a){ float c=cos(a), s=sin(a); v=vec3(c*v.x+s*v.z,v
 #define HAT 19
 #endif
 ${STAIN_VERTEX}
+// a grenadier's cap out of any hat: the brim is rolled up to a band of fur, the crown is a cloth bag that hangs down behind. band: 1 on the fur
+void capped(inout vec3 p, inout vec3 n, out float band){ vec2 o=(p.xz-vec2(0.,.012))/vec2(1.,1.14); float r=length(o); vec2 d=r>.001?o/r:vec2(0.,1.); band=step(.116,r);
+  if(band>.5){ float k=smoothstep(.116,.215,r); r=.116+.022*sin(3.14*k); p.y=mix(.13,.215+.045*smoothstep(-.4,1.,d.y),k); n=normalize(vec3(d.x,k-.4,d.y)); }
+  else { float k=clamp((p.y-.15)/.11,0.,1.)*.45+.55*(1.-smoothstep(0.,.1,r))*step(.22,p.y); r=.114*sqrt(max(0.,1.-k))+.004; p.y=.17+.23*k-.12*k*k*k; n=normalize(vec3(d.x,.3+k,d.y-.4*k)); o=d*r*vec2(1.,1.14); p.xz=o+vec2(0.,.012-.17*k*k); return; }
+  p.xz=d*r*vec2(1.,1.14)+vec2(0.,.012); }
 void placeMan(inout vec3 p, inout vec3 n){
   int b=int(aBone.x+.5); int part=int(aBone.w+.5); bool hat=b==HEAD&&(part==6||part==7||part==8);
   #ifdef FOOT
+  float fur=-1.; if(hat&&(int(iAnim.w+.5)&16)!=0){ if(part==6) capped(p,n,fur); else p=vec3(0.,.1,0.); }
   bleed(p+uBind[b],false,p,b); if(hat&&hatless()) p=vec3(0.,.1,0.);
   #else
   bleed(p+uBind[b],true,p,b); if(b>11) vWound=vec4(0.);
@@ -73,6 +79,9 @@ void placeMan(inout vec3 p, inout vec3 n){
   float hd=iPos.w+(fract(iTint.y*97.1)-.5)*.16, c=cos(hd), d=sin(hd); float large=max(1.,mod(iTint.w,8.)); vPlain=vec2(max(smoothstep(1.05,1.7,large),.85*smoothstep(uSides.x,uSides.y,distance(iPos.xyz,cameraPosition))),step(8.,mod(iTint.w,16.))+2.*step(16.,iTint.w));  // seen from high up: larger than life, in plain blue or red
   p=vec3(c*q.x+d*q.z,q.y,-d*q.x+c*q.z)*large+iPos.xyz; n=vec3(c*k.x+d*k.z,k.y,-d*k.x+c*k.z);
   if(!(dot(n,n)>1e-6)) n=vec3(0.,1.,0.);
+  #ifdef FOOT
+  if(fur>=0.) slot=fur>.5?6.:1.;
+  #endif
   vDress=vec4(iTint.x,slot==19.?8.:slot,iTint.y,mod(iTint.z,2.));
 }`;
 /** What SKIN_HEAD needs to know. */
