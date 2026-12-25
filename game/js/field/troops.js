@@ -14,6 +14,7 @@ import { Rear } from '../alive/rear.js';
 import { Strays } from '../alive/strays.js';
 import { atan2, cos, floor, hypot, max, min, sin, sqrt, wrap } from '../core/maths.js';
 import { Apart, BODY, ground, touch } from './apart.js';
+import { FACING, facing } from './facing.js';
 import { gaps, tuck } from './gaps.js';
 import { keepOut, OPEN, part } from './obstacles.js';
 import { closed, divisions, extent, half, square, stand } from './shape.js';
@@ -746,6 +747,8 @@ export class Troops {
     for (let q = 0; q < grid.length; q++) {
       const i = grid[q];
       if (i < 0) continue;
+      const wx = s.px[i] - s.ox[i], // the way he went since the last picture
+        wz = s.pz[i] - s.oz[i];
       s.ox[i] = s.px[i];
       s.oz[i] = s.pz[i];
       if (this.steel.leads(s, i, q, dt)) continue;
@@ -829,7 +832,9 @@ export class Troops {
                 : (s.box && d < 4) || s.brace
                   ? SPOT.turn
                   : 0); // beaten men face about
-        s.ph[i] += wrap(face - s.ph[i]) * min(1, dt * 3);
+        const fights = rival < 7 || (u.state === 'firing' && d < 1.5),
+          looks = fights ? face : facing(face, wx, wz, s.v[i], foot || d > 1.5 ? 4 : FACING.horse);
+        s.ph[i] += wrap(looks - s.ph[i]) * min(1, dt * 3);
       }
     }
   }

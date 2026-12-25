@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { onFoot } from '../afoot/rules.js';
 import { AHEAD, person, preaches } from '../alive/alive.js';
 import { C, CLIPS } from '../content/clips.js';
+import { FACING, facing } from '../field/facing.js';
 import { atan2, cos, floor, hypot, max, min, round, sin, wrap } from '../core/maths.js';
 import { handmade } from '../draw/kit.js';
 import { FLAGS } from '../draw/flags.js';
@@ -287,7 +288,9 @@ export class People {
         to = p.after ? [p.after.at.x, p.after.at.z, 0] : (task ?? this.place(s, p, on)),
         dx = to[0] - p.x,
         dz = to[1] - p.z,
-        d = hypot(dx, dz);
+        d = hypot(dx, dz),
+        wx = p.x - p.ox, // the way he went since the last picture
+        wz = p.z - p.oz;
       p.off = d;
       p.ox = p.x;
       p.oz = p.z;
@@ -306,7 +309,7 @@ export class People {
       const away = u.fall || u.about ? wrap((u.fall ? atan2(u.fall[0] - u.x, u.fall[1] - u.z) : u.about) - s.h) : 0,
         // who has some way to go looks where he is going
         face = p.v > 0.5 && d > 1.2 ? atan2(dx, dz) : s.h + (away || to[2]);
-      p.h += wrap(face - p.h) * min(1, dt * 3.5);
+      p.h += wrap(facing(face, wx, wz, p.v, foot || d > 1.5 ? 4 : FACING.horse) - p.h) * min(1, dt * 3.5);
     }
   }
 

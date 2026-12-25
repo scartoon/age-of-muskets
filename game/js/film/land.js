@@ -24,7 +24,12 @@ const KINDS = [
   [0.07, 0.082, 0.034, 22], // wood
   [0.36, 0.29, 0.19, 0], // road
   [0.07, 0.1, 0.105, 0], // water
+  [0.105, 0.128, 0.052, 40], // marsh: sedge, with pools in it
 ];
+// Smooth chance from 0 to 1 over the chart, for the pools of a marsh
+const dice = (x, y) => { const v = sin(x * 127.1 + y * 311.7) * 43758.5453; return v - floor(v); }, // prettier-ignore
+  blot = (x, y) => { const i = floor(x), j = floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g); return (dice(i, j) * (1 - u) + dice(i + 1, j) * u) * (1 - v) + (dice(i, j + 1) * (1 - u) + dice(i + 1, j + 1) * u) * v; }, // prettier-ignore
+  pools = (x, y) => 0.6 * blot(x * 0.13, y * 0.17) + 0.4 * blot(x * 0.37 + 9, y * 0.41 + 4);
 const ROAD = KINDS[7],
   WATER = KINDS[8],
   BANK = KINDS[4];
@@ -92,12 +97,14 @@ export class Land {
             field && (cover[right] !== c || cover[below] !== c || shade[right] !== s || shade[below] !== s) ? 0.3 : 0,
           own = field ? 0.84 + (0.32 * s) / 15 : 0.95 + (0.1 * s) / 15,
           bank = min(1, max(0, 1.6 - (drawn[i * 2 + 1] * FAR) / 255 / 6));
+        const wet = c === 9 ? min(1, max(0, (pools(k, j) - 0.6) * 9)) : 0; // OURS: where the pools lie
         for (let q = 0; q < 3; q++) {
-          let v = t[q] * own * (q === 0 && field ? 1 + ((s * 7) % 16) * 0.008 - 0.06 : 1);
+          let v =
+            (t[q] + (WATER[q] - t[q]) * 0.85 * wet) * own * (q === 0 && field ? 1 + ((s * 7) % 16) * 0.008 - 0.06 : 1);
           v += (BANK[q] - v) * max(balk, bank);
           d[i * 4 + q] = min(255, sqrt(v) * 255);
         }
-        d[i * 4 + 3] = t[3] + (BANK[3] - t[3]) * bank;
+        d[i * 4 + 3] = (t[3] + (BANK[3] - t[3]) * bank) * (1 - wet);
       }
     const t = new THREE.DataTexture(d, cw, ch, THREE.RGBAFormat);
     t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping;
