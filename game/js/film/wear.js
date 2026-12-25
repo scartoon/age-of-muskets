@@ -8,8 +8,8 @@ import { ceil, cos, exp, floor, max, min, sin } from '../core/maths.js';
 
 export const WEAR = {
   cell: 5.6, // metres
-  // metres the earth can sink, by the chart's kinds of ground: wheat, rye, fallow, spring corn, meadow, orchard, wood, road, water
-  deep: [0.055, 0.055, 0.08, 0.06, 0.035, 0.035, 0.04, 0.025, 0],
+  // metres the earth can sink, by the chart's kinds of ground: wheat, rye, fallow, spring corn, meadow, orchard, wood, road, water, marsh
+  deep: [0.055, 0.055, 0.08, 0.06, 0.035, 0.035, 0.04, 0.025, 0, 0.09],
   wet: 1.5, // so much more after days of rain
   half: 150, // men who must pass over each metre of front before the ground is worn by two thirds of what it can be
   horse: 6, // one horse and rider wear it like so many men

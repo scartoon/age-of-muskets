@@ -11,6 +11,8 @@ import { CHANGE, closed, divisions, extent, SQUARE_GLSL, STAND_GLSL } from '../f
 import { BEND_GLSL, braced, told } from '../field/brace.js';
 import { block } from '../field/pikes.js';
 import { SETTINGS } from '../field/troops.js';
+import { wrap } from '../core/maths.js';
+import { FACING, facing } from '../field/facing.js';
 import { gaps, GAPS, packed, TUCK_GLSL } from '../field/gaps.js';
 
 const COLUMNS = 6 + GAPS.most, // of the table, for each unit
@@ -108,6 +110,7 @@ export class Far {
     this.view = { value: 1000 };
     this.shapes = new WeakMap();
     this.gaps = new WeakMap();
+    this.ways = new WeakMap();
     this.land = land;
     this.scene = scene;
     this.ball = new THREE.Sphere();
@@ -162,7 +165,7 @@ export class Far {
                   : `vec2 spot=mix(inShape(q,b.x,g.y,b.y,${file.toFixed(2)},${rank.toFixed(2)}),inShape(q,b.x,g.x,b.y,${file.toFixed(2)},${rank.toFixed(2)}),clamp(g.z*1.4-own*.4,0.,1.)); l=spot.x+(seed-.5)*mix(.22,14.,loose); k=-spot.y-(own-.5)*mix(.24,34.,loose); if(b.z>1.5){ vec3 v=inSquare(q,b.x,b.y,${file.toFixed(2)},${rank.toFixed(2)},b.z-2.); l=v.x+(seed-.5)*.22; k=-v.y-(own-.5)*.24; turn=v.z; }${kind === 'foot' ? `else if(loose<.5){ vec2 at0=inShape(q,b.x,1.,b.y,${file.toFixed(2)},${rank.toFixed(2)}); if(pk.z!=0.){ if(g.x<1.5){ l=at0.x; k=-at0.y; } bend(q,b.x,b.y,${file.toFixed(2)},${rank.toFixed(2)},g.x,pk.zw,own,l,k,turn); if(g.x<1.5){ l+=(seed-.5)*.22; k-=(own-.5)*.24; } } }` : ''}`
           }
           ${kind === 'foot' || kind === 'horse' ? `if(g.x<1.5&&b.z<.5){ float L=l,K=k; for(int i=0;i<${GAPS.most};i++){ tuck(unit(6+i),${((SETTINGS[kind].ranks * SETTINGS[kind].rank) / 2).toFixed(2)},${file.toFixed(2)},${rank.toFixed(2)},l,k); if(l!=L||k!=K) break; } }` : ''}
-          float h=a.z+turn+(own-.5)*mix(.12,1.2,loose), c=cos(h), s=sin(h), C=cos(a.z), S=sin(a.z); vec2 at=vec2(a.x-C*l+S*k,a.y+S*l+C*k); vAt=at;
+          float h=a.z+turn+a.w+(own-.5)*mix(.12,1.2,loose), c=cos(h), s=sin(h), C=cos(a.z), S=sin(a.z); vec2 at=vec2(a.x-C*l+S*k,a.y+S*l+C*k); vAt=at;
           // seen from very far a man would be thinner than a point of the screen, and the line would flicker
           float large=clamp(length(vec3(at.x,groundY(at),at.y)-cameraPosition)*2.2/uView/1.75,1.,2.2); p*=(1.+(seed-.5)*.12)*large;
           ${kind === 'foot' || kind === 'horse' ? `p.y+=abs(sin(uT*(e.w>2.?9.:5.5)+seed*40.))*min(e.w,4.)*${kind === 'horse' ? '.06' : '.03'};` : ''}
@@ -223,6 +226,27 @@ export class Far {
     return s;
   }
 
+  /** How far its men turn from the front of the unit because it goes obliquely: js/field/facing.js. */
+  oblique(u, p, now) {
+    let k = this.ways.get(u);
+    if (!k || now < k.t || now - k.t > 8) this.ways.set(u, (k = { t: now, x: p.x, z: p.z, a: 0 }));
+    const dt = now - k.t;
+    if (dt < 0.2) return k.a;
+    const x = p.x - k.x,
+      z = p.z - k.z,
+      v = Math.hypot(x, z) / dt,
+      rear = u.fall ? Math.atan2(u.fall[0] - p.x, u.fall[1] - p.z) : u.about, // beaten, or faced about by order
+      a =
+        u.state === 'firing' || u.state === 'melee'
+          ? 0
+          : rear
+            ? rear - p.h
+            : facing(p.h, x, z, v, u.type === 'horse' ? FACING.horse : 4) - p.h;
+    k.a = wrap(k.a + wrap(a - k.a) * min(1, dt * 2));
+    Object.assign(k, { t: now, x: p.x, z: p.z });
+    return k.a;
+  }
+
   /** What the unit goes round just now, for the table: js/field/gaps.js. Looked up a few times a second. */
   passes(u, p, form, div, files, now, table, at) {
     let k = this.gaps.get(u);
@@ -262,7 +286,7 @@ export class Far {
         table[at] = p.x;
         table[at + 1] = p.z;
         table[at + 2] = p.h;
-        table[at + 3] = horses ? (u.afoot.w ?? u.w) : u.w;
+        table[at + 3] = form && kind !== 'flag' && !horses ? this.oblique(u, p, now) : 0;
         table[at + 4] = form ? max(2, horses || !onFoot(u) ? ceil(u.men0 / form.ranks) : filesOf(u, form)) : 1;
         table[at + 5] = form?.ranks ?? 1;
         const box = kind === 'foot' && u.state !== 'broken' ? closed(u, now) : 0;
